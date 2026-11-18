@@ -9,6 +9,7 @@ from wid.base_game import BaseGame
 from wid.dangers import Difficulty, Replaceable, recovery_amount
 from wid.formatting import (
     BONUS_LABELS,
+    CORRUPTION_AMOUNTS,
     check_summary,
     recovery_notice,
     resources_gained,
@@ -339,6 +340,9 @@ class Game(BaseGame):
         return self.take_corruption(amount, change)
 
     def take_corruption(self, amount: int, change: str) -> str:
+        if amount not in CORRUPTION_AMOUNTS:
+            low, high = CORRUPTION_AMOUNTS[0], CORRUPTION_AMOUNTS[-1]
+            raise ValueError(f"Gain {low} to {high} Corruption at once.")
         with self.undoable("Corruption gain"):
             check = self.session.add_corruption(amount, rng=self.rng)
         return self.notice(f"{change} {check_summary(check)}")
