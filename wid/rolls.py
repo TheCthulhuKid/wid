@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from enum import StrEnum
 from random import Random
 from typing import Annotated, Self
@@ -12,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from wid.profiles import PROFILES, Genre
+from wid.profiles import PROFILES, Feature, Genre
 
 
 class PowerMode(StrEnum):
@@ -193,18 +194,20 @@ class RollRequest(FrozenModel):
 
     @model_validator(mode="after")
     def validate_options(self) -> Self:
-        self.validate_power()
-        if self.resource_die and not PROFILES[self.profile_id].has_resources:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no Resources.")
-        if self.manifestations and not PROFILES[self.profile_id].has_rerolls:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no manifestations.")
-        if self.target_standing is not None and not PROFILES[self.profile_id].has_standing:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no Standing.")
+        profile = PROFILES[self.profile_id]
+        for feature, used in REQUEST_FEATURES:
+            if used(self):
+                profile.require(feature)
         return self
 
-    def validate_power(self) -> None:
-        if self.power != PowerMode.NONE and self.profile_id != Genre.HECKBOY:
-            raise ValueError("Only Heckboy can use powers.")
+
+# Each kit feature a request can use, and whether it does.
+REQUEST_FEATURES: tuple[tuple[Feature, Callable[[RollRequest], object]], ...] = (
+    (Feature.POWERS, lambda request: request.power != PowerMode.NONE),
+    (Feature.RESOURCES, lambda request: request.resource_die),
+    (Feature.CORRUPTION, lambda request: request.manifestations),
+    (Feature.STANDING, lambda request: request.target_standing is not None),
+)
 
 
 class DieResult(FrozenModel):
@@ -490,9 +493,11 @@ class RollSession(BaseModel):
         names[index] = name
         self.power_names = tuple(names)
 
+    def _require(self, feature: Feature) -> None:
+        PROFILES[self.profile_id].require(feature)
+
     def set_standing(self, standing: int) -> int:
-        if not PROFILES[self.profile_id].has_standing:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no Standing.")
+        self._require(Feature.STANDING)
         try:
             standing = TypeAdapter(StandingDot).validate_python(standing)
         except ValidationError as error:
@@ -518,8 +523,7 @@ class RollSession(BaseModel):
         kind = TypeAdapter(BonusKind).validate_python(kind)
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item.")
-        if not PROFILES[self.profile_id].uses_items:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no items.")
+        self._require(Feature.ITEMS)
         if kind == BonusKind.CRAFTED_ITEM and not self.item_crafted:
             raise ValueError(f"Spend {RESOURCES_MAX} Resources to craft an item first.")
         previous = self._named_bonus_result(kind)
@@ -534,10 +538,7 @@ class RollSession(BaseModel):
     def apply_tech(self, index: int, die: int) -> RollResult:
         """Add a defined piece's strength to one die of the current test, then weaken it by 1."""
         previous = self._current_test()
-        tech = self._tech()
-        piece = tech.piece(index)
-        if not piece.defined:
-            raise ValueError(f"Name Tech {index + 1} before using it.")
+        tech, piece = self._named_piece(index, "using")
         if piece.strength == 0:
             raise ValueError(f"{piece.label(index)} is depleted.")
         if index in previous.applied_tech:
@@ -581,6 +582,14 @@ class RollSession(BaseModel):
         if self.tech is None:
             raise ValueError(f"{PROFILES[self.profile_id].name} has no Tech.")
         return self.tech
+
+    def _named_piece(self, index: int, verb: str) -> tuple[TechState, TechPiece]:
+        """The Tech and its piece at ``index``, refused while the piece has no name."""
+        tech = self._tech()
+        piece = tech.piece(index)
+        if not piece.defined:
+            raise ValueError(f"Name Tech {index + 1} before {verb} it.")
+        return tech, piece
 
     def _pool(self) -> int:
         if self.resources is None:
@@ -636,8 +645,7 @@ class RollSession(BaseModel):
 
     def second_wind(self) -> int:
         """Heckboy's one Second Wind: clear up to ``SECOND_WIND_STRAIN`` of the newest strain."""
-        if not PROFILES[self.profile_id].has_second_wind:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no Second Wind.")
+        self._require(Feature.SECOND_WIND)
         if self.second_wind_used:
             raise ValueError("The Second Wind is already used.")
         self._require_strain_to_clear()
@@ -692,13 +700,9 @@ class RollSession(BaseModel):
         cleared = self.recover_strain(die)
         return ResourceSpend(effect=ResourceEffect.RECOVER_STRAIN, die=die, recovered=cleared)
 
-    def _check_corruption_kit(self) -> None:
-        if not PROFILES[self.profile_id].has_rerolls:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no Corruption.")
-
     def add_corruption(self, amount: int, *, rng: Random) -> ManifestationCheck:
         """Gain corruption in one go and make the manifestation check it calls for."""
-        self._check_corruption_kit()
+        self._require(Feature.CORRUPTION)
         amount = TypeAdapter(Annotated[int, Field(strict=True, ge=1)]).validate_python(amount)
         score = self.total_corruption + amount
         check = manifestation_check(amount, score, rng, succumbed=self.succumbed)
@@ -726,7 +730,7 @@ class RollSession(BaseModel):
 
     def add_manifestation(self) -> None:
         """A manifestation from outside a check, such as delivering an undesirable quarry."""
-        self._check_corruption_kit()
+        self._require(Feature.CORRUPTION)
         if self.succumbed:
             raise ValueError("The character has already succumbed to corruption.")
         self.manifestations = (*self.manifestations, "")
@@ -762,8 +766,7 @@ class RollSession(BaseModel):
 
     def start_scenario(self) -> TechState:
         """Empty every Tech slot (one per Muscle rank); a slot gives Science + Culture when used."""
-        if not PROFILES[self.profile_id].has_tech:
-            raise ValueError(f"{PROFILES[self.profile_id].name} has no Tech.")
+        self._require(Feature.TECH)
         science = self.attribute_rank("Science")
         culture = self.attribute_rank("Culture")
         candidate = TechState(
@@ -783,10 +786,7 @@ class RollSession(BaseModel):
 
     def sacrifice_tech(self, index: int) -> TechPiece:
         """Drop a piece to 0 strength to stop a Danger's extermination; returns it as it was."""
-        tech = self._tech()
-        piece = tech.piece(index)
-        if not piece.defined:
-            raise ValueError(f"Name Tech {index + 1} before sacrificing it.")
+        tech, piece = self._named_piece(index, "sacrificing")
         if piece.strength == 0:
             raise ValueError(f"{piece.label(index)} is already at 0.")
         self.tech = tech.with_piece(index, TechPiece(name=piece.name, strength=0))
@@ -822,8 +822,7 @@ class RollSession(BaseModel):
     def reroll(self, indices: set[int], *, rng: Random) -> RollResult:
         indices = TypeAdapter(set[Index]).validate_python(indices)
         previous = self.current_result
-        if self.profile_id != Genre.OLDHEART:
-            raise ValueError("Only Oldheart can reroll dice.")
+        self._require(Feature.CORRUPTION)
         if previous is None or previous.request.profile_id != self.profile_id:
             raise ValueError("Roll an Oldheart test before rerolling.")
         if not indices or any(index >= len(previous.dice) for index in indices):

@@ -6,7 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from wid.profiles import PROFILES, Genre
+from wid.profiles import PROFILES, Feature, Genre
 from wid.rolls import FrozenModel, Standing, Word, roll_d6
 
 
@@ -126,12 +126,6 @@ class Complexity(Word):
         return self.multiplier + 1
 
 
-def require_tracker(genre: Genre, flag: str, tracker: str) -> None:
-    """Refuse a tracker in a kit that has none; ``flag`` is the profile's field for it."""
-    if not getattr(PROFILES[genre], flag):
-        raise ValueError(f"{PROFILES[genre].name} has no {tracker}.")
-
-
 # What recovery after a Danger gives back, by kit and difficulty: strain in Heckboy, Resources in
 # This Isn't Happening. The base game's amount is not in the texts wid has.
 RECOVERY: dict[Genre, dict[Difficulty, int]] = {
@@ -199,7 +193,7 @@ def require_fits(danger: Danger, genre: Genre) -> None:
     if danger.danger_class not in classes_for(genre):
         raise ValueError(f"{PROFILES[genre].name} has no {danger.danger_class.label}s.")
     if danger.standing is not None:
-        require_tracker(genre, "has_standing", "Standing")
+        PROFILES[genre].require(Feature.STANDING)
 
 
 def require_own_ids(dangers: tuple[Danger, ...], next_id: int) -> None:
@@ -363,7 +357,7 @@ class Scene(Replaceable):
         return scene.replace(scenario_danger_id=scenario_danger_id)
 
     def move_barricade(self, step: int, genre: Genre) -> Self:
-        require_tracker(genre, "has_barricade", "barricade")
+        PROFILES[genre].require(Feature.BARRICADE)
         if self.barricade + step < 0:
             raise ValueError("There is no barricade.")
         if self.barricade + step > BARRICADE_MAX:
@@ -372,13 +366,13 @@ class Scene(Replaceable):
 
     def advance_revelations(self, amount: int, genre: Genre) -> Self:
         """Advance the revelations track by ``amount``, never past the last revelation."""
-        require_tracker(genre, "has_revelations", "revelations track")
+        PROFILES[genre].require(Feature.REVELATIONS)
         progress = min(self.revelation_total, self.revelation_progress + amount)
         return self.replace(revelation_progress=progress)
 
     def with_revelations(self, count: int, genre: Genre) -> Self:
         """The scene with ``count`` revelations to find, the progress kept within them."""
-        require_tracker(genre, "has_revelations", "revelations track")
+        PROFILES[genre].require(Feature.REVELATIONS)
         scene = self.replace(revelations=count, revelation_progress=0)
         return scene.replace(
             revelation_progress=min(self.revelation_progress, scene.revelation_total)

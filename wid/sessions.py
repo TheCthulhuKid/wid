@@ -13,7 +13,7 @@ from pydantic import (
 
 from wid.dangers import Scene
 from wid.history import HistoryEntry
-from wid.profiles import PROFILES, Genre
+from wid.profiles import PROFILES, Feature, Genre
 from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSession
 from wid.scenario import Scenario
 from wid.storage import write_text
@@ -119,6 +119,27 @@ class SaveFile(FrozenModel):
         write_text(path, self.model_dump_json(indent=2), overwrite=overwrite)
 
 
+def applied_tech(session: RollSession) -> frozenset[int]:
+    result = session.current_result
+    return result.applied_tech if result is not None else frozenset()
+
+
+# Each kit feature a saved character can hold, and whether it does.
+SAVED_FEATURES: tuple[tuple[Feature, Callable[[RollSession], object]], ...] = (
+    (Feature.POWERS, lambda session: session.total_strain),
+    (Feature.SECOND_WIND, lambda session: session.second_wind_used),
+    (Feature.CORRUPTION, lambda session: session.total_corruption or session.manifestations),
+    (Feature.STANDING, lambda session: session.standing != STANDING_START),
+    (
+        Feature.RESOURCES,
+        lambda session: (
+            session.resources is not None or session.resource_die or session.item_crafted
+        ),
+    ),
+    (Feature.TECH, lambda session: session.tech is not None or applied_tech(session)),
+)
+
+
 class SavedSession(SaveFile):
     upgrades = UPGRADES
     version: Literal[2] = 2
@@ -136,8 +157,9 @@ class SavedSession(SaveFile):
         if self.session.attributes is None:
             raise ValueError("Start the game before saving a session.")
         self.validate_request(self.draft)
+        self.validate_draft()
         self.validate_result()
-        self.validate_resources()
+        self.validate_features()
         self.validate_tech()
         self.validate_pool_of_resources()
         self.validate_item_target()
@@ -165,40 +187,27 @@ class SavedSession(SaveFile):
         if result.corruption_delta > len(result.dice):
             raise ValueError("Invalid reroll Corruption cost.")
 
-    def validate_resources(self) -> None:
-        session = self.session
-        if session.total_strain and session.profile_id != Genre.HECKBOY:
-            raise ValueError("Only Heckboy can have strain.")
-        if session.second_wind_used and not PROFILES[session.profile_id].has_second_wind:
-            raise ValueError("Only Heckboy can have a Second Wind.")
-        if session.total_corruption and session.profile_id != Genre.OLDHEART:
-            raise ValueError("Only Oldheart can have Corruption.")
-        if session.manifestations and session.profile_id != Genre.OLDHEART:
-            raise ValueError("Only Oldheart can have manifestations.")
-        if self.draft.manifestations != len(session.manifestations):
+    def validate_draft(self) -> None:
+        if self.draft.manifestations != len(self.session.manifestations):
             raise ValueError("Draft manifestations must match the character's.")
-        if session.standing != STANDING_START and not PROFILES[session.profile_id].has_standing:
-            raise ValueError("Only Ball Season can have Standing.")
+        if self.draft.resource_die and not self.session.resource_die:
+            raise ValueError("Draft Resources die requires a waiting die.")
+
+    def validate_features(self) -> None:
+        """Refuse a session holding something its kit lacks, such as Tech in Core WiD."""
+        profile = PROFILES[self.session.profile_id]
+        for feature, held in SAVED_FEATURES:
+            if held(self.session):
+                profile.require(feature)
 
     def validate_pool_of_resources(self) -> None:
-        session = self.session
-        if not PROFILES[session.profile_id].has_resources:
-            if session.resources is not None or session.resource_die or session.item_crafted:
-                raise ValueError("Only This Isn't Happening can have Resources.")
-            return
-        if session.resources is None:
+        if PROFILES[self.session.profile_id].has_resources and self.session.resources is None:
             raise ValueError("This Isn't Happening needs its Resources pool.")
-        if self.draft.resource_die and not session.resource_die:
-            raise ValueError("Draft Resources die requires a waiting die.")
 
     def validate_tech(self) -> None:
         session = self.session
         tech = session.tech
-        result = session.current_result
-        used = result.applied_tech if result is not None else frozenset()
-        if session.profile_id != Genre.SECOND_CONTACT:
-            if tech is not None or used:
-                raise ValueError("Only Second Contact can have Tech.")
+        if not PROFILES[session.profile_id].has_tech:
             return
         if tech is None:
             raise ValueError("Second Contact needs its Tech slots.")
@@ -207,7 +216,7 @@ class SavedSession(SaveFile):
             raise ValueError("Tech must use the assigned Science and Culture ranks.")
         if len(tech.pieces) != session.attribute_rank("Muscle"):
             raise ValueError("Tech needs one slot per Muscle rank.")
-        if any(index >= len(tech.pieces) for index in used):
+        if any(index >= len(tech.pieces) for index in applied_tech(session)):
             raise ValueError("Used Tech is outside the Tech slots.")
 
     def validate_item_target(self) -> None:
@@ -221,7 +230,7 @@ class SavedSession(SaveFile):
         if not self.reroll_indices:
             return
         result = self.session.current_result
-        if self.session.profile_id != Genre.OLDHEART or result is None:
+        if not PROFILES[self.session.profile_id].has_rerolls or result is None:
             raise ValueError("Reroll selections require an Oldheart result.")
         if any(index >= len(result.dice) for index in self.reroll_indices):
             raise ValueError("Reroll selection is outside the current result.")

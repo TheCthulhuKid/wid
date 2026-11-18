@@ -36,7 +36,7 @@ from wid.formatting import (
     scene_summary,
     task_strain_line,
 )
-from wid.profiles import PROFILES, Genre, WiDProfile
+from wid.profiles import PROFILES, Feature, Genre, WiDProfile
 from wid.rolls import FrozenModel, roll_d6
 from wid.scenario import (
     RollOn,
@@ -249,8 +249,8 @@ class GmGame(BaseGame):
 
         In Ball Season, ``mismatched`` PCs of another standing than the task's add 1 each.
         """
-        if mismatched and not self.profile.has_standing:
-            raise ValueError(f"{self.profile.name} has no Standing.")
+        if mismatched:
+            self.profile.require(Feature.STANDING)
         if not 0 <= mismatched <= self.scene.pc_count:
             raise ValueError("No more PCs can be of another standing than there are PCs.")
         return self.notice(task_strain_line(complexity, self.scene.pc_count, mismatched))

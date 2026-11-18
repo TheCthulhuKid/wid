@@ -12,6 +12,22 @@ class Genre(StrEnum):
     THIS_ISNT_HAPPENING = "this_isnt_happening"
 
 
+class Feature(StrEnum):
+    """What a kit can have; the value is its name in "Core WiD has no Tech."."""
+
+    ITEMS = "items"
+    POWERS = "powers"
+    SECOND_WIND = "Second Wind"
+    TECH = "Tech"
+    # Oldheart's rerolls, which cost Corruption and can bring manifestations.
+    CORRUPTION = "Corruption"
+    STANDING = "Standing"
+    RESOURCES = "Resources"
+    # The scene trackers a kit gives the GM.
+    BARRICADE = "barricade"
+    REVELATIONS = "revelations track"
+
+
 class Recovers(StrEnum):
     """What a kit's recovery after a Danger gives back, where the kit states an amount."""
 
@@ -20,29 +36,59 @@ class Recovers(StrEnum):
 
 
 class WiDProfile(BaseModel):
-    """Display metadata and explicit kit capabilities."""
+    """A kit's name, attributes, features and colours."""
 
     model_config = ConfigDict(frozen=True)
 
     genre: Genre
     name: str
     attributes: tuple[str, ...] = ("Athleticism", "Composure", "Reasoning")
-    uses_items: bool = True
-    has_powers: bool = False
-    # Heckboy's one Second Wind, which clears strain once.
-    has_second_wind: bool = False
-    has_tech: bool = False
-    has_rerolls: bool = False
-    has_standing: bool = False
-    has_resources: bool = False
-    # The scene trackers a kit gives the GM.
-    has_barricade: bool = False
-    has_revelations: bool = False
+    features: frozenset[Feature] = frozenset({Feature.ITEMS})
     # Recovery after a Danger, where the kit's text gives the amount (the base game's is unknown).
     recovers: Recovers | None = None
     # The kit's highlight on light paper and on dark paper (the browser's dark colours).
     highlight: str = "#B22222"
     dark_highlight: str = "#EF6A63"
+
+    def require(self, feature: Feature) -> None:
+        if feature not in self.features:
+            raise ValueError(f"{self.name} has no {feature}.")
+
+    @property
+    def uses_items(self) -> bool:
+        return Feature.ITEMS in self.features
+
+    @property
+    def has_powers(self) -> bool:
+        return Feature.POWERS in self.features
+
+    @property
+    def has_second_wind(self) -> bool:
+        return Feature.SECOND_WIND in self.features
+
+    @property
+    def has_tech(self) -> bool:
+        return Feature.TECH in self.features
+
+    @property
+    def has_rerolls(self) -> bool:
+        return Feature.CORRUPTION in self.features
+
+    @property
+    def has_standing(self) -> bool:
+        return Feature.STANDING in self.features
+
+    @property
+    def has_resources(self) -> bool:
+        return Feature.RESOURCES in self.features
+
+    @property
+    def has_barricade(self) -> bool:
+        return Feature.BARRICADE in self.features
+
+    @property
+    def has_revelations(self) -> bool:
+        return Feature.REVELATIONS in self.features
 
 
 PROFILES = {
@@ -51,8 +97,7 @@ PROFILES = {
         genre=Genre.HECKBOY,
         name="Heckboy",
         attributes=("Aberrance", "Ferocity", "Savvy"),
-        has_powers=True,
-        has_second_wind=True,
+        features=frozenset({Feature.ITEMS, Feature.POWERS, Feature.SECOND_WIND}),
         recovers=Recovers.STRAIN,
         highlight="#D94F00",
         dark_highlight="#FF8A4C",
@@ -62,8 +107,7 @@ PROFILES = {
         name="Second Contact",
         attributes=("Science", "Culture", "Muscle"),
         # Tech replaces items in this kit.
-        uses_items=False,
-        has_tech=True,
+        features=frozenset({Feature.TECH}),
         highlight="#0072B2",
         dark_highlight="#5AB4F0",
     ),
@@ -71,8 +115,7 @@ PROFILES = {
         genre=Genre.OLDHEART,
         name="Oldheart",
         attributes=("Depravity", "Hospitality", "Fitness"),
-        has_rerolls=True,
-        has_revelations=True,
+        features=frozenset({Feature.ITEMS, Feature.CORRUPTION, Feature.REVELATIONS}),
         highlight="#3B2230",
         dark_highlight="#C99AB5",
     ),
@@ -80,7 +123,7 @@ PROFILES = {
         genre=Genre.BALL_SEASON,
         name="Ball Season",
         attributes=("Propriety", "Stoutness", "Yearning"),
-        has_standing=True,
+        features=frozenset({Feature.ITEMS, Feature.STANDING}),
         highlight="#246F3C",
         dark_highlight="#5CBF7A",
     ),
@@ -88,8 +131,7 @@ PROFILES = {
         genre=Genre.THIS_ISNT_HAPPENING,
         name="This Isn't Happening",
         attributes=("Instincts", "Endurance", "Charity"),
-        has_resources=True,
-        has_barricade=True,
+        features=frozenset({Feature.ITEMS, Feature.RESOURCES, Feature.BARRICADE}),
         recovers=Recovers.RESOURCES,
         highlight="#6E5015",
         dark_highlight="#D2A85A",
