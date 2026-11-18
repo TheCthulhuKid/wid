@@ -77,7 +77,8 @@ Every kit has the same screen. Each adds at most one thing:
 **Powers (Heckboy).** Every Heckboy has a **Reliable power** (+1 die, +1 strain) and an
 **Erratic power** (+2 dice, +2 strain). Type each power's name in its box. Tick **Use** beside one
 before rolling to use it: the pool grows and the strain is added to the tracker for you. Only one
-power can be used per roll, and **Use** unticks itself after the roll. After a Danger is
+power can be used per roll, and **Use** unticks itself after the roll. Once Defeat is marked,
+a power can no longer be used. After a Danger is
 overcome, choose its difficulty in **Danger** and press **Recover**: the strain Heckboy gives
 back for that difficulty is cleared from the tracker, and the history notes it. **Second Wind**
 beside **Take 1 wound** clears 2 of your newest strain, once per character; wounds, and strain

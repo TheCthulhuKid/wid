@@ -4,7 +4,7 @@ from helpers import ScriptedRandom
 from wid.game import Game
 from wid.gm import GmGame
 from wid.profiles import Genre
-from wid.rolls import BonusKind, PowerMode
+from wid.rolls import BonusKind, PowerMode, StrainTracker
 from wid.sessions import CharacterDetails
 
 
@@ -178,3 +178,19 @@ def test_export_writes_markdown_beside_the_session_file(tmp_path):
     assert game.export_history(target) == f"Exported 1 history entries to {target}."
     with pytest.raises(FileExistsError):
         game.export_history(target)
+
+
+def test_a_power_that_reaches_defeat_says_what_did_not_fit():
+    game = started(Genre.HECKBOY)
+    game.session.strain = StrainTracker().take(11)
+    game.next_test = game.next_test.replace(power=PowerMode.ERRATIC)
+    assert game.roll("Ferocity") == "1 strain from the power did not fit: Defeat is marked."
+    assert game.session.strain.defeated
+
+
+def test_a_power_after_defeat_is_refused():
+    game = started(Genre.HECKBOY)
+    game.session.strain = StrainTracker().take(12)
+    game.next_test = game.next_test.replace(power=PowerMode.RELIABLE)
+    with pytest.raises(ValueError, match="Defeat is already marked"):
+        game.roll("Ferocity")

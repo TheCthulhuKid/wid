@@ -198,9 +198,13 @@ class Game(BaseGame):
             if attribute is not None:
                 self.session.attribute_rank(attribute)
                 self.next_test = self.next_test.replace(tested_attribute=attribute)
+            marked = sum(self.session.strain.boxes)
             result = self.session.roll(self.draft_request(), rng=self.rng)
             self.log_result(result, ROLL_ACTION)
             self.next_test = self.next_test.after_roll()
+        unfit = result.strain_delta - (sum(self.session.strain.boxes) - marked)
+        if unfit:
+            return self.notice(f"{unfit} strain from the power did not fit: Defeat is marked.")
         return ""
 
     def reroll(self, indices: set[int]) -> str:

@@ -9,6 +9,8 @@ What changed in each release of wid, newest first. The format follows
 
 - This Isn't Happening: **Recover 1d6 strain** is refused when there is no strain to clear,
   instead of spending the Resources on nothing.
+- Heckboy: once Defeat is marked, a roll with a power is refused. A power whose strain runs past
+  the last box now says how much did not fit, instead of dropping it without a word.
 
 ## [0.6.0] - 2026-11-18
 

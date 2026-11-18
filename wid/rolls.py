@@ -816,6 +816,8 @@ class RollSession(BaseModel):
             raise ValueError("No Resources die is waiting; spend a full pool first.")
         if request.manifestations != len(self.manifestations):
             raise ValueError("Tested manifestations must match the character's.")
+        if request.power != PowerMode.NONE and self.strain.defeated:
+            raise ValueError("Defeat is already marked, so no power can be used.")
 
     def reroll(self, indices: set[int], *, rng: Random) -> RollResult:
         indices = TypeAdapter(set[Index]).validate_python(indices)
