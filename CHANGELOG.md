@@ -5,6 +5,11 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- This Isn't Happening: **Recover 1d6 strain** is refused when there is no strain to clear,
+  instead of spending the Resources on nothing.
+
 ## [0.6.0] - 2026-11-18
 
 ### Added

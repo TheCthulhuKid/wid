@@ -640,11 +640,14 @@ class RollSession(BaseModel):
             raise ValueError(f"{PROFILES[self.profile_id].name} has no Second Wind.")
         if self.second_wind_used:
             raise ValueError("The Second Wind is already used.")
-        # Refused rather than spent on nothing, so it is not lost by mistake.
-        if not (cleared := self.recover_strain(SECOND_WIND_STRAIN)):
-            raise ValueError("No strain to clear: wounds and the strain before them stay marked.")
+        self._require_strain_to_clear()
         self.second_wind_used = True
-        return cleared
+        return self.recover_strain(SECOND_WIND_STRAIN)
+
+    def _require_strain_to_clear(self) -> None:
+        """Refuse a recovery that would clear nothing, so what pays for it is not lost."""
+        if self.strain.recover(1) == self.strain:
+            raise ValueError("No strain to clear: wounds and the strain before them stay marked.")
 
     def adjust_resources(self, amount: int) -> int:
         """Add to or take from the pool, for taxes, Danger abilities and hits spent on it."""
@@ -684,6 +687,7 @@ class RollSession(BaseModel):
         return ResourceSpend(effect=ResourceEffect.CRAFT_ITEM)
 
     def _recover_strain(self, rng: Random) -> ResourceSpend:
+        self._require_strain_to_clear()
         die = roll_d6(rng)
         cleared = self.recover_strain(die)
         return ResourceSpend(effect=ResourceEffect.RECOVER_STRAIN, die=die, recovered=cleared)

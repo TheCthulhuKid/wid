@@ -127,7 +127,8 @@ press **Spend 6 Resources** and choose one effect; the pool then resets to your 
 - **Craft an item**: unlocks the **Crafted Item** line under **Items**, your third item. Name it
   and use it like the others. Press **Lose** if it is lost; that frees the slot to craft again.
 - **Recover 1d6 strain**: rolls the die and unmarks that much of your newest strain. Wounds,
-  and strain before a marked wound, stay marked.
+  and strain before a marked wound, stay marked. With no strain to clear it is refused, and
+  the Resources stay.
 
 After a Danger is overcome, choose its difficulty in **Danger** and press **Recover** to take
 the Resources the kit gives for it instead of healing; a full pool keeps what does not fit.
