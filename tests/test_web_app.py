@@ -64,3 +64,8 @@ def test_every_reply_allows_only_the_pages_own_scripts():
     for reply in (refused, page):
         assert "default-src 'self'" in reply.headers["content-security-policy"]
     assert "<script>" not in page.text
+
+
+def test_the_browser_checks_for_a_newer_script():
+    script = browser(Game()).get("/static/sheet.js")
+    assert script.headers["cache-control"] == "no-cache"

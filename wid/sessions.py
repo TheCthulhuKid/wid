@@ -1,3 +1,6 @@
+import os
+import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal, Self
@@ -18,11 +21,34 @@ from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSessi
 from wid.scenario import Scenario
 from wid.storage import write_text
 
+# wid run inside WSL, with the browser in Windows, is given Windows paths that WSL keeps
+# under /mnt (C:\Users is /mnt/c/Users).
+IN_WSL = "WSL_DISTRO_NAME" in os.environ
+WINDOWS_PATH = re.compile(r"([A-Za-z]):[\\/](.*)")
+
+
+def example_path() -> str:
+    """A save's path in this computer's own form, for the hint by the browser's path boxes."""
+    if sys.platform == "win32" or IN_WSL:
+        return r"C:\Users\you\Documents\friday.json"
+    return "~/Documents/friday.json"
+
+
+def wsl_path(value: str) -> str:
+    """A Windows path as WSL sees it, such as ``/mnt/c/Users/game.json``; others as given."""
+    match = WINDOWS_PATH.fullmatch(value)
+    if match is None:
+        return value
+    drive, rest = match.groups()
+    return f"/mnt/{drive.lower()}/{rest.replace('\\', '/')}"
+
 
 def session_file_path(value: str | Path, *, label: str = "session file") -> Path:
     value = str(value).strip()
     if not value:
         raise ValueError(f"Choose a {label} path.")
+    if IN_WSL:
+        value = wsl_path(value)
     try:
         path = Path(value).expanduser()
     except RuntimeError as error:

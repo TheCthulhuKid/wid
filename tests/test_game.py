@@ -147,6 +147,11 @@ def test_save_asks_before_replacing_and_load_restores_the_game(tmp_path):
     assert str(error.value) == f"Could not save session: No such file or directory: {loaded.path}"
 
 
+def test_a_missing_file_names_the_folder_it_was_looked_for_in(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert Game().open_file("session.json").endswith(str(tmp_path / "session.json"))
+
+
 def test_unsaved_changes_are_kept_for_recovery_until_saved(tmp_path):
     recovery = tmp_path / "recovery.json"
     game = Game(rng=ScriptedRandom([4] * 8), recovery_path=recovery)

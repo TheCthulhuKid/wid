@@ -1,13 +1,15 @@
 import json
+from pathlib import Path
 from random import Random
 
 import pytest
 from helpers import read_saved
 
+from wid import sessions
 from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.rolls import RollRequest
-from wid.sessions import SavedSession, file_kind, parse_save
+from wid.sessions import SavedSession, file_kind, parse_save, session_file_path
 
 
 @pytest.mark.parametrize("genre", list(Genre))
@@ -59,3 +61,9 @@ def test_a_save_named_from_the_home_folder_opens_in_its_mode(tmp_path, monkeypat
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     GmGame().saved_session("GM").save(tmp_path / "gm.json")
     assert file_kind("~/gm.json") == "gm"
+
+
+def test_a_windows_path_opens_from_its_drive_in_wsl(monkeypatch):
+    monkeypatch.setattr(sessions, "IN_WSL", True)
+    path = session_file_path(r"C:\Users\Ada\Downloads\session.json")
+    assert path == Path("/mnt/c/Users/Ada/Downloads/session.json")

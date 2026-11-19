@@ -10,8 +10,18 @@ What changed in each release of wid, newest first. The format follows
 - Oldheart: **Recover wound** unmarks your newest wound, once per scenario, if you have a
   manifestation. Untick **Wound recovered** when a new scenario starts.
 
+### Changed
+
+- In the browser, the **Session** block puts **Your browser** (Download and Upload) first, then
+  **Files wid saves itself**, with an example path for this computer.
+
 ### Fixed
 
+- In the browser, Enter in the **Session file** box presses **Load session**.
+- A new wid's browser page no longer runs an old copy of its script kept by the browser.
+- A file wid can't find is named with its full path, so you can see which folder it looked in.
+- Run inside WSL, wid opens a Windows path such as `C:\Users\you\session.json`. It reads
+  it from `/mnt/c`, where WSL keeps that drive.
 - In the browser, the address wid prints works once. Another user of the computer could read it
   while wid ran. To play in another browser, start wid again.
 - The history and **Export history** name the kit and **Scared** as the screens do. The strain

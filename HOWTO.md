@@ -350,14 +350,16 @@ The browser sheet has the same game controls as the terminal, with these differe
 - Nothing folds: the strain tracker, the items and the history are always shown, so there is no
   **T**, **I** or **Ctrl+L**.
 - The only keys of its own are **Ctrl+R** and **Enter** in a text box, which sends what you
-  typed. There is no **D** theme picker (the colours are below) and no **Ctrl+Q**: close the
-  tab instead.
+  typed. In **Session file**, Enter presses **Load session**. There is no **D** theme picker
+  (the colours are below) and no **Ctrl+Q**: close the tab instead.
 - The dice appear on the right (on a phone, straight after the options for the next test).
   **Repeat roll** or **Ctrl+R** rolls the last attribute again.
-- **Save session** and **Load session** use the **Session file** box. **Export history** writes the
-  Markdown to the **History file** box; **Download history** saves it through the browser.
-- **Download save** saves the game through the browser, and **Upload a save** opens a save you
-  pick, asking first if you would lose anything unsaved. Neither needs a path typed in.
+- The **Session** block has two groups of files. **Your browser** has **Download save**,
+  **Upload a save** and **Download history**, which need no path. Upload asks first if you would
+  lose anything unsaved.
+- **Files wid saves itself** has the **Session file** box, for **Save session** and **Load
+  session**, and the **History file** box, for **Export history**. Type a path on the computer
+  running wid.
 - **Preview** is a tick box above the notes: tick it to see them formatted, untick it to edit.
 - **Roll 1d6** sits beside **Repeat roll**.
 - At 6 Resources, choose an effect in **Spend 6 Resources on** and press **Spend**.

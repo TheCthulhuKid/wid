@@ -188,3 +188,9 @@ def test_the_gm_page_uploads_a_scenario_after_asking_which():
     download = client.get("/scenario.md")
     assert download.headers["content-disposition"] == 'attachment; filename="Two.md"'
     assert download.text.startswith("# Two\n")
+
+
+def test_enter_in_the_session_file_box_presses_load_session():
+    sheet = browser(Game()).get("/").text
+    assert 'name="session-path"' in sheet and 'data-enter="/actions/load"' in sheet
+    assert '<button formaction="/actions/load">Load session</button>' in sheet

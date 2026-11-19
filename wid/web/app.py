@@ -75,6 +75,9 @@ CONTENT_SECURITY_POLICY = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; "
     "form-action 'self'; frame-ancestors 'none'"
 )
+# no-cache makes the browser check each file is current, so a newer wid never runs with an old
+# sheet.js. Without it, browsers guess how long to keep a file.
+REPLY_HEADERS = {"Content-Security-Policy": CONTENT_SECURITY_POLICY, "Cache-Control": "no-cache"}
 OPEN_FROM_ADDRESS = "Open wid from the address it printed when it started."
 ADDRESS_USED = (
     "That address works once, and a browser has opened it already. "
@@ -150,9 +153,9 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
         return await call_next(request)
 
     @app.middleware("http")
-    async def security_policy(request: Request, call_next) -> Response:
+    async def reply_headers(request: Request, call_next) -> Response:
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        response.headers.update(REPLY_HEADERS)
         return response
 
     # Added last so it runs first: a foreign Host never reaches the token check.

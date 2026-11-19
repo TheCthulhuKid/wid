@@ -29,9 +29,12 @@ def player_message(error: Exception) -> str:
     """The reason to show the player: pydantic's first message, without its prefix."""
     if isinstance(error, ValidationError):
         return error.errors()[0]["msg"].removeprefix("Value error, ")
-    # An OS error reads "No such file or directory: game.json", without Python's "[Errno 2]".
+    # An OS error reads "No such file or directory: /home/me/game.json", without Python's
+    # "[Errno 2]". The full path shows which folder a bare file name was looked for in.
     if isinstance(error, OSError) and error.strerror:
-        return f"{error.strerror}: {error.filename}" if error.filename else error.strerror
+        if not error.filename:
+            return error.strerror
+        return f"{error.strerror}: {Path(error.filename).absolute()}"
     return str(error)
 
 
