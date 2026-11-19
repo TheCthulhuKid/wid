@@ -4,9 +4,10 @@ from random import Random
 import pytest
 from helpers import read_saved
 
+from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.rolls import RollRequest
-from wid.sessions import SavedSession, parse_save
+from wid.sessions import SavedSession, file_kind, parse_save
 
 
 @pytest.mark.parametrize("genre", list(Genre))
@@ -51,3 +52,10 @@ def test_an_older_save_loads_without_notes(tmp_path, saved_session_factory):
     path.write_text(json.dumps(data), encoding="utf-8")
     older = read_saved(path)
     assert (older.notes, older.version) == ("", SavedSession.model_fields["version"].default)
+
+
+def test_a_save_named_from_the_home_folder_opens_in_its_mode(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    GmGame().saved_session("GM").save(tmp_path / "gm.json")
+    assert file_kind("~/gm.json") == "gm"

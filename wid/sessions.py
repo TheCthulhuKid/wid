@@ -279,7 +279,9 @@ def file_kind(path: str) -> str | None:
     """The kind of the save at ``path``, or None when it cannot be read: the mode started then
     reports why."""
     try:
-        return SaveHeader.model_validate_json(Path(path).read_text(encoding="utf-8")).kind
+        return SaveHeader.model_validate_json(
+            session_file_path(path).read_text(encoding="utf-8")
+        ).kind
     except (OSError, ValueError):
         return None
 

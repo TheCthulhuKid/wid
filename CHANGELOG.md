@@ -11,6 +11,8 @@ What changed in each release of wid, newest first. The format follows
   instead of spending the Resources on nothing.
 - Heckboy: once Defeat is marked, a roll with a power is refused. A power whose strain runs past
   the last box now says how much did not fit, instead of dropping it without a word.
+- A GM save named from your home folder, such as `wid "~/scene.json"`, opens in the GM mode
+  instead of the player's.
 
 ## [0.6.0] - 2026-11-18
 
