@@ -3,7 +3,7 @@
     <section class="block session-notes" aria-labelledby="session-title">
       <h2 id="session-title">Session</h2>
       <label class="field">Session name
-        <input name="session-name" value="{{ game.name }}">
+        <input name="session-name" value="{{ game.name }}" maxlength="{{ name_max }}">
       </label>
       <div class="row notes-tools">
         <button type="button" data-format="bold" {% if preview %}disabled{% endif %}>Bold</button>

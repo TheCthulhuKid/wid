@@ -20,6 +20,7 @@ What changed in each release of wid, newest first. The format follows
   `---`, a `| table |` row or a `# Title`, was dropped or misread, and could stop the import.
 - Ball Season: a scenario Danger with no standing shows **No standing**, and keeps none when
   you change its class or difficulty.
+- In the browser, the session name box stops at 100 characters, as the terminal's does.
 
 ## [0.6.0] - 2026-11-18
 

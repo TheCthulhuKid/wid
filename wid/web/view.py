@@ -71,6 +71,7 @@ from wid.rolls import (
     PowerMode,
 )
 from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
+from wid.sessions import NAME_MAX
 from wid.web.forms import NeedsConfirmation, slot_field
 
 # The terminal's Danger theme on paper, and a dark variant for dark mode or the page's switch;
@@ -178,6 +179,7 @@ def session_context(
         "kit": game.profile,
         "kits": PROFILES,
         "message": message,
+        "name_max": NAME_MAX,
         "savable": game.savable,
         "history": [str(entry) for entry in reversed(game.history)],
         "statistics": history_statistics(game.history),

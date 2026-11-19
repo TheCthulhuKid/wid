@@ -67,6 +67,7 @@ from wid.rolls import (
     standing_label,
 )
 from wid.scenario import ENTRIES, SCENARIO_DANGERS_MAX
+from wid.sessions import NAME_MAX
 
 
 class AttributeRollButton(Button):
@@ -309,7 +310,7 @@ class NotesGroup(Vertical):
 class SessionName(Vertical):
     def compose(self) -> ComposeResult:
         yield Label("Session name")
-        yield Input(placeholder="Name this session", max_length=100, id="session-name")
+        yield Input(placeholder="Name this session", max_length=NAME_MAX, id="session-name")
 
 
 class SessionFile(Vertical):
