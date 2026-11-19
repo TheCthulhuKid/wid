@@ -247,11 +247,18 @@ class RollerApp(SessionActions, BaseApp):
         self.update_attribute_controls()
         self.update_kit_controls()
         self.update_strain_controls()
+        self.update_corruption_controls()
+        self.update_resource_controls()
+        self.update_tech_controls()
+        self.update_bonus_controls()
+        self.update_item_target()
         result = self.session.current_result
         if result is None:
             self.clear_result_display()
         else:
             self.show_result(result)
+        # After show_result, which ticks the dice picked for a reroll.
+        self.update_reroll_controls()
         self.update_preview()
         self.query_one("#copy-result", Button).disabled = self.session.current_result is None
         self.finish_refresh()
@@ -348,14 +355,19 @@ class RollerApp(SessionActions, BaseApp):
         self.query_one("#standing-field").display = profile.has_standing
         self.query_one("#resource-field").display = profile.has_resources
         self.query_one("#corruption-field").display = profile.has_rerolls
-        self.update_corruption_controls()
         self.query_one("#crafted-row").display = profile.has_resources
-        self.update_resource_controls()
         self.query_one(StandingTrack).standing = self.session.standing
-        self.update_reroll_controls()
-        self.update_bonus_controls()
 
     def update_bonus_controls(self) -> None:
+        """The Apply buttons, and This Isn't Happening's Sacrifice buttons, which need a name."""
+        for kind in BonusKind:
+            self.query_one(f"#apply-{kind}", Button).disabled = not self.game.bonus_available(kind)
+        pooled = self.session.resources is not None
+        for button in self.query(SacrificeItemButton):
+            button.display = pooled
+            button.disabled = not getattr(self.session.bonuses, button.kind).strip()
+
+    def update_item_target(self) -> None:
         result = self.session.current_result
         selector = self.query_one("#item-target", Select)
         previous = selector.value
@@ -367,10 +379,6 @@ class RollerApp(SessionActions, BaseApp):
                 previous if type(previous) is int and 0 <= previous < size else (0 if size else -1)
             )
         selector.disabled = result is None
-        for kind in BonusKind:
-            self.query_one(f"#apply-{kind}", Button).disabled = not self.game.bonus_available(kind)
-        self.update_tech_controls()
-        self.update_resource_controls()
 
     def selected_dice(self) -> set[int]:
         return {box.index for box in self.query(RerollDie) if box.value}
@@ -415,9 +423,6 @@ class RollerApp(SessionActions, BaseApp):
         with self.prevent(Input.Changed):
             crafted.value = self.session.bonuses.crafted_item
         self.query_one("#lose-crafted-item", Button).disabled = not self.session.item_crafted
-        for button in self.query(SacrificeItemButton):
-            button.display = pool is not None
-            button.disabled = not getattr(self.session.bonuses, button.kind).strip()
 
     def update_tech_controls(self) -> None:
         """Show one row per Tech slot; Use needs a roll, and both buttons a named, working piece."""
@@ -576,8 +581,6 @@ class RollerApp(SessionActions, BaseApp):
         with self.prevent(Checkbox.Changed):
             for box in self.query(RerollDie):
                 box.value = box.index in self.game.next_test.reroll_selection
-        self.update_reroll_controls()
-        self.update_bonus_controls()
 
     def action_roll_attribute(self, index: int) -> None:
         attribute = PROFILES[self.session.profile_id].attributes[index]
