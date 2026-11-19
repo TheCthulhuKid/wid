@@ -13,6 +13,8 @@ What changed in each release of wid, newest first. The format follows
   the last box now says how much did not fit, instead of dropping it without a word.
 - A GM save named from your home folder, such as `wid "~/scene.json"`, opens in the GM mode
   instead of the player's.
+- In the browser, an image in the notes preview shows its description, such as "The old mill",
+  instead of a stray `!` and a link.
 
 ## [0.6.0] - 2026-11-18
 

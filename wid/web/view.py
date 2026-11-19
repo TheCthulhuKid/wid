@@ -1,6 +1,7 @@
 """What the browser sheet shows: its colours, the notes preview and the template context."""
 
 from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
 
 from wid.base_game import BaseGame
 from wid.dangers import (
@@ -139,8 +140,9 @@ KIT_RULES = " ".join(
 
 
 # The terminal renders notes with Textual's "gfm-like" Markdown; the same preset here, with raw
-# HTML escaped and images left out, so a note can neither inject markup nor fetch from the web.
-MARKDOWN = MarkdownIt("gfm-like", {"html": False}).disable("image")
+# HTML escaped and images shown as their alt text, so a note can neither inject markup nor fetch
+# from the web.
+MARKDOWN = MarkdownIt("gfm-like", {"html": False})
 
 
 def open_links_elsewhere(renderer, tokens, index, options, env) -> str:
@@ -150,7 +152,12 @@ def open_links_elsewhere(renderer, tokens, index, options, env) -> str:
     return renderer.renderToken(tokens, index, options, env)
 
 
+def image_as_text(renderer, tokens, index, options, env) -> str:
+    return escapeHtml(renderer.renderInlineAsText(tokens[index].children, options, env))
+
+
 MARKDOWN.add_render_rule("link_open", open_links_elsewhere)
+MARKDOWN.add_render_rule("image", image_as_text)
 
 
 def notes_html(text: str) -> str:

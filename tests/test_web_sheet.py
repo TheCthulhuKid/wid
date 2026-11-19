@@ -78,10 +78,14 @@ def test_outcome_and_button_colours_stay_readable_in_light_and_dark():
 
 def test_the_notes_preview_renders_markdown_without_raw_html():
     client = browser(Game())
-    notes = "# Plan <b>x</b>\n\n[Map](https://example.com)"
+    notes = (
+        "# Plan <b>x</b>\n\n[Map](https://example.com) "
+        "![The <b>old</b> mill](https://example.com/m.png)"
+    )
     sheet = act(client, "update", notes=notes, **{"notes-preview": "on"}).text
     assert "<h1>Plan &lt;b&gt;x&lt;/b&gt;</h1>" in sheet
     assert 'href="https://example.com" target="_blank"' in sheet
+    assert "</a> The &lt;b&gt;old&lt;/b&gt; mill</p>" in sheet
 
 
 def test_bad_fields_are_refused_without_breaking_the_page_or_losing_typing():
