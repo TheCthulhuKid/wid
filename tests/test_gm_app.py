@@ -120,6 +120,22 @@ def test_the_scenario_tab_edits_the_sheet():
     asyncio.run(scenario())
 
 
+def test_a_scenario_danger_without_a_standing_keeps_none():
+    async def scenario():
+        app = GmApp()
+        async with app.run_test(size=(120, 50)) as pilot:
+            app.query_one("#genre", Select).value = Genre.BALL_SEASON
+            await pilot.pause()
+            app.act(
+                lambda: app.game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
+            )
+            app.query_one("#scenario-danger-difficulty-0", Select).value = Difficulty.MEGA
+            await pilot.pause()
+            assert app.game.scenario.dangers[0].standing is None
+
+    asyncio.run(scenario())
+
+
 def test_the_scene_tab_starts_a_scene_from_the_scenario():
     async def scenario():
         app = GmApp()

@@ -211,6 +211,7 @@
           {% if kit.has_standing %}
           <label class="field narrow">Standing
             <select name="scenario-kind-{{ index }}-standing" data-action="change-scenario-danger" data-index="{{ index }}">
+              <option value="" {% if danger.standing is none %}selected{% endif %}>No standing</option>
               {% for standing in standings %}<option value="{{ standing }}" {% if standing == danger.standing %}selected{% endif %}>{{ standing.label }}</option>{% endfor %}
             </select>
           </label>

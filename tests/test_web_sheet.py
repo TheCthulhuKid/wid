@@ -148,6 +148,14 @@ def test_the_gm_page_edits_the_scenario():
     assert game.scenario.dangers[0].description == "Tall."
 
 
+def test_a_scenario_danger_without_a_standing_shows_no_standing():
+    game = GmGame()
+    client = browser(game)
+    act(client, "change-kit", genre=Genre.BALL_SEASON)
+    game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
+    assert '<option value="" selected>No standing</option>' in act(client, "update").text
+
+
 def test_the_gm_page_starts_a_scenario_scene():
     game = GmGame(rng=ScriptedRandom([4]))
     game.add_scenario_danger("Colossus", DangerClass.BRUTE, Difficulty.HEAVY)

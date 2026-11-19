@@ -720,11 +720,17 @@ class SceneGroup(Vertical):
 
 
 class ScenarioDangerSelect(Select):
-    """The class, difficulty or standing of the scenario Danger at ``index``."""
+    """The class, difficulty or standing of the scenario Danger at ``index``. A sheet can leave
+    the standing out, so that one can be blank."""
 
     def __init__(self, index: int, part: str, options: list, value: object, **kwargs) -> None:
         super().__init__(
-            options, value=value, allow_blank=False, id=f"scenario-danger-{part}-{index}", **kwargs
+            options,
+            value=value,
+            allow_blank=part == "standing",
+            prompt="No standing",
+            id=f"scenario-danger-{part}-{index}",
+            **kwargs,
         )
         self.index = index
 

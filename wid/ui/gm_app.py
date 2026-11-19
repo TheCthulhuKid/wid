@@ -260,8 +260,9 @@ class GmApp(SessionActions, BaseApp):
                     ("difficulty", danger.difficulty),
                     ("standing", danger.standing),
                 ):
-                    if value is not None:
-                        self.query_one(f"#scenario-danger-{part}-{index}", Select).value = value
+                    self.query_one(f"#scenario-danger-{part}-{index}", Select).value = (
+                        Select.NULL if value is None else value
+                    )
         for field in self.query("#scenario .standing-field"):
             field.display = profile.has_standing
         full = len(scenario.dangers) >= SCENARIO_DANGERS_MAX
@@ -356,7 +357,9 @@ class GmApp(SessionActions, BaseApp):
             self.query_one(f"#{prefix}-{part}{suffix}", Select).value
             for part in ("class", "difficulty", "standing")
         )
-        return danger_class, difficulty, standing if self.profile.has_standing else None
+        if standing is Select.NULL or not self.profile.has_standing:
+            standing = None
+        return danger_class, difficulty, standing
 
     def import_scenario(self, choice: int | None = None) -> None:
         """Import from the Scenario file; a file of several asks which first."""
