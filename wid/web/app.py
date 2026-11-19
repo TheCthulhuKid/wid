@@ -69,6 +69,12 @@ def token_cookie(token: str) -> str:
     return f"wid_token_{hashlib.sha256(token.encode()).hexdigest()[:16]}"
 
 
+# The page loads only its own files. Inline styles stay allowed for the colour variables in
+# page.html. Scripts, the risky part, come only from /static.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
 OPEN_FROM_ADDRESS = "Open wid from the address it printed when it started."
 ADDRESS_USED = (
     "That address works once, and a browser has opened it already. "
@@ -142,6 +148,12 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
         if request.method != "GET" and request.headers.get("HX-Request") != "true":
             return PlainTextResponse("Actions only come from the wid page.", 403)
         return await call_next(request)
+
+    @app.middleware("http")
+    async def security_policy(request: Request, call_next) -> Response:
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        return response
 
     # Added last so it runs first: a foreign Host never reaches the token check.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)

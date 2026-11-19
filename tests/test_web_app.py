@@ -56,3 +56,11 @@ def test_actions_need_the_page_header_and_a_local_host():
     page = browser(Game())
     assert page.post("/actions/roll").status_code == 403
     assert client(host="wid.example").get(f"/?token={TOKEN}").status_code == 400
+
+
+def test_every_reply_allows_only_the_pages_own_scripts():
+    refused = client().get("/")
+    page = browser(Game()).get("/")
+    for reply in (refused, page):
+        assert "default-src 'self'" in reply.headers["content-security-policy"]
+    assert "<script>" not in page.text

@@ -130,7 +130,7 @@ wid/
     ├── forms.py        # The posted fields copied into the game, and each page's action table
     ├── view.py         # Colours (light, dark, per kit), notes preview, each page's template context
     ├── templates/      # Jinja2 page, sheet and GM page: one form, each button posts to its action
-    └── static/         # sheet.css, and sheet.js: posts the form and swaps the reply in
+    └── static/         # sheet.css; theme.js; sheet.js: posts the form and swaps the reply in
 .github/workflows/      # ci.yml: tests, ruff; release.yml: builds for each system, draft release
 release/                # PyInstaller spec, build scripts, readmes, smoke test, icon, release notes
 tests/                  # Domain, persistence, headless UI, and launch tests
@@ -156,7 +156,9 @@ and `gm.html` shares the band, the session block, the history and the question d
 request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
 address is first opened (the address works once), and, for actions, the `HX-Request` header
 that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named
-after the launch token, so two `wid --web` games can run at once in one browser.
+after the launch token, so two `wid --web` games can run at once in one browser. Every reply
+sends a Content-Security-Policy that lets the page run only scripts from `/static`, so the
+templates hold no inline script.
 Persistence depends on the models, not the interface.
 Package initializers do not import the application.
 
