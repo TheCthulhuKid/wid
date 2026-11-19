@@ -827,6 +827,7 @@ class RollSession(BaseModel):
             raise ValueError("Roll an Oldheart test before rerolling.")
         if not indices or any(index >= len(previous.dice) for index in indices):
             raise ValueError("Select at least one valid die from the current test.")
+        # A rerolled die keeps an item's +1.
         dice = tuple(
             DieResult(raw=roll_d6(rng), bonus=die.bonus) if index in indices else die
             for index, die in enumerate(previous.dice)
