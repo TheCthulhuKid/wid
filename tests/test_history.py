@@ -27,12 +27,12 @@ def test_entries_render_their_notice_or_their_result_with_snapshot_totals(saved_
 
     text = str(entry)
 
-    assert text.startswith("Roll: heckboy, Aberrance rank 1;")
-    assert "Strain +1 (session 1)" in text
+    assert text.startswith("Roll: Heckboy, Aberrance (rank 1), Scared 2,")
+    assert "Strain: +1 (session 1)" in text
     assert "Corruption" not in text
     assert "Tech remaining" not in text
     uncharged = entry.model_copy(update={"action": "Item", "charged": False})
-    assert "Strain +0 (session 1)" in str(uncharged)
+    assert "Strain: +0 (session 1)" in str(uncharged)
 
 
 def test_statistics_count_each_new_test_once():

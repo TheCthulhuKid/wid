@@ -22,7 +22,7 @@ def test_a_roll_is_logged_and_clears_the_one_test_options():
     assert game.roll("Ferocity") == ""
     request = game.session.current_result.request
     assert (request.attribute, request.assisted, request.power) == ("Ferocity", True, "reliable")
-    assert str(game.history[-1]).startswith("Roll: heckboy, Ferocity rank 2")
+    assert str(game.history[-1]).startswith("Roll: Heckboy, Ferocity (rank 2)")
     options = game.next_test
     assert (options.assisted, options.power, options.fear_level) == (False, PowerMode.NONE, 1)
 

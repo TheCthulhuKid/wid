@@ -6,8 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from wid.formatting import check_summary, describe_dice, summarize, tech_strengths
-from wid.profiles import PROFILES
+from wid.formatting import check_summary, describe_dice, resources_line, roll_line, summarize
 from wid.rolls import FrozenModel, RollResult, TechPiece
 
 Count = Annotated[int, Field(strict=True, ge=0)]
@@ -51,31 +50,26 @@ class HistoryEntry(FrozenModel):
         if result is None:
             return self.notice
         request = result.request
-        strain = result.strain_delta if self.charged else 0
-        corruption = result.corruption_delta if self.charged else 0
-        text = (
-            f"{self.action}: {request.profile_id.value}, {request.attribute} "
-            f"rank {request.attribute_rank}; assisted={request.assisted}, "
-            f"fear={request.fear_level}, expertise={request.expertise}, "
-            f"power={request.power.value}\n"
-        )
+        text = f"{self.action}: {roll_line(result)}\n"
         if request.expertise:
             text += f"Expertise name: {self.expertise_name}\n"
         if request.resource_die:
             text += "Resources die: +1d6\n"
         if request.manifestation_dice:
             text += f"Manifestations: {request.manifestation_dice:+d}d6\n"
-        text += (
-            f"{describe_dice(result)}\n{summarize(result)}\n"
-            f"Strain +{strain} (session {self.total_strain})"
+        text += f"{describe_dice(result)}\n{summarize(result)}"
+        costs = resources_line(
+            result,
+            total_strain=self.total_strain,
+            total_corruption=self.total_corruption,
+            tech_pieces=self.tech_pieces,
+            charged=self.charged,
         )
-        if PROFILES[request.profile_id].has_rerolls:
-            text += f"; Corruption +{corruption} (session {self.total_corruption})"
+        if costs:
+            text += f"\n{costs}"
         # Bonuses copy the result they change, check included, but only the reroll made it.
         if self.charged and result.manifestation_check is not None:
             text += f"\n{check_summary(result.manifestation_check)}"
-        if self.tech_pieces is not None:
-            text += f"; Tech remaining {tech_strengths(self.tech_pieces)}"
         return text
 
 

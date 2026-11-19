@@ -12,6 +12,10 @@ What changed in each release of wid, newest first. The format follows
 
 ### Fixed
 
+- The history and **Export history** name the kit and **Scared** as the screens do. The strain
+  line shows only in Heckboy, where powers add strain.
+- In **Export history**, an entry's heading leaves out a name you typed, so it can't turn into a
+  link or italics. The text below the heading still shows it.
 - This Isn't Happening: **Recover 1d6 strain** is refused when there is no strain to clear,
   instead of spending the Resources on nothing.
 - Heckboy: once Defeat is marked, a roll with a power is refused. A power whose strain runs past

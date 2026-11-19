@@ -51,3 +51,11 @@ def test_the_title_and_character_line_stay_on_their_lines():
         "Character: [b]Ada[/b] ## Not a heading, Brave",
         "",
     ]
+
+
+def test_a_heading_leaves_out_the_name_the_player_typed(saved_session_factory):
+    action = "Expertise [x](http://example.com) *y*: +1 hit"
+    text = history_markdown("Friday", NO_CHARACTER, [roll_entry(saved_session_factory, action)])
+
+    assert "## 1. Expertise\n" in text
+    assert action in text

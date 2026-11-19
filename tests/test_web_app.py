@@ -23,7 +23,7 @@ def test_actions_take_the_sheet_fields_change_the_game_and_return_the_sheet():
     response = page.post("/actions/roll", data=sheet, headers=PAGE)
     assert response.status_code == 200
     assert game.session.bonuses.appropriate_item == "Sword <b>"
-    assert "Roll: core, Athleticism rank 1" in response.text
+    assert "Roll: Core WiD, Athleticism (rank 1)" in response.text
     assert "<b>" not in response.text
 
 

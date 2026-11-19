@@ -117,14 +117,39 @@ def resources_line(
     total_strain: int,
     total_corruption: int,
     tech_pieces: tuple[TechPiece, ...] | None,
+    charged: bool = True,
 ) -> str:
-    """Action deltas with session totals; Corruption only for kits that reroll."""
-    text = f"Strain: +{result.strain_delta} (session {total_strain})"
-    if PROFILES[result.request.profile_id].has_rerolls:
-        text += f" | Corruption: +{result.corruption_delta} (session {total_corruption})"
+    """What the test cost, with session totals, for the kits that count it. ``charged`` is
+    False for a bonus that changed a test already paid for, so it cost nothing."""
+    profile = PROFILES[result.request.profile_id]
+    parts = []
+    if profile.has_powers:
+        strain = result.strain_delta if charged else 0
+        parts.append(f"Strain: +{strain} (session {total_strain})")
+    if profile.has_rerolls:
+        corruption = result.corruption_delta if charged else 0
+        parts.append(f"Corruption: +{corruption} (session {total_corruption})")
     if tech_pieces is not None:
-        text += f" | Tech remaining: {tech_strengths(tech_pieces)}"
-    return text
+        parts.append(f"Tech remaining: {tech_strengths(tech_pieces)}")
+    return " | ".join(parts)
+
+
+def roll_line(result: RollResult) -> str:
+    """The test's kit, attribute and options, as the screens name them."""
+    request = result.request
+    options = {
+        "Assisted": request.assisted,
+        "Expertise": request.expertise,
+        f"{request.power.value.capitalize()} power": request.power != PowerMode.NONE,
+    }
+    return ", ".join(
+        (
+            PROFILES[request.profile_id].name,
+            attribute_label(result),
+            f"Scared {request.fear_level}",
+            *(option for option, chosen in options.items() if chosen),
+        )
+    )
 
 
 def tech_strengths(pieces: tuple[TechPiece, ...]) -> str:

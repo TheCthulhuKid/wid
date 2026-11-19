@@ -565,15 +565,14 @@ class RollerApp(SessionActions, BaseApp):
         self.query_one("#dice", Static).update(dice_content(result, variables))
         self.query_one("#summary", Static).update(summary_content(result, variables))
         self.query_one("#tested-attribute", Static).update(attribute_label(result))
-        self.query_one("#resources", Static).update(
-            resources_line(
-                result,
-                total_strain=self.session.total_strain,
-                total_corruption=self.session.total_corruption,
-                tech_pieces=tech.pieces if tech else None,
-            )
-            + (f"\n{reminder}" if (reminder := resources_reminder(result)) else "")
+        costs = resources_line(
+            result,
+            total_strain=self.session.total_strain,
+            total_corruption=self.session.total_corruption,
+            tech_pieces=tech.pieces if tech else None,
         )
+        lines = (costs, resources_reminder(result))
+        self.query_one("#resources", Static).update("\n".join(line for line in lines if line))
         with self.prevent(Checkbox.Changed):
             for box in self.query(RerollDie):
                 box.value = box.index in self.game.next_test.reroll_selection
