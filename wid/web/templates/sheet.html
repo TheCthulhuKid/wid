@@ -89,7 +89,7 @@
       </div>
       {% endif %}
 
-      {% if kit.has_rerolls %}
+      {% if kit.has_corruption %}
       <div class="kit-controls corruption">
         <p class="status">{{ corruption_status }}</p>
         <div class="row">
@@ -275,7 +275,7 @@
         <span class="face">{{ die.effective }}</span>
         <span class="detail">{% if die.bonus %}{{ die.raw }}+{{ die.bonus }}{% else %}&nbsp;{% endif %}</span>
         <span class="outcome">{{ outcome }}</span>
-        {% if kit.has_rerolls %}
+        {% if kit.has_corruption %}
         <label class="reroll"><input type="checkbox" name="reroll" value="{{ loop.index0 }}" {% if loop.index0 in game.next_test.reroll_selection %}checked{% endif %}> Reroll</label>
         {% endif %}
       </li>
@@ -285,7 +285,7 @@
     {% if extra_hits %}<p class="hint">{{ extra_hits }}</p>{% endif %}
     <p class="resources">{{ resources }}</p>
     {% if reminder %}<p class="hint">{{ reminder }}</p>{% endif %}
-    {% if kit.has_rerolls %}<button formaction="/actions/reroll">Reroll selected</button>{% endif %}
+    {% if kit.has_corruption %}<button formaction="/actions/reroll">Reroll selected</button>{% endif %}
     {% else %}
     <p class="empty">{{ no_result_hint }}</p>
     {% endif %}

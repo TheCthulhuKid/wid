@@ -152,7 +152,7 @@ class Game(BaseGame):
             expertise=expertise,
             power=power,
             target_standing=target_standing if self.profile.has_standing else None,
-            reroll_selection=tuple(sorted(picked)) if self.profile.has_rerolls else (),
+            reroll_selection=tuple(sorted(picked)) if self.profile.has_corruption else (),
             item_target=item_target if on_a_die else None,
         )
 

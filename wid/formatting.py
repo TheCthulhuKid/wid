@@ -126,7 +126,7 @@ def resources_line(
     if profile.has_powers:
         strain = result.strain_delta if charged else 0
         parts.append(f"Strain: +{strain} (session {total_strain})")
-    if profile.has_rerolls:
+    if profile.has_corruption:
         corruption = result.corruption_delta if charged else 0
         parts.append(f"Corruption: +{corruption} (session {total_corruption})")
     if tech_pieces is not None:
@@ -395,7 +395,7 @@ def tech_line(session: RollSession) -> str:
 
 
 def corruption_line(session: RollSession) -> str:
-    if not PROFILES[session.profile_id].has_rerolls:
+    if not PROFILES[session.profile_id].has_corruption:
         return ""
     names = [one_line(name) for name in session.manifestations if name.strip()]
     return corruption_status(session, ", ".join(names))

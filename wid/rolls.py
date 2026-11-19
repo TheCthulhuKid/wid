@@ -14,7 +14,18 @@ from pydantic import (
     model_validator,
 )
 
-from wid.profiles import PROFILES, Feature, Genre
+from wid.profiles import (
+    CHARITY,
+    CULTURE,
+    DEPRAVITY,
+    ENDURANCE,
+    HOSPITALITY,
+    MUSCLE,
+    PROFILES,
+    SCIENCE,
+    Feature,
+    Genre,
+)
 
 
 class PowerMode(StrEnum):
@@ -85,10 +96,10 @@ def roll_d6(rng: Random) -> int:
 # Oldheart: the third manifestation means the character succumbs to corruption.
 MANIFESTATION_LIMIT = 3
 # Dice each manifestation adds to (or takes from) tests of these attributes.
-MANIFESTATION_EFFECTS = {"Depravity": 1, "Hospitality": -1}
+MANIFESTATION_EFFECTS = {DEPRAVITY: 1, HOSPITALITY: -1}
 # The largest pool Oldheart can roll, so the terminal has a reroll box for every die: the base 4,
 # plus 1 for Assisted, plus a Depravity die per manifestation. Powers and Resources are other kits'.
-OLDHEART_MAX_POOL = 4 + 1 + MANIFESTATION_EFFECTS["Depravity"] * MANIFESTATION_LIMIT
+OLDHEART_MAX_POOL = 4 + 1 + MANIFESTATION_EFFECTS[DEPRAVITY] * MANIFESTATION_LIMIT
 
 
 class ManifestationCheck(FrozenModel):
@@ -591,7 +602,7 @@ class RollSession(BaseModel):
         if PROFILES[self.profile_id].has_tech:
             self.start_scenario()
         if PROFILES[self.profile_id].has_resources:
-            self.resources = self.attribute_rank("Charity")
+            self.resources = self.attribute_rank(CHARITY)
         return candidate
 
     def _tech(self) -> TechState:
@@ -631,7 +642,7 @@ class RollSession(BaseModel):
             raise ValueError(f"Spending {spent} would leave fewer than {RESOURCES_MIN} Resources.")
         strength = spent
         if build:
-            cost = self.attribute_rank("Endurance")
+            cost = self.attribute_rank(ENDURANCE)
             if spent < cost:
                 raise ValueError(f"A barricade costs at least {cost} Resources, your Endurance.")
             strength = 1 + spent - cost
@@ -695,7 +706,7 @@ class RollSession(BaseModel):
             ResourceEffect.RECOVER_STRAIN: self._recover_strain,
         }[effect]
         spend = gain(rng)
-        self.resources = self.attribute_rank("Charity")
+        self.resources = self.attribute_rank(CHARITY)
         return spend
 
     def _arm_resource_die(self, _rng: Random) -> ResourceSpend:
@@ -797,12 +808,12 @@ class RollSession(BaseModel):
     def start_scenario(self) -> TechState:
         """Empty every Tech slot (one per Muscle rank); a slot gives Science + Culture when used."""
         self._require(Feature.TECH)
-        science = self.attribute_rank("Science")
-        culture = self.attribute_rank("Culture")
+        science = self.attribute_rank(SCIENCE)
+        culture = self.attribute_rank(CULTURE)
         candidate = TechState(
             science=science,
             culture=culture,
-            pieces=(TechPiece(strength=science + culture),) * self.attribute_rank("Muscle"),
+            pieces=(TechPiece(strength=science + culture),) * self.attribute_rank(MUSCLE),
         )
         self.tech = candidate
         return candidate

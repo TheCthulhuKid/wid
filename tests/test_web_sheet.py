@@ -12,7 +12,7 @@ from wid.web.view import COLOURS, kit_highlight
 KIT_CONTROLS = {
     'name="power-name-0"': "has_powers",
     'formaction="/actions/new-scenario"': "has_tech",
-    'name="corruption-amount"': "has_rerolls",
+    'name="corruption-amount"': "has_corruption",
     'formaction="/actions/standing"': "has_standing",
     'formaction="/actions/spend-resources"': "has_resources",
     'formaction="/actions/recover"': "recovers",

@@ -16,7 +16,7 @@ from pydantic import (
 
 from wid.dangers import Scene
 from wid.history import HistoryEntry
-from wid.profiles import PROFILES, Feature, Genre
+from wid.profiles import CULTURE, MUSCLE, PROFILES, SCIENCE, Feature, Genre
 from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSession
 from wid.scenario import Scenario
 from wid.storage import write_text
@@ -247,10 +247,10 @@ class SavedSession(SaveFile):
             return
         if tech is None:
             raise ValueError("Second Contact needs its Tech slots.")
-        ranks = (session.attribute_rank("Science"), session.attribute_rank("Culture"))
+        ranks = (session.attribute_rank(SCIENCE), session.attribute_rank(CULTURE))
         if (tech.science, tech.culture) != ranks:
             raise ValueError("Tech must use the assigned Science and Culture ranks.")
-        if len(tech.pieces) != session.attribute_rank("Muscle"):
+        if len(tech.pieces) != session.attribute_rank(MUSCLE):
             raise ValueError("Tech needs one slot per Muscle rank.")
         if any(index >= len(tech.pieces) for index in applied_tech(session)):
             raise ValueError("Used Tech is outside the Tech slots.")
@@ -266,7 +266,7 @@ class SavedSession(SaveFile):
         if not self.reroll_indices:
             return
         result = self.session.current_result
-        if not PROFILES[self.session.profile_id].has_rerolls or result is None:
+        if not PROFILES[self.session.profile_id].has_corruption or result is None:
             raise ValueError("Reroll selections require an Oldheart result.")
         if any(index >= len(result.dice) for index in self.reroll_indices):
             raise ValueError("Reroll selection is outside the current result.")

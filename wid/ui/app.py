@@ -354,7 +354,7 @@ class RollerApp(SessionActions, BaseApp):
         self.query_one("#tech-controls").display = profile.has_tech
         self.query_one("#standing-field").display = profile.has_standing
         self.query_one("#resource-field").display = profile.has_resources
-        self.query_one("#corruption-field").display = profile.has_rerolls
+        self.query_one("#corruption-field").display = profile.has_corruption
         self.query_one("#crafted-row").display = profile.has_resources
         self.query_one(StandingTrack).standing = self.session.standing
 
@@ -384,7 +384,7 @@ class RollerApp(SessionActions, BaseApp):
         return {box.index for box in self.query(RerollDie) if box.value}
 
     def update_reroll_controls(self) -> None:
-        enabled = PROFILES[self.session.profile_id].has_rerolls
+        enabled = PROFILES[self.session.profile_id].has_corruption
         self.query_one("#reroll-controls").display = enabled
         result = self.session.current_result
         for checkbox in self.query(RerollDie):

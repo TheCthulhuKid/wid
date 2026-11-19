@@ -71,7 +71,7 @@ class WiDProfile(BaseModel):
         return Feature.TECH in self.features
 
     @property
-    def has_rerolls(self) -> bool:
+    def has_corruption(self) -> bool:
         return Feature.CORRUPTION in self.features
 
     @property
@@ -91,6 +91,11 @@ class WiDProfile(BaseModel):
         return Feature.REVELATIONS in self.features
 
 
+# Attributes the rules read by name.
+SCIENCE, CULTURE, MUSCLE = "Science", "Culture", "Muscle"
+DEPRAVITY, HOSPITALITY = "Depravity", "Hospitality"
+ENDURANCE, CHARITY = "Endurance", "Charity"
+
 PROFILES = {
     Genre.CORE: WiDProfile(genre=Genre.CORE, name="Core WiD"),
     Genre.HECKBOY: WiDProfile(
@@ -105,7 +110,7 @@ PROFILES = {
     Genre.SECOND_CONTACT: WiDProfile(
         genre=Genre.SECOND_CONTACT,
         name="Second Contact",
-        attributes=("Science", "Culture", "Muscle"),
+        attributes=(SCIENCE, CULTURE, MUSCLE),
         # Tech replaces items in this kit.
         features=frozenset({Feature.TECH}),
         highlight="#0072B2",
@@ -114,7 +119,7 @@ PROFILES = {
     Genre.OLDHEART: WiDProfile(
         genre=Genre.OLDHEART,
         name="Oldheart",
-        attributes=("Depravity", "Hospitality", "Fitness"),
+        attributes=(DEPRAVITY, HOSPITALITY, "Fitness"),
         features=frozenset({Feature.ITEMS, Feature.CORRUPTION, Feature.REVELATIONS}),
         highlight="#3B2230",
         dark_highlight="#C99AB5",
@@ -130,7 +135,7 @@ PROFILES = {
     Genre.THIS_ISNT_HAPPENING: WiDProfile(
         genre=Genre.THIS_ISNT_HAPPENING,
         name="This Isn't Happening",
-        attributes=("Instincts", "Endurance", "Charity"),
+        attributes=("Instincts", ENDURANCE, CHARITY),
         features=frozenset({Feature.ITEMS, Feature.RESOURCES, Feature.BARRICADE}),
         recovers=Recovers.RESOURCES,
         highlight="#6E5015",
