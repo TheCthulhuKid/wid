@@ -19,7 +19,6 @@ from textual.widgets import (
     TabPane,
     TextArea,
 )
-from textual.widgets.tabbed_content import ContentTabs
 
 from wid.dangers import BARRICADE_MAX, DANGERS_MAX, DangerClass, Difficulty, Standing, classes_for
 from wid.formatting import (
@@ -134,12 +133,6 @@ class GmApp(SessionActions, BaseApp):
             yield Button("Undo", id="undo", disabled=True, tooltip="Take back the last change")
         yield Static(id="feedback", markup=False)
         yield ActivationGroup()
-
-    def action_show_tab(self, name: str) -> None:
-        tabs = self.query_one("#details", TabbedContent)
-        tabs.active = f"tab-{name}"
-        # Focus the tab bar, not a field: letters typed in a field would swallow the shortcuts.
-        tabs.query_one(ContentTabs).focus()
 
     def action_activate(self) -> None:
         self.act(self.game.activate)

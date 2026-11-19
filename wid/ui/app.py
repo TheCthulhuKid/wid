@@ -18,7 +18,6 @@ from textual.widgets import (
     TabPane,
     TextArea,
 )
-from textual.widgets.tabbed_content import ContentTabs
 
 from wid.formatting import (
     CHARACTER_LABELS,
@@ -197,12 +196,6 @@ class RollerApp(SessionActions, BaseApp):
         # The tab bar's current value, not the event's: a startup event can arrive late.
         self.remember_layout("tab", event.tabbed_content.active.removeprefix("tab-"))
 
-    def action_show_tab(self, name: str) -> None:
-        tabs = self.query_one("#details", TabbedContent)
-        tabs.active = f"tab-{name}"
-        # Focus the tab bar, not a field: letters typed in a field would swallow the shortcuts.
-        tabs.query_one(ContentTabs).focus()
-
     def action_toggle_section(self, name: str) -> None:
         section = self.section(name)
         section.collapsed = not section.collapsed
@@ -276,7 +269,7 @@ class RollerApp(SessionActions, BaseApp):
             for field in self.query(PowerName):
                 field.value = game.session.power_names[field.index]
             if game.session.attributes is None:
-                for index in range(3):
+                for index in range(len(game.profile.attributes)):
                     self.query_one(f"#attribute-rank-{index}", Select).value = index + 1
         self.query_one("#session-notes", TextArea).load_text(game.notes)
         self.sub_title = game.name

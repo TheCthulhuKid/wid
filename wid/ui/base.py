@@ -14,7 +14,18 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import Resize
 from textual.screen import Screen
 from textual.timer import Timer
-from textual.widgets import Button, Footer, Header, Input, RichLog, Select, Static, TextArea
+from textual.widgets import (
+    Button,
+    Footer,
+    Header,
+    Input,
+    RichLog,
+    Select,
+    Static,
+    TabbedContent,
+    TextArea,
+)
+from textual.widgets.tabbed_content import ContentTabs
 
 from wid.base_game import BaseGame, player_message
 from wid.history import HistoryEntry, history_statistics
@@ -246,6 +257,12 @@ class BaseApp(App):
     def clear_log(self) -> None:
         self.query_one("#log", RichLog).clear()
         self.logged = 0
+
+    def action_show_tab(self, name: str) -> None:
+        tabs = self.query_one("#details", TabbedContent)
+        tabs.active = f"tab-{name}"
+        # Focus the tab bar, not a field: letters typed in a field would swallow the shortcuts.
+        tabs.query_one(ContentTabs).focus()
 
     def action_toggle_history(self) -> None:
         panel = self.query_one("#history-panel")

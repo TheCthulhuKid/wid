@@ -108,7 +108,7 @@
 
       {% if kit.has_barricade %}
       <div class="kit-controls row">
-        <span class="field-label">{{ "Barricade %d of %d" % (scene.barricade, barricade_max) if scene.barricade else "No barricade" }}</span>
+        <span class="field-label">{{ barricade }}</span>
         <button formaction="/actions/barricade" name="step" value="1" {% if scene.barricade >= barricade_max %}disabled{% endif %}>Barricade +1</button>
         <button formaction="/actions/barricade" name="step" value="-1" {% if not scene.barricade %}disabled{% endif %}>Barricade −1</button>
       </div>

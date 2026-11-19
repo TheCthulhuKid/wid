@@ -33,6 +33,7 @@ from wid.dangers import (
     Standing,
 )
 from wid.formatting import (
+    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
     CLASS_REFERENCE_COLUMNS,
@@ -48,12 +49,14 @@ from wid.formatting import (
     REFERENCE_DICE,
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
+    THRESHOLD_AMOUNTS,
     strain_box_name,
 )
 from wid.profiles import PROFILES, Genre
 from wid.rolls import (
     MANIFESTATION_LIMIT,
     OLDHEART_MAX_POOL,
+    RANK_MAX,
     RANKS,
     RESOURCES_MAX,
     SCARED_MAX,
@@ -172,7 +175,6 @@ class SacrificeButton(Button):
 # Muscle, which sets the number of Tech slots, is ranked 1 to 3.
 TECH_SLOTS = 3
 # What a turn can spend on a barricade: the pool less the 1 it keeps.
-BARRICADE_SPENDS = range(1, RESOURCES_MAX)
 
 
 class StrainBox(Checkbox):
@@ -241,7 +243,8 @@ class AttributeSetup(Vertical):
     def compose(self) -> ComposeResult:
         yield Label(RANKS_HINT, id="attribute-instructions")
         with Vertical(id="attribute-ranks"):
-            for index in range(3):
+            # One row per rank, as each attribute takes a different one.
+            for index in range(RANK_MAX):
                 with Horizontal(classes="attribute-row", id=f"attribute-row-{index}"):
                     yield Label(id=f"attribute-label-{index}")
                     yield Select(
@@ -586,10 +589,6 @@ class RemoveDangerButton(Button):
         self.index = index
 
 
-# The amounts the GM commits to the threshold or raises it by at once.
-AMOUNTS = range(1, 7)
-
-
 # The Acting Danger choice for the strongest; the others are the Dangers' indices.
 STRONGEST = -1
 
@@ -661,7 +660,7 @@ class SceneGroup(Vertical):
             with Vertical(classes="field", id="amount-field"):
                 yield Label("Amount")
                 yield Select(
-                    [(str(amount), amount) for amount in AMOUNTS],
+                    [(str(amount), amount) for amount in THRESHOLD_AMOUNTS],
                     value=1,
                     allow_blank=False,
                     id="amount",

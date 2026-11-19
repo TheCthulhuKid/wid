@@ -267,7 +267,7 @@
   <aside class="table" aria-label="Result and history">
     <p class="feedback" role="status">{{ message }}</p>
     {% if result %}
-    <h2 class="tested">{{ result.request.attribute }} (rank {{ result.request.attribute_rank }})</h2>
+    <h2 class="tested">{{ tested_attribute }}</h2>
     <ol class="dice">
       {% for die in result.dice %}
       {% set outcome = die.classify(result.request).value %}

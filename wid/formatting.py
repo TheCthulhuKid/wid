@@ -190,6 +190,11 @@ def resources_reminder(result: RollResult) -> str:
 
 # Corruption gained by hand at once. A reroll gains one per die, so it can gain more.
 CORRUPTION_AMOUNTS = range(1, 7)
+# What This Isn't Happening's barricade can be built or strengthened with: a full pool can't be
+# spent, as it never falls below 1.
+BARRICADE_SPENDS = range(1, RESOURCES_MAX)
+# The hits the GM commits to the threshold, or raises it by, at once.
+THRESHOLD_AMOUNTS = range(1, 7)
 
 POWER_LABELS = {
     PowerMode.RELIABLE: "Reliable power (+1 die, +1 strain)",

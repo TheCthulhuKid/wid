@@ -17,6 +17,7 @@ from wid.dangers import (
     classes_for,
 )
 from wid.formatting import (
+    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
     CLASS_REFERENCE_COLUMNS,
@@ -32,7 +33,10 @@ from wid.formatting import (
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
     SPEND_LABELS,
+    THRESHOLD_AMOUNTS,
     activation_line,
+    attribute_label,
+    barricade_text,
     class_reference_rows,
     corruption_status,
     danger_summary,
@@ -222,6 +226,7 @@ def sheet_context(
         "sheet_template": "sheet.html",
         "session": session,
         "result": result,
+        "tested_attribute": attribute_label(result) if result is not None else "",
         "resources": resources,
         "reminder": resources_reminder(result) if result is not None else "",
         "result_text": result_text(result) if result is not None else "",
@@ -240,7 +245,7 @@ def sheet_context(
         "strain_endings": STRAIN_ENDINGS,
         "resources_min": RESOURCES_MIN,
         "resources_max": RESOURCES_MAX,
-        "barricade_spends": range(1, RESOURCES_MAX),
+        "barricade_spends": BARRICADE_SPENDS,
         "scared_max": SCARED_MAX,
         "second_wind_strain": SECOND_WIND_STRAIN,
         "ranks": RANKS,
@@ -274,6 +279,7 @@ def gm_context(
         **session_context(game, message, preview=preview, ask=ask, export_path=export_path),
         "sheet_template": "gm.html",
         "scene": scene,
+        "barricade": barricade_text(scene.barricade),
         "dangers": [
             danger_summary(danger, index, scene.pc_count)
             for index, danger in enumerate(scene.dangers)
@@ -304,7 +310,7 @@ def gm_context(
         "default_class": DangerClass.BRUTE,
         "default_difficulty": Difficulty.HEAVY,
         "pc_counts": range(PC_MIN, PC_MAX + 1),
-        "amounts": range(1, 7),
+        "amounts": THRESHOLD_AMOUNTS,
         "scene_full": len(scene.dangers) >= DANGERS_MAX,
         "scenario": game.scenario,
         "scenario_dangers": [
