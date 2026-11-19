@@ -78,6 +78,23 @@ class NamedBonuses(FrozenModel):
 
 
 Index = Annotated[int, Field(strict=True, ge=0)]
+Amount = Annotated[int, Field(strict=True, ge=1)]
+# Built once: pydantic advises against building an adapter on every call.
+INDEX = TypeAdapter(Index)
+INDICES = TypeAdapter(set[Index])
+AMOUNT = TypeAdapter(Amount)
+BONUS_KIND = TypeAdapter(BonusKind)
+RESOURCE_EFFECT = TypeAdapter(ResourceEffect)
+
+
+def checked_index(index: int, size: int, message: str) -> int:
+    """``index`` as a whole number from 0, refused with ``message`` when it is ``size`` or more."""
+    index = INDEX.validate_python(index)
+    if index >= size:
+        raise ValueError(message)
+    return index
+
+
 RANK_MAX = 3
 Rank = Annotated[int, Field(strict=True, ge=1, le=RANK_MAX)]
 # The ranks an attribute can have, as the start screens offer them.
@@ -157,6 +174,7 @@ STANDING_TIERS = (
 STANDING_LABELS = tuple(tier.label for tier in STANDING_TIERS)
 STANDING_START = 2
 StandingDot = Annotated[int, Field(strict=True, ge=0, le=len(STANDING_TIERS) - 1)]
+STANDING_DOT = TypeAdapter(StandingDot)
 
 
 def standing_tier(dot: int) -> Standing:
@@ -316,9 +334,7 @@ class TechState(FrozenModel):
         return self
 
     def piece(self, index: int) -> TechPiece:
-        index = TypeAdapter(Index).validate_python(index)
-        if index >= len(self.pieces):
-            raise ValueError("No such Tech piece.")
+        index = checked_index(index, len(self.pieces), "No such Tech piece.")
         return self.pieces[index]
 
     def with_piece(self, index: int, piece: TechPiece) -> Self:
@@ -385,9 +401,7 @@ class StrainTracker(FrozenModel):
         return None
 
     def set_box(self, index: int, checked: bool) -> Self:
-        index = TypeAdapter(Index).validate_python(index)
-        if index >= len(self.boxes):
-            raise ValueError("Strain box is outside the tracker.")
+        index = checked_index(index, len(self.boxes), "Strain box is outside the tracker.")
         if checked != self.boxes[index] and (reason := self.lock_reason(index)):
             raise ValueError(reason)
         boxes = list(self.boxes)
@@ -395,15 +409,13 @@ class StrainTracker(FrozenModel):
         return type(self)(boxes=boxes, names=self.names)
 
     def set_name(self, row: int, name: str) -> Self:
-        row = TypeAdapter(Index).validate_python(row)
-        if row >= len(self.names):
-            raise ValueError("Wound row is outside the tracker.")
+        row = checked_index(row, len(self.names), "Wound row is outside the tracker.")
         names = list(self.names)
         names[row] = name
         return type(self)(boxes=self.boxes, names=names)
 
     def take(self, points: int) -> Self:
-        points = TypeAdapter(Index).validate_python(points)
+        points = INDEX.validate_python(points)
         boxes = list(self.boxes)
         start = max((index + 1 for index in STRAIN_ENDINGS if boxes[index]), default=0)
         for index in range(start, len(boxes)):
@@ -423,7 +435,7 @@ class StrainTracker(FrozenModel):
 
     def recover(self, points: int) -> Self:
         """Unmark up to ``points`` of the newest strain; wounds and locked boxes stay marked."""
-        points = TypeAdapter(Index).validate_python(points)
+        points = INDEX.validate_python(points)
         boxes = list(self.boxes)
         for index in reversed(range(len(boxes))):
             if points == 0:
@@ -455,9 +467,7 @@ class StrainTracker(FrozenModel):
 
 def raised_die(result: RollResult, index: int, amount: int) -> tuple[DieResult, ...]:
     """The result's dice with ``amount`` added to the die at ``index``."""
-    index = TypeAdapter(Index).validate_python(index)
-    if index >= len(result.dice):
-        raise ValueError("That die is outside the dice pool.")
+    index = checked_index(index, len(result.dice), "That die is outside the dice pool.")
     dice = list(result.dice)
     dice[index] = DieResult(raw=dice[index].raw, bonus=dice[index].bonus + amount)
     return tuple(dice)
@@ -507,15 +517,13 @@ class RollSession(BaseModel):
         return self
 
     def set_bonus_name(self, kind: BonusKind, name: str) -> NamedBonuses:
-        kind = TypeAdapter(BonusKind).validate_python(kind)
+        kind = BONUS_KIND.validate_python(kind)
         candidate = NamedBonuses.model_validate({**self.bonuses.model_dump(), kind.value: name})
         self.bonuses = candidate
         return candidate
 
     def set_power_name(self, index: int, name: str) -> None:
-        index = TypeAdapter(Index).validate_python(index)
-        if index >= len(self.power_names):
-            raise ValueError("No such power.")
+        index = checked_index(index, len(self.power_names), "No such power.")
         names = list(self.power_names)
         names[index] = name
         self.power_names = tuple(names)
@@ -526,7 +534,7 @@ class RollSession(BaseModel):
     def set_standing(self, standing: int) -> int:
         self._require(Feature.STANDING)
         try:
-            standing = TypeAdapter(StandingDot).validate_python(standing)
+            standing = STANDING_DOT.validate_python(standing)
         except ValidationError as error:
             raise ValueError(
                 "Standing runs from Esteemed (dot 1) to Scandalous (dot 5)."
@@ -547,7 +555,7 @@ class RollSession(BaseModel):
         return previous
 
     def apply_item(self, kind: BonusKind, index: int) -> RollResult:
-        kind = TypeAdapter(BonusKind).validate_python(kind)
+        kind = BONUS_KIND.validate_python(kind)
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item.")
         self._require(Feature.ITEMS)
@@ -636,7 +644,7 @@ class RollSession(BaseModel):
         Building costs the Endurance rank for strength 1 and 1 more per Resource beyond it;
         strengthening adds 1 per Resource. The pool never drops below ``RESOURCES_MIN``.
         """
-        spent = TypeAdapter(Annotated[int, Field(strict=True, ge=1)]).validate_python(spent)
+        spent = AMOUNT.validate_python(spent)
         pool = self._pool()
         if pool - spent < RESOURCES_MIN:
             raise ValueError(f"Spending {spent} would leave fewer than {RESOURCES_MIN} Resources.")
@@ -651,7 +659,7 @@ class RollSession(BaseModel):
 
     def sacrifice_item(self, kind: BonusKind) -> int:
         """Give up the named item for ``SACRIFICE_RESOURCES``; returns what the pool took."""
-        kind = TypeAdapter(BonusKind).validate_python(kind)
+        kind = BONUS_KIND.validate_python(kind)
         self._pool()
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item to sacrifice.")
@@ -696,7 +704,7 @@ class RollSession(BaseModel):
 
     def spend_resources(self, effect: ResourceEffect, *, rng: Random) -> ResourceSpend:
         """Spend a full pool on ``effect``, then reset the pool to the Charity rank."""
-        effect = TypeAdapter(ResourceEffect).validate_python(effect)
+        effect = RESOURCE_EFFECT.validate_python(effect)
         if self._pool() < RESOURCES_MAX:
             raise ValueError(f"Spending needs a full pool of {RESOURCES_MAX} Resources.")
         gain = {
@@ -730,7 +738,7 @@ class RollSession(BaseModel):
     def add_corruption(self, amount: int, *, rng: Random) -> ManifestationCheck:
         """Gain corruption in one go and make the manifestation check it calls for."""
         self._require(Feature.CORRUPTION)
-        amount = TypeAdapter(Annotated[int, Field(strict=True, ge=1)]).validate_python(amount)
+        amount = AMOUNT.validate_python(amount)
         score = self.total_corruption + amount
         check = manifestation_check(amount, score, rng, succumbed=self.succumbed)
         self.total_corruption += amount
@@ -786,9 +794,7 @@ class RollSession(BaseModel):
         self.strain = self.strain.set_name(row, name)
 
     def set_manifestation_name(self, index: int, name: str) -> None:
-        index = TypeAdapter(Index).validate_python(index)
-        if index >= len(self.manifestations):
-            raise ValueError("No such manifestation.")
+        index = checked_index(index, len(self.manifestations), "No such manifestation.")
         names = list(self.manifestations)
         names[index] = name
         self.manifestations = tuple(names)
@@ -861,7 +867,7 @@ class RollSession(BaseModel):
             raise ValueError("Defeat is already marked, so no power can be used.")
 
     def reroll(self, indices: set[int], *, rng: Random) -> RollResult:
-        indices = TypeAdapter(set[Index]).validate_python(indices)
+        indices = INDICES.validate_python(indices)
         previous = self.current_result
         self._require(Feature.CORRUPTION)
         if previous is None or previous.request.profile_id != self.profile_id:
