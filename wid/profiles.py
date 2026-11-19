@@ -44,7 +44,7 @@ class WiDProfile(BaseModel):
     name: str
     attributes: tuple[str, ...] = ("Athleticism", "Composure", "Reasoning")
     features: frozenset[Feature] = frozenset({Feature.ITEMS})
-    # Recovery after a Danger, where the kit's text gives the amount (the base game's is unknown).
+    # None where the kit's text gives no amount.
     recovers: Recovers | None = None
     # The kit's highlight on light paper and on dark paper (the browser's dark colours).
     highlight: str = "#B22222"

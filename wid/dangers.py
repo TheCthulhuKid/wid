@@ -6,7 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from wid.profiles import PROFILES, Feature, Genre
+from wid.profiles import PROFILES, Feature, Genre, Recovers, WiDProfile
 from wid.rolls import FrozenModel, Standing, Word, roll_d6
 
 
@@ -126,16 +126,16 @@ class Complexity(Word):
         return self.multiplier + 1
 
 
-# What recovery after a Danger gives back, by kit and difficulty: strain in Heckboy, Resources in
-# This Isn't Happening. The base game's amount is not in the texts wid has.
-RECOVERY: dict[Genre, dict[Difficulty, int]] = {
-    Genre.HECKBOY: {
+# What recovery after a Danger gives back, by difficulty: Heckboy's strain and This Isn't
+# Happening's Resources. The base game's amount is not in the texts wid has.
+RECOVERY: dict[Recovers, dict[Difficulty, int]] = {
+    Recovers.STRAIN: {
         Difficulty.PETTY: 2,
         Difficulty.HEAVY: 2,
         Difficulty.BOSS: 3,
         Difficulty.MEGA: 3,
     },
-    Genre.THIS_ISNT_HAPPENING: {
+    Recovers.RESOURCES: {
         Difficulty.PETTY: 0,
         Difficulty.HEAVY: 1,
         Difficulty.BOSS: 2,
@@ -144,10 +144,10 @@ RECOVERY: dict[Genre, dict[Difficulty, int]] = {
 }
 
 
-def recovery_amount(genre: Genre, difficulty: Difficulty) -> int:
-    if genre not in RECOVERY:
-        raise ValueError(f"{PROFILES[genre].name} does not say how much a recovery gives back.")
-    return RECOVERY[genre][difficulty]
+def recovery_amount(profile: WiDProfile, difficulty: Difficulty) -> int:
+    if profile.recovers is None:
+        raise ValueError(f"{profile.name} does not say how much a recovery gives back.")
+    return RECOVERY[profile.recovers][difficulty]
 
 
 # Dice 1 to 3 of every loadout.

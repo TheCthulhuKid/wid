@@ -302,7 +302,7 @@ class Game(BaseGame):
 
     def recover_after(self, difficulty: Difficulty) -> str:
         """Recovery after a Danger is overcome, as the kit states it: strain or Resources."""
-        amount = recovery_amount(self.session.profile_id, difficulty)
+        amount = recovery_amount(self.profile, difficulty)
         with self.undoable("recovery"):
             if self.profile.recovers == Recovers.RESOURCES:
                 gained = self.session.gain_resources(amount)
