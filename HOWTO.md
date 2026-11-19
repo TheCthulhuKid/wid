@@ -222,7 +222,9 @@ mode by itself.
 A scenario file looks like this. Each `# Title` starts a scenario, and each `### Name` with
 its *Difficulty Class* line is a Danger; the description follows its table, and **Notes:**
 holds your prep notes. A loadout table is optional, but one that differs from wid's is refused.
-A **Tasks** section is skipped, as wid works out task strain itself.
+A **Tasks** section is skipped, as wid works out task strain itself. A line you typed that the
+file would read as its own, such as `**Word**` alone, `---`, a `| table |` row or a `# Title`, is
+exported after a `\`, and importing takes the `\` off.
 
 ```markdown
 # The Night Ferry

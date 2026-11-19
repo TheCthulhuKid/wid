@@ -3,7 +3,8 @@
 A sheet holds one or more scenarios, each from a ``# Title`` line to the next. Its fields are
 ``**Pitch:** ...`` paragraphs and ``**Waypoints**`` lists; each ``### Name`` is a Danger, with an
 italic line such as ``*Heavy Brute*``, its loadout table and its description. wid works out a
-Danger's hits, threshold and loadout itself, so a loadout table that disagrees is refused.
+Danger's hits, threshold and loadout itself, so a loadout table that disagrees is refused. A
+typed line that would read as one of these is written after a ``\\``, which the import takes off.
 """
 
 import re
@@ -42,6 +43,8 @@ ITEM = re.compile(r"^- ?(.*)$")
 RULE = re.compile(r"^-{3,}$")
 DANGER = re.compile(r"^### (.+)$")
 ROW = re.compile(r"^(\|.*)$")
+# Written before a typed line that reads as the sheet's own, and taken off on import.
+ESCAPE = "\\"
 
 # Where the next plain line goes: a text field's lines, a list's entries, the incitement
 # table, or nowhere, in a section wid does not keep (Tasks).
@@ -122,7 +125,7 @@ def read_line(draft: ScenarioDraft, line: str) -> None:
         if item := ITEM.match(line):
             draft.lists[draft.target].append(item.group(1))
     elif isinstance(draft.target, list):
-        draft.target.append(line)
+        draft.target.append(line.removeprefix(ESCAPE))
 
 
 def start_danger(draft: ScenarioDraft, match: re.Match[str]) -> bool:
@@ -192,6 +195,13 @@ LINE_READERS = (
     (LIST_LABEL, read_list_label),
     (KIND, read_kind),
     (ROW, read_row),
+)
+# How a line the import reads as the sheet's own starts: a field, a rule, a title or an escape.
+SYNTAX = (
+    *(pattern for pattern, _ in LINE_READERS),
+    RULE,
+    re.compile(r"^# "),
+    re.compile("^" + re.escape(ESCAPE)),
 )
 
 
@@ -274,7 +284,7 @@ def write_sheet(scenario: Scenario, genre: Genre) -> str:
         lines += [f"*By {author}*", ""]
     for name, label in TEXT_LABELS.items():
         if text := getattr(scenario, name).strip():
-            lines += [f"**{label}:** {text}", ""]
+            lines += [labelled(label, text), ""]
     for kind, label in SCENARIO_LIST_LABELS.items():
         items = (f"- {one_line(entry)}".rstrip() for entry in getattr(scenario, kind))
         lines += [f"**{label}**", *items, ""]
@@ -283,7 +293,7 @@ def write_sheet(scenario: Scenario, genre: Genre) -> str:
     lines += [f"| {roll} | {one_line(entry)} |" for roll, entry in rows]
     lines.append("")
     if notes := scenario.notes.strip():
-        lines += [f"**Notes:** {notes}", ""]
+        lines += [labelled("Notes", notes), ""]
     for index, danger in enumerate(scenario.dangers):
         lines += danger_lines(danger, index, genre)
     return "\n".join(lines).rstrip() + "\n"
@@ -302,7 +312,21 @@ def danger_lines(danger: ScenarioDanger, index: int, genre: Genre) -> list[str]:
         "",
     ]
     if description := danger.description.strip():
-        lines += [description, ""]
+        lines += [escaped(description), ""]
     if notes := danger.notes.strip():
-        lines += [f"**Notes:** {notes}", ""]
+        lines += [labelled("Notes", notes), ""]
     return lines
+
+
+def labelled(label: str, text: str) -> str:
+    """A text field after its label; its first line follows the label, so it reads as text."""
+    first, _, rest = text.partition("\n")
+    return f"**{label}:** {first}" + (f"\n{escaped(rest)}" if rest else "")
+
+
+def escaped(text: str) -> str:
+    """``text`` with an escape before each line the import would read as the sheet's own."""
+    return "\n".join(
+        ESCAPE + line if any(pattern.match(line.rstrip()) for pattern in SYNTAX) else line
+        for line in text.split("\n")
+    )

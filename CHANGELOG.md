@@ -15,6 +15,9 @@ What changed in each release of wid, newest first. The format follows
   instead of the player's.
 - In the browser, an image in the notes preview shows its description, such as "The old mill",
   instead of a stray `!` and a link.
+- In the GM mode, an exported scenario imports with all its text. Before, a line typed in a
+  Pitch, Cast, Notes or description that looked like the file's own, such as `**Word**` alone,
+  `---`, a `| table |` row or a `# Title`, was dropped or misread, and could stop the import.
 
 ## [0.6.0] - 2026-11-18
 
