@@ -5,6 +5,7 @@ source, from an installed package and from a frozen program on any system.
 """
 
 import asyncio
+import re
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -91,6 +92,14 @@ async def http_get(port: int, target: str, cookie: str = "") -> str:
     return response.decode("utf-8", "replace")
 
 
+def set_cookie(response: str, name: str) -> str:
+    """The ``name=value`` pair a raw HTTP response sets for cookie ``name``."""
+    match = re.search(rf"^set-cookie: ({re.escape(name)}=[^;\r\n]*)", response, re.I | re.M)
+    if match is None:
+        raise AssertionError("the address with the token set no cookie")
+    return match.group(1)
+
+
 async def served_page(game: BaseGame) -> str:
     """Serve ``game`` for real, as ``wid --web`` does, and return its page.
 
@@ -114,7 +123,7 @@ async def served_page(game: BaseGame) -> str:
         require(server.started, "the web server did not start")
         opened = await http_get(port, f"/?token={token}")
         require(opened.startswith("HTTP/1.1 303"), "the address with the token was not accepted")
-        cookie = f"{token_cookie(token)}={token}"
+        cookie = set_cookie(opened, token_cookie(token))
         page = await http_get(port, "/", cookie)
         require(page.startswith("HTTP/1.1 200"), "the page was not served")
         style = await http_get(port, "/static/sheet.css", cookie)

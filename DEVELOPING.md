@@ -153,10 +153,10 @@ posts the whole sheet, `collect` copies it in, the action runs, the sheet comes 
 page is a second `Mode` in `wid/web/app.py` (its template, action table, `collect` and context),
 and `gm.html` shares the band, the session block, the history and the question dialog with
 `sheet.html` through includes. Every web
-request must come from `127.0.0.1` or `localhost`, carry the per-launch token cookie, and, for
-actions, the `HX-Request` header that `sheet.js` adds (see `wid/web/app.py` for why each check
-is needed). The cookie is named after its token, so two `wid --web` games can run at once in one
-browser.
+request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
+address is first opened (the address works once), and, for actions, the `HX-Request` header
+that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named
+after the launch token, so two `wid --web` games can run at once in one browser.
 Persistence depends on the models, not the interface.
 Package initializers do not import the application.
 

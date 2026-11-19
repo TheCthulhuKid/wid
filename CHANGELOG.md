@@ -12,6 +12,8 @@ What changed in each release of wid, newest first. The format follows
 
 ### Fixed
 
+- In the browser, the address wid prints works once. Another user of the computer could read it
+  while wid ran. To play in another browser, start wid again.
 - The history and **Export history** name the kit and **Scared** as the screens do. The strain
   line shows only in Heckboy, where powers add strain.
 - In **Export history**, an entry's heading leaves out a name you typed, so it can't turn into a

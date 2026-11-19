@@ -3,10 +3,11 @@
 Three checks guard every request, because save and export can write files:
 
 - the Host header must be ``127.0.0.1`` or ``localhost``, against DNS rebinding;
-- the per-launch token, which arrives once in the URL ``wid --web`` opens and is then kept in a
-  ``SameSite=Strict`` cookie, so another site cannot borrow the player's session. The cookie is
-  named after the token, because browsers share cookies across ports: with one name, a second
-  ``wid --web`` would replace the first one's cookie and lock its page out;
+- the per-launch token in the URL ``wid --web`` opens. Other users of the computer can read
+  it on the browser's command line, so it works once. It is swapped for a ``SameSite=Strict``
+  cookie holding a second secret, so another site cannot borrow the player's session. The
+  cookie is named after the token, because browsers share cookies across ports: with one name,
+  a second ``wid --web`` would replace the first one's cookie and lock its page out;
 - actions must carry the ``HX-Request`` header that ``sheet.js`` adds. Browsers only let another
   origin add a custom header after a CORS check, which this app never grants. That matters
   because SameSite treats every ``localhost`` port as the same site, so the cookie alone would
@@ -68,6 +69,13 @@ def token_cookie(token: str) -> str:
     return f"wid_token_{hashlib.sha256(token.encode()).hexdigest()[:16]}"
 
 
+OPEN_FROM_ADDRESS = "Open wid from the address it printed when it started."
+ADDRESS_USED = (
+    "That address works once, and a browser has opened it already. "
+    "Start wid again to play in another browser."
+)
+
+
 def matches(offered: str, token: str) -> bool:
     # Compared as bytes: compare_digest refuses non-ASCII text, which a forged cookie could hold.
     return secrets.compare_digest(offered.encode(), token.encode())
@@ -106,17 +114,31 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
     # Requests are handled concurrently, so one action finishes before the next one starts.
     lock = asyncio.Lock()
     cookie = token_cookie(token)
+    session = secrets.token_urlsafe(16)
+    opened = False
+
+    def refused() -> Response:
+        return PlainTextResponse(ADDRESS_USED if opened else OPEN_FROM_ADDRESS, 403)
+
+    def open_address(offered: str, signed_in: bool) -> Response:
+        """Swap the address's token for the cookie, the first time only."""
+        nonlocal opened
+        if signed_in:
+            return RedirectResponse("/", status_code=303)
+        if opened or not matches(offered, token):
+            return refused()
+        opened = True
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(cookie, session, httponly=True, samesite="strict")
+        return response
 
     @app.middleware("http")
     async def require_token(request: Request, call_next) -> Response:
-        offered = request.query_params.get("token")
-        if offered is not None and matches(offered, token):
-            # Swap the token in the address for a cookie, so it does not stay in the URL bar.
-            response = RedirectResponse("/", status_code=303)
-            response.set_cookie(cookie, token, httponly=True, samesite="strict")
-            return response
-        if not matches(request.cookies.get(cookie, ""), token):
-            return PlainTextResponse("Open wid from the address it printed when it started.", 403)
+        signed_in = matches(request.cookies.get(cookie, ""), session)
+        if (offered := request.query_params.get("token")) is not None:
+            return open_address(offered, signed_in)
+        if not signed_in:
+            return refused()
         if request.method != "GET" and request.headers.get("HX-Request") != "true":
             return PlainTextResponse("Actions only come from the wid page.", 403)
         return await call_next(request)

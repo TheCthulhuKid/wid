@@ -367,9 +367,9 @@ The browser sheet has the same game controls as the terminal, with these differe
   between Auto (your browser's setting), Light and Dark, and the browser remembers your choice.
   The highlights take the genre kit's colour, as in the terminal's "danger" theme.
 
-Games saved in the browser open in the terminal, and the other way round. If the page says to
-open wid from the address it printed, use the address shown in the window: it carries a key that
-changes every time wid starts.
+Games saved in the browser open in the terminal, and the other way round. The address wid
+prints works once, in the browser that opens it first. To play in another browser, or after
+closing the browser, stop wid and start it again. It offers back a game you hadn't saved.
 
 ## Keys
 
