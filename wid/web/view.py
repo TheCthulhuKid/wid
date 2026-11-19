@@ -165,6 +165,11 @@ def notes_html(text: str) -> str:
     return MARKDOWN.render(text)
 
 
+# Only the newest entries are drawn, as every action redraws the page and a long game would slow
+# it down. Export history and Download history have them all.
+HISTORY_SHOWN = 50
+
+
 def session_context(
     game: BaseGame,
     message: str,
@@ -182,7 +187,8 @@ def session_context(
         "name_max": NAME_MAX,
         "path_example": example_path(),
         "savable": game.savable,
-        "history": [str(entry) for entry in reversed(game.history)],
+        "history": [str(entry) for entry in reversed(game.history[-HISTORY_SHOWN:])],
+        "history_count": len(game.history),
         "statistics": history_statistics(game.history),
         "preview": preview,
         "ask": ask,

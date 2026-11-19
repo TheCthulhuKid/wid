@@ -174,6 +174,16 @@ def test_unsaved_changes_are_kept_for_recovery_until_saved(tmp_path):
     assert not recovery.exists()
 
 
+def test_an_unchanged_game_is_not_written_again(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    game = Game(recovery_path=recovery)
+    game.start_game((1, 2, 3))
+    game.keep_recovery()
+    recovery.unlink()
+    game.keep_recovery()
+    assert not recovery.exists()
+
+
 def test_export_writes_markdown_beside_the_session_file(tmp_path):
     game = started()
     game.roll()

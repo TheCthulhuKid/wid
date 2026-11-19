@@ -43,7 +43,7 @@ def test_expertise_adds_one_hit_once(session_factory):
     session = session_factory()
     session.set_bonus_name(BonusKind.EXPERTISE, "Training")
     initial = roll_test(session)
-    assert session.apply_expertise().totals().hits == initial.totals().hits + 1
+    assert session.apply_expertise().totals.hits == initial.totals.hits + 1
     with pytest.raises(ValueError, match="already been applied"):
         session.apply_expertise()
 

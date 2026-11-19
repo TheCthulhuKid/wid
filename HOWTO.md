@@ -348,7 +348,8 @@ The browser sheet has the same game controls as the terminal, with these differe
 - **Character** and **Session** are sections on one page instead of tabs, so there is no **C**
   or **S**.
 - Nothing folds: the strain tracker, the items and the history are always shown, so there is no
-  **T**, **I** or **Ctrl+L**.
+  **T**, **I** or **Ctrl+L**. The history lists the latest 50 entries. **Export history** and
+  **Download history** have them all.
 - The only keys of its own are **Ctrl+R** and **Enter** in a text box, which sends what you
   typed. In **Session file**, Enter presses **Load session**. There is no **D** theme picker
   (the colours are below) and no **Ctrl+Q**: close the tab instead.

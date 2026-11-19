@@ -194,3 +194,12 @@ def test_enter_in_the_session_file_box_presses_load_session():
     sheet = browser(Game()).get("/").text
     assert 'name="session-path"' in sheet and 'data-enter="/actions/load"' in sheet
     assert '<button formaction="/actions/load">Load session</button>' in sheet
+
+
+def test_a_long_history_shows_its_latest_50_entries():
+    game = Game()
+    for number in range(1, 52):
+        game.notice(f"Note {number}.")
+    page = browser(game).get("/").text
+    assert "Note 51." in page and "Note 2." in page and "Note 1." not in page
+    assert "Showing the latest 50 of 51." in page

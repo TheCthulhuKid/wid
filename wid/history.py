@@ -83,7 +83,7 @@ def history_statistics(entries: Sequence[HistoryEntry]) -> str:
     rolls = [entry.result for entry in entries if entry.action == ROLL_ACTION and entry.result]
     if not rolls:
         return ""
-    totals = [result.totals() for result in rolls]
+    totals = [result.totals for result in rolls]
     dice = sum(len(result.dice) for result in rolls)
     hits = sum(total.dice_hits for total in totals)
     misses = sum(total.misses for total in totals)

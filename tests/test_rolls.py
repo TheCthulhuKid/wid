@@ -52,7 +52,7 @@ def test_dice_are_hits_misses_or_fumbles():
 def test_roll_counts_dice_and_expertise():
     request = RollRequest(attribute_rank=2, expertise=True)
     result = configured_session(ranks=(2, 1, 3)).roll(request, rng=ScriptedRandom([6, 2, 1, 4]))
-    assert result.totals().model_dump() == {
+    assert result.totals.model_dump() == {
         "dice_hits": 1,
         "expertise_hits": 1,
         "misses": 1,

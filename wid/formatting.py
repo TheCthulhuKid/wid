@@ -77,7 +77,7 @@ def dice_parts(result: RollResult) -> list[list[Part]]:
 
 
 def summary_parts(result: RollResult) -> list[Part]:
-    totals = result.totals()
+    totals = result.totals
     parts: list[Part] = [
         (
             f"Hits: {totals.hits} (dice {totals.dice_hits}, expertise {totals.expertise_hits})",
@@ -183,7 +183,7 @@ def manifestation_note(attributes: tuple[str, ...], manifestations: int) -> str:
 
 def resources_reminder(result: RollResult) -> str:
     """For kits with Resources, a reminder that hits beyond the first can buy Resources."""
-    if not PROFILES[result.request.profile_id].has_resources or result.totals().hits < 2:
+    if not PROFILES[result.request.profile_id].has_resources or result.totals.hits < 2:
         return ""
     return "Extra hits can be spent to gain Resources."
 

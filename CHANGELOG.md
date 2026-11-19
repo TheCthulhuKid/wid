@@ -12,6 +12,8 @@ What changed in each release of wid, newest first. The format follows
 
 ### Changed
 
+- In the browser, the history lists the latest 50 entries, so a long game stays quick.
+  **Export history** and **Download history** have them all.
 - In the browser, the **Session** block puts **Your browser** (Download and Upload) first, then
   **Files wid saves itself**, with an example path for this computer.
 
