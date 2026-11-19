@@ -117,6 +117,10 @@ mistake. Each manifestation adds 1d6 to Depravity tests and takes 1d6 from Hospi
 the pool line shows; a test always rolls at least 1d6. At the third manifestation the character
 succumbs and becomes a Brute Danger for the GM.
 
+Once per scenario, a character with a manifestation can recover a wound. Press **Recover wound**
+to unmark your newest wound. The strain before it stays marked. **Wound recovered** is ticked
+then, so untick it when a new scenario starts.
+
 **Resources (This Isn't Happening).** Your pool starts at your Charity rank when the game starts
 and stays between 1 and 6. Press **−** or **+** when a task taxes it, a Danger depletes it, or
 you spend extra hits on it (after a roll with extra hits, the result panel reminds you). At 6,

@@ -5,6 +5,11 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Oldheart: **Recover wound** unmarks your newest wound, once per scenario, if you have a
+  manifestation. Untick **Wound recovered** when a new scenario starts.
+
 ### Fixed
 
 - This Isn't Happening: **Recover 1d6 strain** is refused when there is no strain to clear,

@@ -360,6 +360,18 @@ class Game(BaseGame):
                 self.session.remove_manifestation()
         return self.notice(f"Manifestation {'added' if add else 'removed'} by hand.")
 
+    def recover_wound(self) -> str:
+        with self.undoable("wound recovery"):
+            self.session.recover_wound()
+        return self.notice(strain_notice("Recovered a wound", self.session.strain))
+
+    def set_wound_recovered(self, recovered: bool) -> str:
+        with self.undoable("wound recovery"):
+            self.session.set_wound_recovered(recovered)
+        if recovered:
+            return self.notice("Ticked Wound recovered.")
+        return self.notice("Unticked Wound recovered, for a new scenario.")
+
     def set_standing(self, standing: int) -> str:
         # Clicking the dot already chosen moves nothing, so there is nothing to log or undo.
         if standing == self.session.standing:

@@ -50,6 +50,11 @@ def note_succumbed_checks(data: SaveData) -> SaveData:
     return data
 
 
+def add_wound_recovery(data: SaveData) -> SaveData:
+    """Version 3 adds Oldheart's wound recovery, unticked in older saves."""
+    return data
+
+
 def upgrade_dangers(data: SaveData) -> SaveData:
     """Version 2 gives each Danger an id, in the order the scene lists them, and calls the
     competent difficulty heavy, as the game's creator renamed it."""
@@ -69,7 +74,7 @@ type Upgrades = dict[int, Callable[[SaveData], SaveData]]
 # Passed when reading a file, where a missing version is refused; a save built in code has none.
 FROM_FILE = {"from_file": True}
 # Each step turns a file of the version it is keyed by into the next version's data.
-UPGRADES: Upgrades = {1: note_succumbed_checks}
+UPGRADES: Upgrades = {1: note_succumbed_checks, 2: add_wound_recovery}
 GM_UPGRADES: Upgrades = {1: upgrade_dangers}
 
 
@@ -128,7 +133,12 @@ def applied_tech(session: RollSession) -> frozenset[int]:
 SAVED_FEATURES: tuple[tuple[Feature, Callable[[RollSession], object]], ...] = (
     (Feature.POWERS, lambda session: session.total_strain),
     (Feature.SECOND_WIND, lambda session: session.second_wind_used),
-    (Feature.CORRUPTION, lambda session: session.total_corruption or session.manifestations),
+    (
+        Feature.CORRUPTION,
+        lambda session: (
+            session.total_corruption or session.manifestations or session.wound_recovered
+        ),
+    ),
     (Feature.STANDING, lambda session: session.standing != STANDING_START),
     (
         Feature.RESOURCES,
@@ -142,7 +152,7 @@ SAVED_FEATURES: tuple[tuple[Feature, Callable[[RollSession], object]], ...] = (
 
 class SavedSession(SaveFile):
     upgrades = UPGRADES
-    version: Literal[2] = 2
+    version: Literal[3] = 3
     name: SessionName
     session: RollSession
     draft: RollRequest

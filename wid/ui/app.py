@@ -100,6 +100,7 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
     "roll-d6": Game.roll_one_die,
     "add-manifestation": lambda game: game.change_manifestations(add=True),
     "remove-manifestation": lambda game: game.change_manifestations(add=False),
+    "recover-wound": Game.recover_wound,
 }
 
 
@@ -392,12 +393,14 @@ class RollerApp(SessionActions, BaseApp):
         session = self.session
         names = session.manifestations
         self.query_one("#corruption-status", Label).update(corruption_status(session))
-        with self.prevent(Input.Changed):
+        with self.prevent(Input.Changed, Checkbox.Changed):
             for field in self.query(ManifestationName):
                 field.disabled = field.index >= len(names)
                 field.value = names[field.index] if field.index < len(names) else ""
+            self.query_one("#wound-recovered", Checkbox).value = session.wound_recovered
         self.query_one("#add-manifestation", Button).disabled = session.succumbed
         self.query_one("#remove-manifestation", Button).disabled = not names
+        self.query_one("#recover-wound", Button).disabled = session.wound_recovered or not names
 
     def update_resource_controls(self) -> None:
         pool = self.session.resources
@@ -596,6 +599,9 @@ CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Checkbox], None]] = 
     StrainBox: RollerApp.mark_strain_box,
     PowerToggle: RollerApp.use_power,
     "assisted": lambda app, checkbox: app.options_changed(),
+    "wound-recovered": lambda app, checkbox: app.act(
+        lambda: app.game.set_wound_recovered(checkbox.value)
+    ),
     RerollDie: lambda app, checkbox: app.update_reroll_controls(),
 }
 

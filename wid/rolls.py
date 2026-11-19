@@ -427,6 +427,17 @@ class StrainTracker(FrozenModel):
         boxes = [index <= ending or marked for index, marked in enumerate(self.boxes)]
         return type(self)(boxes=boxes, names=self.names)
 
+    def recover_wound(self) -> Self:
+        """Unmark the newest marked wound. The strain before it stays marked."""
+        if self.defeated:
+            raise ValueError("Defeat is already marked.")
+        wounds = [ending for ending in STRAIN_ENDINGS if self.boxes[ending]]
+        if not wounds:
+            raise ValueError("There is no wound to recover.")
+        boxes = list(self.boxes)
+        boxes[wounds[-1]] = False
+        return type(self)(boxes=boxes, names=self.names)
+
 
 def raised_die(result: RollResult, index: int, amount: int) -> tuple[DieResult, ...]:
     """The result's dice with ``amount`` added to the die at ``index``."""
@@ -472,6 +483,8 @@ class RollSession(BaseModel):
     item_crafted: bool = False
     # Oldheart: one optional name per manifestation, oldest first.
     manifestations: tuple[str, ...] = Field(default=(), max_length=MANIFESTATION_LIMIT)
+    # Oldheart: the player unticks it when a new scenario starts.
+    wound_recovered: bool = False
 
     @model_validator(mode="after")
     def validate_attributes(self) -> Self:
@@ -740,6 +753,20 @@ class RollSession(BaseModel):
         if not self.manifestations:
             raise ValueError("There is no manifestation to remove.")
         self.manifestations = self.manifestations[:-1]
+
+    def recover_wound(self) -> None:
+        """Oldheart's wound recovery, once per scenario, for a character with a manifestation."""
+        self._require(Feature.CORRUPTION)
+        if not self.manifestations:
+            raise ValueError("Recovering a wound needs a manifestation.")
+        if self.wound_recovered:
+            raise ValueError("A wound was already recovered this scenario.")
+        self.strain = self.strain.recover_wound()
+        self.wound_recovered = True
+
+    def set_wound_recovered(self, recovered: bool) -> None:
+        self._require(Feature.CORRUPTION)
+        self.wound_recovered = recovered
 
     def set_strain_name(self, row: int, name: str) -> None:
         self.strain = self.strain.set_name(row, name)

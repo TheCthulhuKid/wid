@@ -448,6 +448,17 @@ class KitControls(Vertical):
             with Horizontal(classes="button-row"):
                 yield Button("Add manifestation", id="add-manifestation")
                 yield Button("Remove manifestation", id="remove-manifestation")
+            with Horizontal(classes="button-row"):
+                yield Button(
+                    "Recover wound",
+                    id="recover-wound",
+                    tooltip="Once per scenario, with a manifestation",
+                )
+                yield Checkbox(
+                    "Wound recovered",
+                    id="wound-recovered",
+                    tooltip="Untick it when a new scenario starts",
+                )
         with Vertical(id="standing-field", classes="field"):
             yield Label("Standing")
             yield StandingTrack(id="standing")

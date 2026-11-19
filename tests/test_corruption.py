@@ -82,3 +82,24 @@ def test_corruption_beyond_the_choices_is_refused():
     game.change_kit(KIT)
     with pytest.raises(ValueError, match="Gain 1 to 6 Corruption"):
         game.gain_corruption(1_000_000)
+
+
+def test_a_wound_is_recovered_once_per_scenario(session_factory):
+    session = session_factory(KIT)
+    session.add_manifestation()
+    session.strain = session.strain.take_wound().take_wound()
+    session.recover_wound()
+    assert session.strain.boxes[3] and not session.strain.boxes[7]
+    assert session.strain.boxes[6]
+    with pytest.raises(ValueError, match="already recovered this scenario"):
+        session.recover_wound()
+    session.set_wound_recovered(False)
+    session.recover_wound()
+    assert not session.strain.boxes[3]
+
+
+def test_a_wound_needs_a_manifestation(session_factory):
+    session = session_factory(KIT)
+    session.strain = session.strain.take_wound()
+    with pytest.raises(ValueError, match="needs a manifestation"):
+        session.recover_wound()

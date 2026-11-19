@@ -108,6 +108,10 @@
           <button formaction="/actions/add-manifestation" {% if session.succumbed %}disabled{% endif %}>Add manifestation</button>
           <button formaction="/actions/remove-manifestation" {% if not session.manifestations %}disabled{% endif %}>Remove manifestation</button>
         </div>
+        <div class="row">
+          <button formaction="/actions/recover-wound" title="Once per scenario, with a manifestation" {% if session.wound_recovered or not session.manifestations %}disabled{% endif %}>Recover wound</button>
+          <label class="tick" title="Untick it when a new scenario starts"><input type="checkbox" data-action="wound-recovered" {% if session.wound_recovered %}checked{% endif %}> Wound recovered</label>
+        </div>
       </div>
       {% endif %}
 

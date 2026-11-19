@@ -330,6 +330,8 @@ ACTIONS: dict[str, Callable[[Game, SheetForm], str]] = {
     "recover": lambda game, form: game.recover_after(Difficulty(form.text("recovery-difficulty"))),
     "add-manifestation": lambda game, form: game.change_manifestations(add=True),
     "remove-manifestation": lambda game, form: game.change_manifestations(add=False),
+    "recover-wound": lambda game, form: game.recover_wound(),
+    "wound-recovered": lambda game, form: game.set_wound_recovered(form.ticked("marked")),
     "standing": lambda game, form: game.set_standing(form.number("standing")),
     "new-character": new_character,
     "change-kit": change_kit,
