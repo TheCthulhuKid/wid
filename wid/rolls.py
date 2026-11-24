@@ -38,6 +38,10 @@ class PowerMode(StrEnum):
         return {PowerMode.NONE: 0, PowerMode.RELIABLE: 1, PowerMode.ERRATIC: 2}[self]
 
 
+# A Heckboy character's two powers, in the order of ``power_names``.
+POWERS = (PowerMode.RELIABLE, PowerMode.ERRATIC)
+
+
 class Outcome(StrEnum):
     HIT = "hit"
     MISS = "miss"
@@ -77,7 +81,9 @@ class NamedBonuses(FrozenModel):
     crafted_item: str = ""
 
 
-Index = Annotated[int, Field(strict=True, ge=0)]
+Count = Annotated[int, Field(strict=True, ge=0)]
+Index = Count
+Die = Annotated[int, Field(strict=True, ge=1, le=6)]
 Amount = Annotated[int, Field(strict=True, ge=1)]
 # Built once: pydantic advises against building an adapter on every call.
 INDEX = TypeAdapter(Index)
@@ -122,7 +128,7 @@ OLDHEART_MAX_POOL = 4 + 1 + MANIFESTATION_EFFECTS[DEPRAVITY] * MANIFESTATION_LIM
 class ManifestationCheck(FrozenModel):
     """One d6 per corruption just gained; a total at or under the new score manifests."""
 
-    dice: tuple[Annotated[int, Field(strict=True, ge=1, le=6)], ...] = Field(min_length=1)
+    dice: tuple[Die, ...] = Field(min_length=1)
     score: Annotated[int, Field(strict=True, ge=1)]
     # Made after the character succumbed, so a manifestation adds nothing.
     succumbed: bool = False
@@ -241,7 +247,7 @@ REQUEST_FEATURES: tuple[tuple[Feature, Callable[[RollRequest], object]], ...] = 
 
 
 class DieResult(FrozenModel):
-    raw: Annotated[int, Field(strict=True, ge=1, le=6)]
+    raw: Die
     bonus: Annotated[int, Field(strict=True, ge=0)] = 0
 
     @property
@@ -478,7 +484,7 @@ class ResourceSpend(FrozenModel):
 
     effect: ResourceEffect
     # The 1d6 rolled to recover strain, and the strain boxes it cleared.
-    die: Annotated[int, Field(ge=1, le=6)] | None = None
+    die: Die | None = None
     recovered: Annotated[int, Field(ge=0)] = 0
 
 

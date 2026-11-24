@@ -2,14 +2,20 @@
 
 from collections import Counter
 from collections.abc import Sequence
-from typing import Annotated, Self
+from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import model_validator
 
-from wid.formatting import check_summary, describe_dice, resources_line, roll_line, summarize
-from wid.rolls import FrozenModel, RollResult, TechPiece
+from wid.formatting import (
+    check_summary,
+    counted,
+    describe_dice,
+    resources_line,
+    roll_line,
+    summarize,
+)
+from wid.rolls import Count, FrozenModel, RollResult, TechPiece
 
-Count = Annotated[int, Field(strict=True, ge=0)]
 # The action of an entry for a new test, as opposed to a reroll, bonus or undo that changes one.
 ROLL_ACTION = "Roll"
 
@@ -99,7 +105,3 @@ def history_statistics(entries: Sequence[HistoryEntry]) -> str:
     )
     tests = counted(len(rolls), "test", "tests")
     return f"{tests}, {counted(dice, 'die', 'dice')} as first rolled: {outcomes}. Pools: {sizes}."
-
-
-def counted(count: int, one: str, many: str) -> str:
-    return f"{count} {one if count == 1 else many}"

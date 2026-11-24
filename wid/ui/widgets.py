@@ -56,6 +56,7 @@ from wid.profiles import PROFILES, Genre
 from wid.rolls import (
     MANIFESTATION_LIMIT,
     OLDHEART_MAX_POOL,
+    POWERS,
     RANK_MAX,
     RANKS,
     RESOURCES_MAX,
@@ -87,10 +88,6 @@ class BonusButton(Button):
     def __init__(self, label: str, kind: BonusKind, **kwargs):
         super().__init__(label, id=f"apply-{kind}", **kwargs)
         self.kind = kind
-
-
-# Heckboy characters always have one reliable and one erratic power, in this order.
-POWERS = (PowerMode.RELIABLE, PowerMode.ERRATIC)
 
 
 class PowerName(Input):

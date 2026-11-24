@@ -26,6 +26,7 @@ from wid.formatting import (
     acting_notice,
     activation_line,
     barricade_text,
+    counted,
     danger_kind,
     danger_summary,
     one_line,
@@ -204,7 +205,7 @@ class GmGame(BaseGame):
             raise ValueError("Commit at least 1 hit.")
         with self.undoable("hits committed"):
             self.scene = self.scene.commit(hits)
-        return self.notice(f"Committed {hits} {'hit' if hits == 1 else 'hits'}. {self.summary()}")
+        return self.notice(f"Committed {counted(hits, 'hit', 'hits')}. {self.summary()}")
 
     def raise_threshold(self, amount: int) -> str:
         self.require_dangers()

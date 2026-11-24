@@ -20,6 +20,7 @@ from wid.profiles import PROFILES, Genre
 from wid.rolls import (
     MANIFESTATION_EFFECTS,
     MANIFESTATION_LIMIT,
+    POWERS,
     RESOURCES_MAX,
     STRAIN_ENDINGS,
     BonusKind,
@@ -93,9 +94,14 @@ def summary_parts(result: RollResult) -> list[Part]:
     return parts
 
 
+def counted(count: int, one: str, many: str) -> str:
+    """Such as ``1 hit`` or ``3 hits``."""
+    return f"{count} {one if count == 1 else many}"
+
+
 def extra_hits_text(extra: int) -> str:
     """Ball Season's cost of a test against another tier, or "" when there is none."""
-    return f"+{extra} {'hit' if extra == 1 else 'hits'} to pass for the standing" if extra else ""
+    return f"+{counted(extra, 'hit', 'hits')} to pass for the standing" if extra else ""
 
 
 def result_text(result: RollResult) -> str:
@@ -278,7 +284,7 @@ def strain_counts(tracker: StrainTracker) -> str:
     """Marked strain and wounds, such as ``3 strain, 1 wound``; Defeat is added when marked."""
     wounds = sum(tracker.boxes[ending] for ending in STRAIN_ENDINGS[:-1])
     strain = sum(tracker.boxes) - wounds - tracker.defeated
-    text = f"{strain} strain, {wounds} {'wound' if wounds == 1 else 'wounds'}"
+    text = f"{strain} strain, {counted(wounds, 'wound', 'wounds')}"
     return f"{text} — Defeat" if tracker.defeated else text
 
 
@@ -390,7 +396,7 @@ def bonuses_line(session: RollSession) -> str:
 
 
 def powers_line(session: RollSession) -> str:
-    powers = zip((PowerMode.RELIABLE, PowerMode.ERRATIC), session.power_names)
+    powers = zip(POWERS, session.power_names)
     named = [f"{one_line(name)} ({mode})" for mode, name in powers if name.strip()]
     return f"Powers: {', '.join(named)}" if named else ""
 
@@ -460,12 +466,17 @@ REFERENCE_DICE = (
 
 
 def hits_text(hits: int) -> str:
-    return f"{hits} {'hit' if hits == 1 else 'hits'} to pass"
+    return f"{counted(hits, 'hit', 'hits')} to pass"
+
+
+def difficulty_and_class(danger: Danger) -> str:
+    """Such as ``Heavy Brute``."""
+    return f"{danger.difficulty.label} {danger.danger_class.label}"
 
 
 def danger_kind(danger: Danger) -> str:
     """Such as ``Heavy Brute``, with the standing after the class in Ball Season."""
-    kind = f"{danger.difficulty.label} {danger.danger_class.label}"
+    kind = difficulty_and_class(danger)
     return kind if danger.standing is None else f"{kind}, {danger.standing.label}"
 
 
@@ -518,14 +529,13 @@ def task_strain_line(complexity: Complexity, pc_count: int, mismatched: int = 0)
 
 def danger_title(danger: Danger, index: int) -> str:
     """A Danger's name with its difficulty and class, such as ``Zeus (Mega Titan)``."""
-    kind = f"{danger.difficulty.label} {danger.danger_class.label}"
-    return f"{one_line(danger.label(index))} ({kind})"
+    return f"{one_line(danger.label(index))} ({difficulty_and_class(danger)})"
 
 
 def scenario_line(scenario: Scenario) -> str:
     """The scenario for an export's sheet, such as ``Scenario: Night Ferry — Colossus (Mega
     Titan)``."""
-    text = f"Scenario: {one_line(scenario.title.strip()) or 'Untitled'}"
+    text = f"Scenario: {one_line(scenario.title) or 'Untitled'}"
     if scenario.dangers:
         titles = (danger_title(danger, index) for index, danger in enumerate(scenario.dangers))
         text += f" — {', '.join(titles)}"
@@ -545,7 +555,7 @@ def scene_record(scene: Scene, end: SceneEnd) -> str:
 
 def roll_on_line(kind: RollOn, die: int, entry: str) -> str:
     """History line for a roll on the scenario, such as ``Waypoints (4): The old bus depot.``"""
-    entry = one_line(entry.strip()) or "nothing is written there"
+    entry = one_line(entry) or "nothing is written there"
     return f"{ROLL_ON_LABELS[kind]} ({die}): {entry}."
 
 

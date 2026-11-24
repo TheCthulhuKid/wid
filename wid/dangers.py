@@ -7,7 +7,7 @@ from typing import Annotated, Self
 from pydantic import Field, model_validator
 
 from wid.profiles import PROFILES, Feature, Genre, Recovers, WiDProfile
-from wid.rolls import FrozenModel, Standing, Word, roll_d6
+from wid.rolls import Count, Die, FrozenModel, Standing, Word, roll_d6
 
 
 class Ability(Word):
@@ -152,7 +152,6 @@ def recovery_amount(profile: WiDProfile, difficulty: Difficulty) -> int:
 
 # Dice 1 to 3 of every loadout.
 DEFAULT_ABILITIES = (Ability.HARASS, Ability.SCARE, Ability.KILL)
-Count = Annotated[int, Field(strict=True, ge=0)]
 type DangerId = Count
 
 
@@ -431,7 +430,6 @@ TARGETS = (
     "PC(s) with most strain",
     "PC(s) with most wounds",
 )
-Die = Annotated[int, Field(strict=True, ge=1, le=6)]
 
 
 def defending_attribute(genre: Genre, die: int) -> str:
