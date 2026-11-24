@@ -25,6 +25,7 @@ from wid.dangers import (
     DANGERS_MAX,
     PC_MAX,
     PC_MIN,
+    PC_START,
     REVELATIONS_DEFAULT,
     REVELATIONS_MAX,
     Complexity,
@@ -598,7 +599,7 @@ class SceneGroup(Vertical):
             yield Label("PCs")
             yield Select(
                 [(str(count), count) for count in range(PC_MIN, PC_MAX + 1)],
-                value=4,
+                value=PC_START,
                 allow_blank=False,
                 id="pc-count",
             )

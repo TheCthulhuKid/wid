@@ -139,9 +139,7 @@ class GmApp(SessionActions, BaseApp):
 
     def collect(self) -> None:
         game = self.game
-        game.name = self.query_one("#session-name", Input).value
-        game.path = self.query_one("#session-path", Input).value
-        game.notes = self.query_one("#session-notes", TextArea).text
+        self.collect_session()
         game.type_scene_notes(self.query_one("#scene-notes", TextArea).text)
         game.type_into_scenario({slot: text_of(field) for slot, field in self.scenario_fields()})
 

@@ -218,9 +218,7 @@ class RollerApp(SessionActions, BaseApp):
                 for field in CHARACTER_LABELS
             }
         )
-        game.name = self.query_one("#session-name", Input).value
-        game.path = self.query_one("#session-path", Input).value
-        game.notes = self.query_one("#session-notes", TextArea).text
+        self.collect_session()
         game.set_test_options(
             fear_level=self.query_one("#fear", Select).value,
             assisted=self.query_one("#assisted", Checkbox).value,

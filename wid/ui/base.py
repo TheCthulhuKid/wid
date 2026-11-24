@@ -38,6 +38,9 @@ from wid.ui.widgets import HistoryPanel
 # Below these sizes the panel switches to one-row controls and starts with sections collapsed.
 SHORT_HEIGHT = 30
 SMALL_WIDTH = 100
+# Below these widths the layout tightens, then the footer shortens its key list.
+COMPACT_WIDTH = 112
+COMPACT_FOOTER_WIDTH = 90
 
 # A command in the palette: its title, its help text and the app method it runs.
 PaletteCommand = tuple[str, str, Callable[["BaseApp"], object]]
@@ -104,6 +107,12 @@ class BaseApp(App):
     def collect(self) -> None:
         """Copy what the player typed, ticked or chose into the game before it acts."""
 
+    def collect_session(self) -> None:
+        """Copy the Session tab's name, file and notes, the same in both modes."""
+        self.game.name = self.query_one("#session-name", Input).value
+        self.game.path = self.query_one("#session-path", Input).value
+        self.game.notes = self.query_one("#session-notes", TextArea).text
+
     @abstractmethod
     def refresh_sheet(self) -> None:
         """Bring every control up to date with the game; every change ends here."""
@@ -148,8 +157,8 @@ class BaseApp(App):
         self.offer_recovery()
 
     def on_resize(self, event: Resize) -> None:
-        self.set_class(event.size.width < 112, "compact")
-        self.query_one(Footer).compact = event.size.width < 90
+        self.set_class(event.size.width < COMPACT_WIDTH, "compact")
+        self.query_one(Footer).compact = event.size.width < COMPACT_FOOTER_WIDTH
         self.set_short_mode(event.size.height < SHORT_HEIGHT)
 
     def set_short_mode(self, short: bool) -> None:
