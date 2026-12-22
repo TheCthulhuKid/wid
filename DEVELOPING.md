@@ -30,6 +30,7 @@ uv run pytest              # a worker per core: about 60 s on 16 cores, 5 s with
 uv run pytest --cov        # as CI runs it: fails below 80% coverage of wid/
 uv run ruff check .
 uv run ruff format --check .
+uv run mypy                # checks wid/, as set in pyproject.toml
 ```
 
 Tests run offline and headless (Textual's test runner). They cover the usual path of each
@@ -75,8 +76,9 @@ environment without the dev group, so run `uv sync --locked --group dev` afterwa
 GitHub Actions:
 
 - `.github/workflows/ci.yml` runs on every push and pull request. On Linux it runs the tests
-  (8 workers, with coverage, then `wid --self-test`) and the quality checks (`ruff check` and
-  `ruff format --check`). On Windows it runs the tests without the screens (`-m "not ui"`).
+  (8 workers, with coverage, then `wid --self-test`) and the quality checks (`ruff check`,
+  `ruff format --check` and `mypy`). On Windows it runs the tests without the screens
+  (`-m "not ui"`).
 - Both workflows pin each action to a commit, with its version in a comment.
 - `.github/workflows/release.yml` builds and smoke-tests the Windows zip, and builds and
   self-tests the Linux x86_64 (on Ubuntu 22.04, for the widest glibc support) and macOS arm64
@@ -132,7 +134,7 @@ wid/
     ├── view.py         # Colours (light, dark, per kit), notes preview, each page's template context
     ├── templates/      # Jinja2 page, sheet and GM page: one form, each button posts to its action
     └── static/         # sheet.css; theme.js; sheet.js: posts the form and swaps the reply in
-.github/workflows/      # ci.yml: tests, ruff; release.yml: builds for each system, draft release
+.github/workflows/      # ci.yml: tests, ruff, mypy; release.yml: per-system builds, draft release
 release/                # PyInstaller spec, build scripts, readmes, smoke test, icon, release notes
 tests/                  # Domain, persistence, headless UI, and launch tests
 HOWTO.md                # How to use the program (for players)

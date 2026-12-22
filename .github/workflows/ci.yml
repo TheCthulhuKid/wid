@@ -52,7 +52,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
 
-      # Ruff reads the source, so the project itself is not installed (or versioned) here.
+      # Ruff and mypy read the source, so the project itself is not installed (or versioned) here.
       - name: Install the pinned development tools
         run: uv sync --locked --group dev --no-install-project
 
@@ -61,3 +61,6 @@ jobs:
 
       - name: Format
         run: uv run --no-sync python -m ruff format --check .
+
+      - name: Types
+        run: uv run --no-sync python -m mypy
