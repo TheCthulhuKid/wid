@@ -5,6 +5,11 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- wid opens in your browser. Start it with `wid --no-web` to play in the terminal. `--web` still
+  works, so an old shortcut does too.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

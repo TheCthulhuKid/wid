@@ -75,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 gm=gm,
             )
         )
-    # Imported here so --web and --self-test do not load the terminal interface first.
+    # Imported here so the browser and --self-test do not load the terminal interface first.
     from wid.settings import gm_recovery_path, recovery_path
 
     if gm:

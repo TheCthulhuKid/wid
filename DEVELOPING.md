@@ -24,8 +24,8 @@ when everything is cached).
 
 ```sh
 uv sync --locked --group dev
-uv run wid                 # or .venv/bin/python -m wid
-uv run wid --web           # the browser version: 127.0.0.1:8765 or a free port
+uv run wid                 # the browser version: 127.0.0.1:8765 or a free port
+uv run wid --no-web        # the terminal version; or .venv/bin/python -m wid --no-web
 uv run pytest              # a worker per core: about 60 s on 16 cores, 5 s with -m "not ui"
 uv run pytest --cov        # as CI runs it: fails below 80% coverage of wid/
 uv run ruff check .
@@ -95,8 +95,8 @@ It installs the pinned environment, builds, runs `wid.exe --self-test` (which al
 character sheet and the GM page once each through uvicorn, proving its by-name imports,
 templates and static files were bundled, and activates a Danger on the GM screen), and (with
 `-Smoke`) presses real keys in a Windows pseudo console, then writes the zip and its checksum
-to `dist\`. The smoke test drives the player's screen only; the GM mode is covered by the
-self-test.
+to `dist\`. The smoke test starts `wid.exe --no-web` and drives the player's screen only; the
+GM mode is covered by the self-test.
 Add `-Python 3.13` to choose the interpreter.
 
 On Linux or macOS:
@@ -139,7 +139,7 @@ history (`fetch-depth: 0`) so the tag is visible to `hatch-vcs`.
 wid/
 ├── __init__.py         # Lightweight package marker
 ├── __main__.py         # python -m wid
-├── cli.py              # wid command: a save, --gm, --web, --port, --no-browser, --self-test, --version
+├── cli.py              # wid command: a save, --gm, --no-web, --port, --no-browser, --self-test, --version
 ├── profiles.py         # Genre metadata and attributes
 ├── rolls.py            # Validated rules, scoring, and resource transitions
 ├── dangers.py          # The GM's Dangers: loadouts, a scene's threshold and activation
@@ -166,7 +166,7 @@ wid/
 │   ├── themes.py       # The default danger theme: cream paper, lavender fields, kit highlights
 │   └── roller.tcss     # Bundled interface styles
 └── web/
-    ├── server.py       # `wid --web`: listens on 127.0.0.1 only, opens the browser with a token
+    ├── server.py       # The browser version: listens on 127.0.0.1 only, opens the browser with a token
     ├── app.py          # FastAPI app: the page, POST /actions/<name>, downloads, safety checks
     ├── forms.py        # The posted fields copied into the game, and each page's action table
     ├── view.py         # Colours (light, dark, per kit), notes preview, each page's template context
@@ -197,7 +197,7 @@ and `gm.html` shares the band, the session block, the history and the question d
 request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
 address is first opened (the address works once), and, for actions, the `HX-Request` header
 that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named
-after the launch token, so two `wid --web` games can run at once in one browser. Every reply
+after the launch token, so two wid games can run at once in one browser. Every reply
 sends a Content-Security-Policy that lets the page run only scripts from `/static`, so the
 templates hold no inline script.
 Persistence depends on the models, not the interface.
