@@ -121,7 +121,8 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
     mode = MODES[type(game)]
     # No interactive API docs: this app serves one local player, not API clients.
     app = FastAPI(title="wid", docs_url=None, redoc_url=None, openapi_url=None)
-    # Requests are handled concurrently, so one action finishes before the next one starts.
+    # No handler awaits while holding it yet, so today it changes nothing. It keeps each action
+    # whole if one ever does.
     lock = asyncio.Lock()
     cookie = token_cookie(token)
     session = secrets.token_urlsafe(16)

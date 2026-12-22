@@ -305,7 +305,6 @@ SESSION_ACTIONS: dict[str, Callable[[BaseGame, SheetForm], str]] = {
     "export": export,
 }
 
-# The player's page.
 ACTIONS: dict[str, Callable[[Game, SheetForm], str]] = {
     **SESSION_ACTIONS,
     "start-game": lambda game, form: game.start_game(tuple(form.numbers("rank"))),
@@ -404,7 +403,6 @@ def collect_gm(game: GmGame, form: SheetForm) -> None:
     game.type_into_scenario({slot: text for slot, text in typed.items() if text is not None})
 
 
-# The GM's page.
 GM_ACTIONS: dict[str, Callable[[GmGame, SheetForm], str]] = {
     **SESSION_ACTIONS,
     "set-pcs": lambda game, form: game.set_pc_count(form.number("pcs")),

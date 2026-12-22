@@ -89,9 +89,6 @@ GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
 
 
 class GmApp(SessionActions, BaseApp):
-    """The GM's terminal screen: the kit and the scene on the left, the activations on the
-    right."""
-
     KIT_QUESTION = GM_KIT_QUESTION
     KIT_ANSWERS = (
         Answer(KEEP_SCENE, "Keep scene", "warning"),
