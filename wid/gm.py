@@ -19,7 +19,6 @@ from wid.dangers import (
     Difficulty,
     Scene,
     SceneEnd,
-    Standing,
     activate,
 )
 from wid.formatting import (
@@ -38,7 +37,7 @@ from wid.formatting import (
     task_strain_line,
 )
 from wid.profiles import PROFILES, Feature, Genre, WiDProfile
-from wid.rolls import FrozenModel, roll_d6
+from wid.rolls import FrozenModel, Standing, roll_d6
 from wid.scenario import (
     RollOn,
     Scenario,

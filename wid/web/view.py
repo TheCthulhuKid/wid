@@ -18,7 +18,6 @@ from wid.dangers import (
     Complexity,
     DangerClass,
     Difficulty,
-    Standing,
     classes_for,
 )
 from wid.formatting import (
@@ -78,6 +77,7 @@ from wid.rolls import (
     STRAIN_ENDINGS,
     BonusKind,
     PowerMode,
+    Standing,
 )
 from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
 from wid.sessions import NAME_MAX, example_path

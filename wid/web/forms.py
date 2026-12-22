@@ -10,7 +10,7 @@ from typing import NamedTuple
 from urllib.parse import parse_qs
 
 from wid.base_game import BaseGame
-from wid.dangers import Complexity, DangerClass, Difficulty, Standing
+from wid.dangers import Complexity, DangerClass, Difficulty
 from wid.formatting import (
     GM_KIT_QUESTION,
     NEW_CHARACTER_QUESTION,
@@ -24,7 +24,7 @@ from wid.formatting import (
 from wid.game import Game, NameField
 from wid.gm import GmGame
 from wid.profiles import Genre
-from wid.rolls import BonusKind, PowerMode, ResourceEffect
+from wid.rolls import BonusKind, PowerMode, ResourceEffect, Standing
 from wid.scenario import ScenarioList, Slot, TypedSlot
 from wid.scenario_sheet import ChooseScenario
 from wid.sessions import CharacterDetails

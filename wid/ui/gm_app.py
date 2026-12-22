@@ -21,7 +21,7 @@ from textual.widgets import (
     TextArea,
 )
 
-from wid.dangers import BARRICADE_MAX, DANGERS_MAX, DangerClass, Difficulty, Standing, classes_for
+from wid.dangers import BARRICADE_MAX, DANGERS_MAX, DangerClass, Difficulty, classes_for
 from wid.formatting import (
     GM_KIT_QUESTION,
     NO_ACTIVATION_HINT,
@@ -41,6 +41,7 @@ from wid.formatting import (
 )
 from wid.gm import GmGame
 from wid.profiles import Genre, WiDProfile
+from wid.rolls import Standing
 from wid.scenario import (
     DANGER_TEXTS,
     ENTRIES,

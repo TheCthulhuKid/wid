@@ -31,7 +31,6 @@ from wid.dangers import (
     Complexity,
     DangerClass,
     Difficulty,
-    Standing,
 )
 from wid.formatting import (
     BARRICADE_SPENDS,
@@ -68,6 +67,7 @@ from wid.rolls import (
     STRAIN_ENDINGS,
     BonusKind,
     PowerMode,
+    Standing,
     StrainTracker,
     Word,
     standing_label,
