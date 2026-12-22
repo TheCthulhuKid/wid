@@ -46,5 +46,7 @@ explains checking the `.sha256` file.
 
 ## For developers
 
-[DEVELOPING.md](DEVELOPING.md) covers running from Python and building a release.
+[DEVELOPING.md](DEVELOPING.md) covers running from Python, the rules for a change, and building
+a release.
+
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
