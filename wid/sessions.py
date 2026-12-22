@@ -304,7 +304,7 @@ class SaveHeader(BaseModel):
     kind: str = "player"
 
 
-SAVE_MODELS = {"player": SavedSession, "gm": GmSave}
+SAVE_MODELS: dict[str, type[SavedSession] | type[GmSave]] = {"player": SavedSession, "gm": GmSave}
 # What a file of the other mode says: the flag that opens it.
 OTHER_MODE = {
     "player": "This file holds a player's game; start wid without --gm to open it.",

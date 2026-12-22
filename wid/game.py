@@ -213,7 +213,8 @@ class Game(BaseGame[RollSession, SavedSession]):
         with self.undoable("reroll"):
             result = self.session.reroll(indices, rng=self.rng)
             self.log_result(result, f"Reroll dice {', '.join(str(i + 1) for i in sorted(indices))}")
-        return check_summary(result.manifestation_check)
+        check = result.manifestation_check
+        return "" if check is None else check_summary(check)
 
     def apply_bonus(self, kind: BonusKind, die: int) -> str:
         """Expertise adds a hit; an item adds 1 to ``die``."""
@@ -243,7 +244,7 @@ class Game(BaseGame[RollSession, SavedSession]):
     def apply_tech(self, index: int, die: int) -> str:
         with self.undoable("Tech use"):
             result = self.session.apply_tech(index, die)
-            piece = self.session.tech.pieces[index]
+            piece = self.session.require_tech().pieces[index]
             # Using a piece weakens it by 1, so the bonus it gave was one more than it has left.
             action = f"Tech {piece.label(index)}: +{piece.strength + 1} to die {die + 1}"
             self.log_result(result, action, charged=False)
@@ -253,7 +254,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         """Whether Tech slot ``index`` holds a named, working piece unused on the current test."""
         result = self.session.current_result
         return (
-            self.session.tech.pieces[index].working
+            self.session.require_tech().pieces[index].working
             and result is not None
             and index not in result.applied_tech
         )
@@ -300,7 +301,7 @@ class Game(BaseGame[RollSession, SavedSession]):
     def spend_resources(self, effect: ResourceEffect) -> str:
         with self.undoable("Resources spend"):
             spend = self.session.spend_resources(effect, rng=self.rng)
-        return self.notice(spend_summary(spend, self.session.resources))
+        return self.notice(spend_summary(spend, self.session.require_pool()))
 
     def recover_after(self, difficulty: Difficulty) -> str:
         """Recovery after a Danger is overcome, as the kit states it: strain or Resources."""
@@ -308,7 +309,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         with self.undoable("recovery"):
             if self.profile.recovers == Recovers.RESOURCES:
                 gained = self.session.gain_resources(amount)
-                change = resources_gained(gained, amount, self.session.resources)
+                change = resources_gained(gained, amount, self.session.require_pool())
             else:
                 cleared = self.session.recover_strain(amount)
                 change = strain_notice(f"cleared {cleared} strain", self.session.strain)
@@ -329,7 +330,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         name = self.session.bonuses.name(kind).strip()
         with self.undoable("sacrifice"):
             gained = self.session.sacrifice_item(kind)
-        change = resources_gained(gained, SACRIFICE_RESOURCES, self.session.resources)
+        change = resources_gained(gained, SACRIFICE_RESOURCES, self.session.require_pool())
         return self.notice(f"Sacrificed {BONUS_LABELS[kind]} {name}: {change}")
 
     def lose_crafted_item(self) -> str:

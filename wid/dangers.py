@@ -460,7 +460,8 @@ class Activation(FrozenModel):
 
 def activate(scene: Scene, genre: Genre, rng: Random) -> Activation:
     """Roll the ability die, then the target die, then the attribute die."""
-    if not scene.dangers:
+    index = scene.acting_index
+    if index is None:
         raise ValueError("Add a Danger before activating.")
     dice = (roll_d6(rng), roll_d6(rng), roll_d6(rng))
     return Activation(
@@ -468,6 +469,6 @@ def activate(scene: Scene, genre: Genre, rng: Random) -> Activation:
         ability=scene.loadout[dice[0] - 1],
         target=TARGETS[dice[1] - 1],
         attribute=defending_attribute(genre, dice[2]),
-        danger=scene.dangers[scene.acting_index],
-        index=scene.acting_index,
+        danger=scene.dangers[index],
+        index=index,
     )

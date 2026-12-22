@@ -533,9 +533,8 @@ class RollSession(BaseModel):
 
     def set_power_name(self, index: int, name: str) -> None:
         index = checked_index(index, len(self.power_names), "No such power.")
-        names = list(self.power_names)
-        names[index] = name
-        self.power_names = tuple(names)
+        first, second = self.power_names
+        self.power_names = (name, second) if index == 0 else (first, name)
 
     def _require(self, feature: Feature) -> None:
         PROFILES[self.profile_id].require(feature)
@@ -622,27 +621,27 @@ class RollSession(BaseModel):
             self.resources = self.attribute_rank(CHARITY)
         return candidate
 
-    def _tech(self) -> TechState:
+    def require_tech(self) -> TechState:
         if self.tech is None:
             raise ValueError(f"{PROFILES[self.profile_id].name} has no Tech.")
         return self.tech
 
     def _named_piece(self, index: int, verb: str) -> tuple[TechState, TechPiece]:
         """The Tech and its piece at ``index``, refused while the piece has no name."""
-        tech = self._tech()
+        tech = self.require_tech()
         piece = tech.piece(index)
         if not piece.defined:
             raise ValueError(f"Name Tech {index + 1} before {verb} it.")
         return tech, piece
 
-    def _pool(self) -> int:
+    def require_pool(self) -> int:
         if self.resources is None:
             raise ValueError(f"{PROFILES[self.profile_id].name} has no Resources.")
         return self.resources
 
     def gain_resources(self, amount: int) -> int:
         """Add to the pool, which holds at most ``RESOURCES_MAX``; returns what was gained."""
-        pool = self._pool()
+        pool = self.require_pool()
         gained = min(amount, RESOURCES_MAX - pool)
         self.resources = pool + gained
         return gained
@@ -654,7 +653,7 @@ class RollSession(BaseModel):
         strengthening adds 1 per Resource. The pool never drops below ``RESOURCES_MIN``.
         """
         spent = AMOUNT.validate_python(spent)
-        pool = self._pool()
+        pool = self.require_pool()
         if pool - spent < RESOURCES_MIN:
             raise ValueError(f"Spending {spent} would leave fewer than {RESOURCES_MIN} Resources.")
         strength = spent
@@ -669,7 +668,7 @@ class RollSession(BaseModel):
     def sacrifice_item(self, kind: BonusKind) -> int:
         """Give up the named item for ``SACRIFICE_RESOURCES``; returns what the pool took."""
         kind = BONUS_KIND.validate_python(kind)
-        self._pool()
+        self.require_pool()
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item to sacrifice.")
         if not self.bonuses.name(kind).strip():
@@ -703,7 +702,7 @@ class RollSession(BaseModel):
 
     def adjust_resources(self, amount: int) -> int:
         """Add to or take from the pool, for taxes, Danger abilities and hits spent on it."""
-        pool = self._pool() + amount
+        pool = self.require_pool() + amount
         if pool > RESOURCES_MAX:
             raise ValueError(f"Resources cannot go above {RESOURCES_MAX}.")
         if pool < RESOURCES_MIN:
@@ -714,7 +713,7 @@ class RollSession(BaseModel):
     def spend_resources(self, effect: ResourceEffect, *, rng: Random) -> ResourceSpend:
         """Spend a full pool on ``effect``, then reset the pool to the Charity rank."""
         effect = RESOURCE_EFFECT.validate_python(effect)
-        if self._pool() < RESOURCES_MAX:
+        if self.require_pool() < RESOURCES_MAX:
             raise ValueError(f"Spending needs a full pool of {RESOURCES_MAX} Resources.")
         gain = {
             ResourceEffect.EXTRA_DIE: self._arm_resource_die,
@@ -834,7 +833,7 @@ class RollSession(BaseModel):
         return candidate
 
     def set_tech_name(self, index: int, name: str) -> TechState:
-        tech = self._tech()
+        tech = self.require_tech()
         piece = tech.piece(index)
         candidate = tech.with_piece(index, TechPiece(name=name, strength=piece.strength))
         self.tech = candidate

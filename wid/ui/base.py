@@ -176,7 +176,8 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.set_class(short, "short")
         controls = self.query_one("#configuration").query("Button, Input, Select, Checkbox")
         for control in controls.exclude(".strain-box, .strain-ending"):
-            control.compact = short
+            # The four widget types each define ``compact``, with no shared base.
+            control.compact = short  # type: ignore[attr-defined]
 
     def restore_layout(self) -> None:
         """Apply the remembered layout, where a mode has one."""
@@ -203,6 +204,10 @@ class BaseApp[G: BaseGame[Any, Any]](App):
 
     def feedback(self, message: str) -> None:
         self.query_one("#feedback", Static).update(message)
+
+    def chosen(self, selector: str) -> Any:
+        """The value of the select ``selector``, or None when it is blank."""
+        return self.query_one(selector, Select).selection
 
     def act(self, action: Callable[[], str]) -> bool:
         """Run a game action, show its message or why it was refused, and refresh the screen.
@@ -309,7 +314,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         answers = (SAVE_FIRST, *self.KIT_ANSWERS) if offer_save else self.KIT_ANSWERS
         self.push_screen(Choice(self.KIT_QUESTION, answers), self.finish_genre_change)
 
-    def finish_genre_change(self, answer: str) -> None:
+    def finish_genre_change(self, answer: str | None) -> None:
         genre = self.pending_genre
         self.pending_genre = None
         if genre is None:
@@ -318,7 +323,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
             self.show_genre()
             self.action_save_session(then=lambda: self.request_genre(genre, offer_save=False))
             return
-        message = self.change_kit(genre, answer)
+        message = None if answer is None else self.change_kit(genre, answer)
         if message is None:
             self.show_genre()
             return
@@ -332,8 +337,8 @@ class BaseApp[G: BaseGame[Any, Any]](App):
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.value != event.select.value:
             return
-        if event.select.id == "genre" and event.value != Select.NULL:
-            self.request_genre(Genre(event.value))
+        if event.select.id == "genre" and (genre := self.chosen("#genre")) is not None:
+            self.request_genre(Genre(genre))
         else:
             self.select_changed(event)
 
@@ -345,9 +350,9 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         typed_buttons, game_buttons, app_buttons = self.button_tables()
         if (typed := typed_buttons.get(type(button))) is not None:
             typed(self, button)
-        elif (action := game_buttons.get(button.id)) is not None:
+        elif (action := game_buttons.get(button.id or "")) is not None:
             self.act(lambda: action(self.game))
-        elif (handler := app_buttons.get(button.id)) is not None:
+        elif (handler := app_buttons.get(button.id or "")) is not None:
             handler(self)
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:

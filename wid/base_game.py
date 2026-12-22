@@ -283,7 +283,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
                 if self.recovery_snapshot is not None:
                     self.discard_recovery()
             elif self.savable and self.snapshot() != self.recovery_snapshot:
-                self.write_recovery()
+                self.write_recovery(self.recovery_path)
         except (OSError, ValueError) as error:
             if self.recovery_failed:
                 return ""
@@ -291,12 +291,12 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
             return f"Could not keep a recovery copy: {player_message(error)}"
         return ""
 
-    def write_recovery(self) -> None:
+    def write_recovery(self, path: Path) -> None:
         # The stand-in is cut to what a save allows; ``name`` keeps the full text.
         stand_in = (self.name.strip() or UNNAMED)[:NAME_MAX]
         recovery = Recovery(name=self.name, path=self.path, game=self.saved_session(stand_in))
-        self.recovery_path.parent.mkdir(parents=True, exist_ok=True)
-        write_text(self.recovery_path, recovery.model_dump_json(indent=2), overwrite=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_text(path, recovery.model_dump_json(indent=2), overwrite=True)
         self.recovery_snapshot = self.snapshot()
 
     def discard_recovery(self) -> None:

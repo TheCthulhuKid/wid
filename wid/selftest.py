@@ -36,7 +36,8 @@ def require(condition: object, message: str) -> None:
 
 async def check_screen(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     require(app.query_one("#genre"), "the genre selector is missing")
-    require(app.query_one("#output").styles.width.is_fraction, "the stylesheet did not load")
+    width = app.query_one("#output").styles.width
+    require(width is not None and width.is_fraction, "the stylesheet did not load")
 
 
 async def check_roll(app: RollerApp, pilot: Pilot, folder: Path) -> None:

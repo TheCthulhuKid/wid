@@ -97,7 +97,9 @@ class GmGame(BaseGame[GmState, GmSave]):
 
     def typed_names(self, state: GmState) -> dict[TypedSlot, str]:
         """The scene's Danger names and notes, and the scenario's typed text."""
-        names = {(Slot.SCENE_DANGER, danger.id): danger.name for danger in state.scene.dangers}
+        names: dict[TypedSlot, str] = {
+            (Slot.SCENE_DANGER, danger.id): danger.name for danger in state.scene.dangers
+        }
         return {**names, (Slot.SCENE_NOTES,): state.scene.notes, **state.scenario.typed()}
 
     def restore(self, state: GmState, names: dict[TypedSlot, str], action: str) -> None:

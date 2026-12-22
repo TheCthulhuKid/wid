@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import ClassVar
 
 from textual import events, on
@@ -303,7 +304,7 @@ class NotesGroup(Vertical):
             marker, placeholder = {
                 "notes-bold": ("**", "bold text"),
                 "notes-italic": ("*", "italic text"),
-            }[event.button.id]
+            }[event.button.id or ""]
             replacement = f"{marker}{editor.selected_text or placeholder}{marker}"
         editor.replace(replacement, start, end, maintain_selection_offset=False)
         editor.focus()
@@ -734,7 +735,7 @@ class ScenarioDangerSelect(Select):
     the standing out, so that one can be blank."""
 
     def __init__(
-        self, index: int, part: str, options: list[tuple[str, Word]], value: Word, **kwargs
+        self, index: int, part: str, options: Sequence[tuple[str, Word]], value: Word, **kwargs
     ) -> None:
         super().__init__(
             options,

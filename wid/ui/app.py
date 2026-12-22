@@ -220,18 +220,17 @@ class RollerApp(SessionActions[Game]):
         )
         self.collect_session()
         game.set_test_options(
-            fear_level=self.query_one("#fear", Select).value,
+            fear_level=self.chosen("#fear"),
             assisted=self.query_one("#assisted", Checkbox).value,
             expertise=self.query_one("#expertise", Checkbox).value,
             power=self.chosen_power(),
             reroll=self.selected_dice(),
-            item_target=self.query_one("#item-target", Select).value,
+            item_target=self.chosen("#item-target"),
             target_standing=self.chosen_target_standing(),
         )
 
     def chosen_target_standing(self) -> Standing | None:
-        value = self.query_one("#target-standing", Select).value
-        return None if value is Select.NULL else value
+        return self.chosen("#target-standing")
 
     def refresh_sheet(self) -> None:
         self.show_draft()
@@ -262,10 +261,10 @@ class RollerApp(SessionActions[Game]):
             self.query_one("#session-name", Input).value = game.name
             self.query_one("#session-path", Input).value = game.path
             self.query_one("#genre", Select).value = game.session.profile_id
-            for field in self.query(BonusName):
-                field.value = game.session.bonuses.name(field.kind)
-            for field in self.query(PowerName):
-                field.value = game.session.power_names[field.index]
+            for bonus in self.query(BonusName):
+                bonus.value = game.session.bonuses.name(bonus.kind)
+            for power in self.query(PowerName):
+                power.value = game.session.power_names[power.index]
             if game.session.attributes is None:
                 for index in range(len(game.profile.attributes)):
                     self.query_one(f"#attribute-rank-{index}", Select).value = index + 1
@@ -329,7 +328,7 @@ class RollerApp(SessionActions[Game]):
 
     def start_game(self) -> None:
         ranks = tuple(
-            self.query_one(f"#attribute-rank-{index}", Select).value
+            self.chosen(f"#attribute-rank-{index}")
             for index in range(len(PROFILES[self.session.profile_id].attributes))
         )
         self.act(lambda: self.game.start_game(ranks))
@@ -446,7 +445,7 @@ class RollerApp(SessionActions[Game]):
         else:
             self.finish_new_character(True)
 
-    def finish_new_character(self, confirmed: bool) -> None:
+    def finish_new_character(self, confirmed: bool | None) -> None:
         if not confirmed:
             self.feedback("New character cancelled; current character unchanged.")
             return
@@ -486,7 +485,7 @@ class RollerApp(SessionActions[Game]):
         checkbox = event.checkbox
         if event.value != checkbox.value:
             return
-        handler = CHECKBOXES.get(checkbox.id) or CHECKBOXES.get(type(checkbox))
+        handler = CHECKBOXES.get(checkbox.id or "") or CHECKBOXES.get(type(checkbox))
         if handler is not None:
             handler(self, checkbox)
 
@@ -531,7 +530,7 @@ class RollerApp(SessionActions[Game]):
         self.push_screen(SpendResources(), self.spend_resources)
 
     def apply_tech(self, index: int) -> None:
-        die = self.query_one("#item-target", Select).value
+        die = self.chosen("#item-target")
         self.act(lambda: self.game.apply_tech(index, die))
 
     def spend_resources(self, effect: ResourceEffect | None) -> None:
@@ -539,20 +538,20 @@ class RollerApp(SessionActions[Game]):
             self.act(lambda: self.game.spend_resources(effect))
 
     def spend_on_barricade(self, build: bool) -> None:
-        spent = self.query_one("#barricade-spend", Select).value
+        spent = self.chosen("#barricade-spend")
         self.act(lambda: self.game.spend_on_barricade(spent, build=build))
 
     def recover_after(self) -> None:
-        difficulty = self.query_one("#recovery-difficulty", Select).value
+        difficulty = self.chosen("#recovery-difficulty")
         self.act(lambda: self.game.recover_after(difficulty))
 
     def take_corruption(self, action: Callable[[Game, int], str]) -> None:
         """Run a Corruption action with the amount chosen beside Gain Corruption."""
-        amount = self.query_one("#corruption-amount", Select).value
+        amount = self.chosen("#corruption-amount")
         self.act(lambda: action(self.game, amount))
 
     def apply_bonus(self, kind: BonusKind) -> None:
-        die = self.query_one("#item-target", Select).value
+        die = self.chosen("#item-target")
         self.act(lambda: self.game.apply_bonus(kind, die))
 
     def show_result(self, result: RollResult) -> None:
@@ -600,7 +599,8 @@ CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Any], object]] = {
 
 # Each name field: the game name it changes, its slot there, and the controls that show it.
 NAME_FIELDS: dict[
-    type[Input], tuple[NameField, Callable[[Input], object], Callable[[RollerApp], None] | None]
+    type[Input],
+    tuple[NameField, Callable[[Input], int | BonusKind], Callable[[RollerApp], None] | None],
 ] = {
     BonusName: ("bonus", attrgetter("kind"), RollerApp.update_bonus_controls),
     PowerName: ("power", attrgetter("index"), None),

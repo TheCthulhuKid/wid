@@ -451,7 +451,9 @@ SCENARIO_LIST_LABELS = {
     ScenarioList.OBSTACLES: "Obstacles",
 }
 # What **Roll on** offers: the four lists, then the incitement table.
-ROLL_ON_LABELS: dict[RollOn, str] = {**SCENARIO_LIST_LABELS, Slot.INCITEMENT: "Incitement"}
+ROLL_ON_LABELS: dict[RollOn, str] = {
+    kind: label for kind, label in SCENARIO_LIST_LABELS.items()
+} | {Slot.INCITEMENT: "Incitement"}
 INCITEMENT_ROLLS = ("1–2", "3–4", "5–6")
 LOADOUT_COLUMNS = ("Die", "Ability", "Target", "Attribute")
 CLASS_REFERENCE_COLUMNS = ("Class", "Die 4", "Die 5")
@@ -568,9 +570,9 @@ def loadout_heading(scene: Scene) -> str:
 
 
 def acting_notice(scene: Scene) -> str:
-    if scene.acting is None:
-        return "Acting Danger: the strongest."
     index = scene.acting_index
+    if scene.acting is None or index is None:
+        return "Acting Danger: the strongest."
     return f"Acting Danger: {danger_title(scene.dangers[index], index)}."
 
 
@@ -589,7 +591,8 @@ def activation_line(activation: Activation) -> str:
 def class_reference_rows(genre: Genre) -> list[tuple[str, str, str]]:
     """Each class the kit offers, with the abilities it puts on dice 4 and 5."""
     return [
-        (kind.label, *(ability.label for ability in kind.abilities)) for kind in classes_for(genre)
+        (kind.label, kind.abilities[0].label, kind.abilities[1].label)
+        for kind in classes_for(genre)
     ]
 
 

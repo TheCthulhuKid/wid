@@ -88,7 +88,7 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
         else:
             self.exit()
 
-    def finish_quit(self, confirmed: bool) -> None:
+    def finish_quit(self, confirmed: bool | None) -> None:
         if confirmed:
             # The player chose to lose the changes, so their recovery copy goes too.
             self.game.discard_recovery()
@@ -103,7 +103,7 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
             question = ConfirmSessionAction(RECOVERY_QUESTION, "Restore", decline)
             self.push_screen(question, self.finish_recovery)
 
-    def finish_recovery(self, confirmed: bool) -> None:
+    def finish_recovery(self, confirmed: bool | None) -> None:
         if not confirmed:
             return
         try:

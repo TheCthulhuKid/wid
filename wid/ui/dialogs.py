@@ -5,6 +5,7 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
+from textual.widgets.button import ButtonVariant
 
 from wid.formatting import SPEND_LABELS
 from wid.rolls import RESOURCES_MAX, ResourceEffect
@@ -15,7 +16,7 @@ class Answer(NamedTuple):
 
     id: str
     label: str
-    variant: str = "default"
+    variant: ButtonVariant = "default"
 
 
 CONFIRM = "confirm-session"
@@ -40,7 +41,7 @@ class Question[T](ModalScreen[T]):
     # Textual runs the handler of every class that defines one, so only this class has it.
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
-        self.dismiss(self.result(event.button.id))
+        self.dismiss(self.result(event.button.id or ""))
 
     def result(self, answer: str) -> T:
         raise NotImplementedError
@@ -80,7 +81,7 @@ class SpendResources(ModalScreen[ResourceEffect | None]):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
-        chosen = event.button.id.removeprefix("spend-")
+        chosen = (event.button.id or "").removeprefix("spend-")
         self.dismiss(ResourceEffect(chosen) if chosen in set(ResourceEffect) else None)
 
 

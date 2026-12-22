@@ -6,6 +6,7 @@ and the GM's page each have their own ``collect`` and action table, sharing the 
 """
 
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import NamedTuple
 from urllib.parse import parse_qs
 
@@ -145,7 +146,7 @@ def collect(game: Game, form: SheetForm) -> None:
     )
     collect_session(game, form)
     for kind in BonusKind:
-        take(f"name-{kind}", lambda value, kind=kind: game.rename("bonus", kind, value))
+        take(f"name-{kind}", partial(game.rename, "bonus", kind))
     # The counts come from the character, so a kit's slots exist only where it has them (Tech in
     # Second Contact, manifestations in Oldheart), and the page sends only its kit's fields.
     slots: dict[NameField, int] = {
@@ -155,12 +156,7 @@ def collect(game: Game, form: SheetForm) -> None:
         "strain": len(session.strain.names),
     }
     for field, count in slots.items():
-        take_numbered(
-            form,
-            f"{field}-name",
-            count,
-            lambda index, value, field=field: game.rename(field, index, value),
-        )
+        take_numbered(form, f"{field}-name", count, partial(game.rename, field))
 
     options = game.next_test
     game.set_test_options(
