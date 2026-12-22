@@ -174,6 +174,15 @@ def test_unsaved_changes_are_kept_for_recovery_until_saved(tmp_path):
     assert not recovery.exists()
 
 
+def test_a_damaged_recovery_copy_is_reported_and_kept(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    recovery.write_text("{not json", encoding="utf-8")
+    game = Game(recovery_path=recovery)
+    with pytest.raises(ValueError, match="Could not restore the game"):
+        game.restore_recovery()
+    assert recovery.read_text(encoding="utf-8") == "{not json"
+
+
 def test_an_unchanged_game_is_not_written_again(tmp_path):
     recovery = tmp_path / "recovery.json"
     game = Game(recovery_path=recovery)
