@@ -74,9 +74,10 @@ environment without the dev group, so run `uv sync --locked --group dev` afterwa
 
 GitHub Actions:
 
-- `.github/workflows/ci.yml` runs two jobs on Linux for every push: the tests (8 workers,
-  with coverage, then `wid --self-test`) and the quality checks (`ruff check` and
-  `ruff format --check`).
+- `.github/workflows/ci.yml` runs on every push and pull request. On Linux it runs the tests
+  (8 workers, with coverage, then `wid --self-test`) and the quality checks (`ruff check` and
+  `ruff format --check`). On Windows it runs the tests without the screens (`-m "not ui"`).
+- Both workflows pin each action to a commit, with its version in a comment.
 - `.github/workflows/release.yml` builds and smoke-tests the Windows zip, and builds and
   self-tests the Linux x86_64 (on Ubuntu 22.04, for the widest glibc support) and macOS arm64
   archives, on every pull request and every push to `main`, uploading each as a build artifact.

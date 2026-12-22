@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+  pull_request:
 
 permissions:
   contents: read
@@ -11,11 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # The whole history and its tags, so hatch-vcs can read the version from the tag.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
 
       - name: Install the pinned development environment
         run: uv sync --locked --group dev
@@ -27,12 +28,29 @@ jobs:
       - name: Self-test
         run: uv run --no-sync wid --self-test
 
+  # storage.py, settings.py and web/server.py have Windows branches. The slow screen tests run on
+  # Linux only.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+
+      - name: Install the pinned development environment
+        run: uv sync --locked --group dev
+
+      - name: Tests without the screens
+        run: uv run --no-sync python -m pytest -m "not ui"
+
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
 
       # Ruff reads the source, so the project itself is not installed (or versioned) here.
       - name: Install the pinned development tools
