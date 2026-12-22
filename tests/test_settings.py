@@ -25,4 +25,5 @@ def test_path_follows_xdg_config_home_or_appdata_or_falls_back_to_home(monkeypat
     assert settings_path() == tmp_path / "Roaming" / "wid" / "settings.json"
     monkeypatch.setattr("wid.settings.IS_WINDOWS", False)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     assert settings_path() == tmp_path / ".config" / "wid" / "settings.json"
