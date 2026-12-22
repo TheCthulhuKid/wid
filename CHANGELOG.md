@@ -5,6 +5,8 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
 ### Added
 
 - Oldheart: **Recover wound** unmarks your newest wound, once per scenario, if you have a
@@ -16,6 +18,8 @@ What changed in each release of wid, newest first. The format follows
   **Export history** and **Download history** have them all.
 - In the browser, the **Session** block puts **Your browser** (Download and Upload) first, then
   **Files wid saves itself**, with an example path for this computer.
+- Character saves have a new format. Older saves still open, but a save from this version needs
+  this version of wid or later.
 
 ### Fixed
 
@@ -257,7 +261,8 @@ What changed in each release of wid, newest first. The format follows
 - Themes, remembered with your settings.
 - A Windows program that needs no Python, and installing with uv.
 
-[Unreleased]: https://github.com/TheCthulhuKid/wid/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/TheCthulhuKid/wid/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/TheCthulhuKid/wid/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TheCthulhuKid/wid/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TheCthulhuKid/wid/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/TheCthulhuKid/wid/compare/v0.4.1...v0.4.2
