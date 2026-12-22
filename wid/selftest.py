@@ -12,6 +12,7 @@ from pathlib import Path
 from random import Random
 
 import uvicorn
+from textual.pilot import Pilot
 from textual.widgets import Markdown, TabbedContent, TextArea
 
 from wid.base_game import BaseGame
@@ -24,7 +25,7 @@ from wid.ui.gm_app import GmApp
 from wid.web.app import create_app, token_cookie
 from wid.web.server import HOST, listening_socket
 
-Check = Callable[[BaseApp, object, Path], Awaitable[None]]
+Check = Callable[[BaseApp, Pilot, Path], Awaitable[None]]
 
 
 def require(condition: object, message: str) -> None:
@@ -32,12 +33,12 @@ def require(condition: object, message: str) -> None:
         raise AssertionError(message)
 
 
-async def check_screen(app: RollerApp, pilot, folder: Path) -> None:
+async def check_screen(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     require(app.query_one("#genre"), "the genre selector is missing")
     require(app.query_one("#output").styles.width.is_fraction, "the stylesheet did not load")
 
 
-async def check_roll(app: RollerApp, pilot, folder: Path) -> None:
+async def check_roll(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     await pilot.click("#start-game")
     await pilot.pause()
     require(app.session.attributes is not None, "Start game did not set the attributes")
@@ -47,7 +48,7 @@ async def check_roll(app: RollerApp, pilot, folder: Path) -> None:
     require(len(app.history) == 1, "the roll was not recorded in the history")
 
 
-async def check_shortcuts(app: RollerApp, pilot, folder: Path) -> None:
+async def check_shortcuts(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     tabs = app.query_one("#details", TabbedContent)
     await pilot.press("s")
     require(tabs.active == "tab-session", "the S shortcut did not open the Session tab")
@@ -55,13 +56,13 @@ async def check_shortcuts(app: RollerApp, pilot, folder: Path) -> None:
     require(tabs.active == "tab-character", "the C shortcut did not open the Character tab")
 
 
-async def check_theme(app: RollerApp, pilot, folder: Path) -> None:
+async def check_theme(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     app.theme = "nord"
     await pilot.pause()
     require(load_settings(folder / "settings.json").theme == "nord", "the theme was not saved")
 
 
-async def check_notes_preview(app: RollerApp, pilot, folder: Path) -> None:
+async def check_notes_preview(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     app.query_one("#session-notes", TextArea).load_text("# Heading\n\n- item")
     app.query_one("#details", TabbedContent).active = "tab-session"
     await pilot.pause()
@@ -70,7 +71,7 @@ async def check_notes_preview(app: RollerApp, pilot, folder: Path) -> None:
     require(app.query_one("#notes-preview", Markdown).query("MarkdownH1"), "no Markdown preview")
 
 
-async def check_export(app: RollerApp, pilot, folder: Path) -> None:
+async def check_export(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     target = folder / "history.md"
     app.export_history_path(str(target))
     await pilot.pause()
@@ -135,11 +136,11 @@ async def served_page(game: BaseGame) -> str:
     return page
 
 
-async def check_browser(app: BaseApp, pilot, folder: Path) -> None:
+async def check_browser(app: BaseApp, pilot: Pilot, folder: Path) -> None:
     require("Roll" in await served_page(Game()), "the character sheet was not served")
 
 
-async def check_gm_activation(app: GmApp, pilot, folder: Path) -> None:
+async def check_gm_activation(app: GmApp, pilot: Pilot, folder: Path) -> None:
     await pilot.click("#add-danger")
     await pilot.pause()
     require(len(app.game.scene.dangers) == 1, "Add Danger did not add a Danger")
@@ -148,7 +149,7 @@ async def check_gm_activation(app: GmApp, pilot, folder: Path) -> None:
     require(len(app.history) == 2, "the activation was not recorded in the history")
 
 
-async def check_gm_page(app: BaseApp, pilot, folder: Path) -> None:
+async def check_gm_page(app: BaseApp, pilot: Pilot, folder: Path) -> None:
     require("Activate Danger" in await served_page(GmGame()), "the GM page was not served")
 
 

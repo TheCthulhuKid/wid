@@ -25,6 +25,7 @@ from typing import NamedTuple
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.templating import Jinja2Templates
 
@@ -142,7 +143,7 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
         return response
 
     @app.middleware("http")
-    async def require_token(request: Request, call_next) -> Response:
+    async def require_token(request: Request, call_next: RequestResponseEndpoint) -> Response:
         signed_in = matches(request.cookies.get(cookie, ""), session)
         if (offered := request.query_params.get("token")) is not None:
             return open_address(offered, signed_in)
@@ -153,7 +154,7 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
         return await call_next(request)
 
     @app.middleware("http")
-    async def reply_headers(request: Request, call_next) -> Response:
+    async def reply_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
         response.headers.update(REPLY_HEADERS)
         return response

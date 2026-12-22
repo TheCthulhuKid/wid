@@ -1,7 +1,12 @@
 """What the browser sheet shows: its colours, the notes preview and the template context."""
 
+from collections.abc import Sequence
+
 from markdown_it import MarkdownIt
 from markdown_it.common.utils import escapeHtml
+from markdown_it.renderer import RendererHTML
+from markdown_it.token import Token
+from markdown_it.utils import EnvType, OptionsDict
 
 from wid.base_game import BaseGame
 from wid.dangers import (
@@ -150,7 +155,13 @@ KIT_RULES = " ".join(
 MARKDOWN = MarkdownIt("gfm-like", {"html": False})
 
 
-def open_links_elsewhere(renderer, tokens, index, options, env) -> str:
+def open_links_elsewhere(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
     # A link in the notes opens a new tab, so following it never leaves the game page.
     tokens[index].attrSet("target", "_blank")
     tokens[index].attrSet("rel", "noopener noreferrer")

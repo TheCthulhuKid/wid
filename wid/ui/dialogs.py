@@ -23,8 +23,8 @@ CANCEL = "cancel-session"
 SAVE_FIRST = Answer("save-first", "Save first")
 
 
-class Question(ModalScreen[str]):
-    """Ask ``message`` with any number of answers; dismisses with the chosen answer's id."""
+class Question[T](ModalScreen[T]):
+    """Ask ``message``, with a button for each answer."""
 
     def __init__(self, message: str, answers: Sequence[Answer]):
         super().__init__()
@@ -42,11 +42,18 @@ class Question(ModalScreen[str]):
         event.stop()
         self.dismiss(self.result(event.button.id))
 
-    def result(self, answer: str) -> object:
+    def result(self, answer: str) -> T:
+        raise NotImplementedError
+
+
+class Choice(Question[str]):
+    """Dismisses with the chosen answer's id."""
+
+    def result(self, answer: str) -> str:
         return answer
 
 
-class ConfirmSessionAction(Question):
+class ConfirmSessionAction(Question[bool]):
     """A yes-or-no question; dismisses with whether the player confirmed."""
 
     def __init__(self, message: str, confirm: str = "Replace", cancel: str = "Cancel"):

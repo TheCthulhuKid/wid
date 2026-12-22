@@ -263,7 +263,7 @@ class RollerApp(SessionActions, BaseApp):
             self.query_one("#session-path", Input).value = game.path
             self.query_one("#genre", Select).value = game.session.profile_id
             for field in self.query(BonusName):
-                field.value = getattr(game.session.bonuses, field.kind)
+                field.value = game.session.bonuses.name(field.kind)
             for field in self.query(PowerName):
                 field.value = game.session.power_names[field.index]
             if game.session.attributes is None:
@@ -356,7 +356,7 @@ class RollerApp(SessionActions, BaseApp):
         pooled = self.session.resources is not None
         for button in self.query(SacrificeItemButton):
             button.display = pooled
-            button.disabled = not getattr(self.session.bonuses, button.kind).strip()
+            button.disabled = not self.session.bonuses.name(button.kind).strip()
 
     def update_item_target(self) -> None:
         result = self.session.current_result
@@ -384,7 +384,7 @@ class RollerApp(SessionActions, BaseApp):
             checkbox.disabled = not available
             if not available:
                 checkbox.value = False
-        self.query_one("#reroll_button", Button).disabled = (
+        self.query_one("#reroll-button", Button).disabled = (
             not enabled or result is None or not self.selected_dice()
         )
 
@@ -641,7 +641,7 @@ APP_BUTTONS: dict[str, Callable[[RollerApp], None]] = {
     "load-session": RollerApp.action_load_session,
     "toggle-history": RollerApp.action_toggle_history,
     "start-game": RollerApp.start_game,
-    "reroll_button": RollerApp.action_reroll,
+    "reroll-button": RollerApp.action_reroll,
     "spend-resources": RollerApp.ask_spend_resources,
     "gain-corruption": lambda app: app.take_corruption(Game.gain_corruption),
     "avoid-strain": lambda app: app.take_corruption(Game.avoid_strain),

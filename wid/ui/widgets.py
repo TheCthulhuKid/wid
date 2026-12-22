@@ -69,6 +69,7 @@ from wid.rolls import (
     BonusKind,
     PowerMode,
     StrainTracker,
+    Word,
     standing_label,
 )
 from wid.scenario import ENTRIES, SCENARIO_DANGERS_MAX
@@ -568,7 +569,7 @@ class RollerGroup(VerticalScroll):
             yield Label("Oldheart: select dice from the current test")
             for index in range(OLDHEART_MAX_POOL):
                 yield RerollDie(index)
-            yield Button("Reroll selected", id="reroll_button", disabled=True)
+            yield Button("Reroll selected", id="reroll-button", disabled=True)
 
 
 class DangerName(Input):
@@ -732,7 +733,9 @@ class ScenarioDangerSelect(Select):
     """The class, difficulty or standing of the scenario Danger at ``index``. A sheet can leave
     the standing out, so that one can be blank."""
 
-    def __init__(self, index: int, part: str, options: list, value: object, **kwargs) -> None:
+    def __init__(
+        self, index: int, part: str, options: list[tuple[str, Word]], value: Word, **kwargs
+    ) -> None:
         super().__init__(
             options,
             value=value,

@@ -54,7 +54,7 @@ from wid.scenario import (
 )
 from wid.scenario_sheet import ChooseScenario
 from wid.ui.base import BaseApp, ButtonTables, PaletteCommand
-from wid.ui.dialogs import CANCEL, Answer, ConfirmSessionAction, Question
+from wid.ui.dialogs import CANCEL, Answer, Choice, ConfirmSessionAction
 from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
     STRONGEST,
@@ -363,7 +363,7 @@ class GmApp(SessionActions, BaseApp):
                 Answer(f"scenario-{index}", title) for index, title in enumerate(asked.titles)
             ]
             self.push_screen(
-                Question(SCENARIO_CHOICE_QUESTION, [*answers, Answer(CANCEL, "Cancel")]),
+                Choice(SCENARIO_CHOICE_QUESTION, [*answers, Answer(CANCEL, "Cancel")]),
                 self.finish_import,
             )
 

@@ -31,7 +31,7 @@ from wid.base_game import BaseGame, player_message
 from wid.history import HistoryEntry, history_statistics
 from wid.profiles import Genre
 from wid.settings import load_settings, save_settings
-from wid.ui.dialogs import SAVE_FIRST, Answer, Question
+from wid.ui.dialogs import SAVE_FIRST, Answer, Choice
 from wid.ui.themes import DANGER_THEME, danger_theme
 from wid.ui.widgets import HistoryPanel
 
@@ -297,7 +297,7 @@ class BaseApp(App):
             self.finish_genre_change(self.KIT_ANSWERS[0].id)
             return
         answers = (SAVE_FIRST, *self.KIT_ANSWERS) if offer_save else self.KIT_ANSWERS
-        self.push_screen(Question(self.KIT_QUESTION, answers), self.finish_genre_change)
+        self.push_screen(Choice(self.KIT_QUESTION, answers), self.finish_genre_change)
 
     def finish_genre_change(self, answer: str) -> None:
         genre = self.pending_genre

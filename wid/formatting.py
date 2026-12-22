@@ -390,7 +390,7 @@ def bonuses_line(session: RollSession) -> str:
     named = [
         f"{BONUS_LABELS[kind]} {one_line(name)}"
         for kind in kinds
-        if (name := getattr(session.bonuses, kind)).strip()
+        if (name := session.bonuses.name(kind)).strip()
     ]
     return f"Named: {', '.join(named)}" if named else ""
 

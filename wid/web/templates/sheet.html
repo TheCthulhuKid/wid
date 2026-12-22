@@ -188,13 +188,13 @@
       {% for kind in item_kinds %}
       <div class="row named">
         <label class="field grow">{{ bonus_labels[kind] }}
-          <input name="name-{{ kind }}" value="{{ session.bonuses[kind.value] }}">
+          <input name="name-{{ kind }}" value="{{ session.bonuses.name(kind) }}">
         </label>
         <button formaction="/actions/apply-bonus" name="kind" value="{{ kind }}"
                 {% if not game.bonus_available(kind) %}disabled{% endif %}>+1 value</button>
         {% if kit.has_resources %}
         <button formaction="/actions/sacrifice-item" name="kind" value="{{ kind }}"
-                {% if not session.bonuses[kind.value].strip() %}disabled{% endif %}>Sacrifice</button>
+                {% if not session.bonuses.name(kind).strip() %}disabled{% endif %}>Sacrifice</button>
         {% endif %}
       </div>
       {% endfor %}

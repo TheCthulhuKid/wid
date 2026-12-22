@@ -96,6 +96,10 @@ class Difficulty(Word):
         return list(Difficulty).index(self)
 
 
+def renamed(difficulty: str) -> str:
+    return "heavy" if difficulty == "competent" else difficulty
+
+
 DIFFICULTY_RULES = {
     Difficulty.PETTY: DifficultyRule(
         ability=Ability.HARASS, hits_to_pass=1, multiplier=1, addend=1

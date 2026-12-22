@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from wid.dangers import DangerClass, Difficulty
+from wid.dangers import DangerClass, Difficulty, renamed
 from wid.formatting import (
     INCITEMENT_ROLLS,
     SCENARIO_LIST_LABELS,
@@ -29,7 +29,6 @@ from wid.scenario import (
     ScenarioDanger,
     ScenarioList,
 )
-from wid.sessions import renamed
 
 TEXT_LABELS = {"pitch": "Pitch", "cast": "Cast", "themes": "Themes"}
 LISTS = {label.lower(): kind for kind, label in SCENARIO_LIST_LABELS.items()}

@@ -80,6 +80,9 @@ class NamedBonuses(FrozenModel):
     inappropriate_item: str = ""
     crafted_item: str = ""
 
+    def name(self, kind: BonusKind) -> str:
+        return getattr(self, kind)
+
 
 Count = Annotated[int, Field(strict=True, ge=0)]
 Index = Count
@@ -556,7 +559,7 @@ class RollSession(BaseModel):
 
     def _named_bonus_result(self, kind: BonusKind) -> RollResult:
         previous = self._current_test()
-        if not getattr(self.bonuses, kind.value).strip():
+        if not self.bonuses.name(kind).strip():
             raise ValueError(f"Name the {bonus_words(kind)} before applying it.")
         return previous
 
@@ -669,7 +672,7 @@ class RollSession(BaseModel):
         self._pool()
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item to sacrifice.")
-        if not getattr(self.bonuses, kind).strip():
+        if not self.bonuses.name(kind).strip():
             raise ValueError("Name the item before sacrificing it.")
         if kind == BonusKind.CRAFTED_ITEM:
             self.lose_crafted_item()

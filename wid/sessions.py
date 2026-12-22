@@ -14,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from wid.dangers import Scene
+from wid.dangers import Scene, renamed
 from wid.history import HistoryEntry
 from wid.profiles import CULTURE, MUSCLE, PROFILES, SCIENCE, Feature, Genre
 from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSession
@@ -90,10 +90,6 @@ def upgrade_dangers(data: SaveData) -> SaveData:
         for index, danger in enumerate(scene["dangers"])
     ]
     return {**data, "scene": {**scene, "dangers": dangers, "next_id": len(dangers)}}
-
-
-def renamed(difficulty: str) -> str:
-    return "heavy" if difficulty == "competent" else difficulty
 
 
 type Upgrades = dict[int, Callable[[SaveData], SaveData]]

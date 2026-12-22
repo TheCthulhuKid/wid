@@ -164,7 +164,7 @@ class Game(BaseGame):
         """Every name the player types into ``state``, by the field and slot ``RENAMERS`` take."""
         pieces = state.tech.pieces if state.tech else ()
         return {
-            **{("bonus", kind): getattr(state.bonuses, kind.value) for kind in BonusKind},
+            **{("bonus", kind): state.bonuses.name(kind) for kind in BonusKind},
             **{("power", index): name for index, name in enumerate(state.power_names)},
             **{("manifestation", index): name for index, name in enumerate(state.manifestations)},
             **{("tech", index): piece.name for index, piece in enumerate(pieces)},
@@ -215,7 +215,7 @@ class Game(BaseGame):
 
     def apply_bonus(self, kind: BonusKind, die: int) -> str:
         """Expertise adds a hit; an item adds 1 to ``die``."""
-        name = getattr(self.session.bonuses, kind)
+        name = self.session.bonuses.name(kind)
         with self.undoable("bonus"):
             if kind == BonusKind.EXPERTISE:
                 result = self.session.apply_expertise()
@@ -230,7 +230,7 @@ class Game(BaseGame):
         """Whether the bonus is named and still unused on the current test."""
         session = self.session
         result = session.current_result
-        if result is None or not getattr(session.bonuses, kind).strip():
+        if result is None or not session.bonuses.name(kind).strip():
             return False
         if kind == BonusKind.EXPERTISE:
             return not result.request.expertise
@@ -324,7 +324,7 @@ class Game(BaseGame):
         return self.notice(f"{change} for {spent} Resources: {self.session.resources} in the pool.")
 
     def sacrifice_item(self, kind: BonusKind) -> str:
-        name = getattr(self.session.bonuses, kind).strip()
+        name = self.session.bonuses.name(kind).strip()
         with self.undoable("sacrifice"):
             gained = self.session.sacrifice_item(kind)
         change = resources_gained(gained, SACRIFICE_RESOURCES, self.session.resources)
