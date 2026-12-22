@@ -170,10 +170,13 @@ window.addEventListener("beforeunload", (event) => {
 
 document.addEventListener("keydown", (event) => {
   // Enter in a text field would press the form's first button (a Roll button once the game
-  // has started); it only sends what was typed instead.
+  // has started). It presses the button the field names in data-enter, or only sends what was
+  // typed.
   if (event.key === "Enter" && event.target.tagName === "INPUT" && sheet().contains(event.target)) {
     event.preventDefault();
-    sheet().requestSubmit();
+    const named = event.target.dataset.enter;
+    const button = named && sheet().querySelector(`button[formaction="${named}"]`);
+    sheet().requestSubmit(button || undefined);
     return;
   }
   // Ctrl+R repeats the last roll (or activates the GM's Danger), as in the terminal, instead

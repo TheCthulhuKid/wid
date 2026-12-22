@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import ClassVar
 
 from textual import events, on
@@ -25,14 +26,15 @@ from wid.dangers import (
     DANGERS_MAX,
     PC_MAX,
     PC_MIN,
+    PC_START,
     REVELATIONS_DEFAULT,
     REVELATIONS_MAX,
     Complexity,
     DangerClass,
     Difficulty,
-    Standing,
 )
 from wid.formatting import (
+    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
     CLASS_REFERENCE_COLUMNS,
@@ -48,12 +50,15 @@ from wid.formatting import (
     REFERENCE_DICE,
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
+    THRESHOLD_AMOUNTS,
     strain_box_name,
 )
 from wid.profiles import PROFILES, Genre
 from wid.rolls import (
     MANIFESTATION_LIMIT,
     OLDHEART_MAX_POOL,
+    POWERS,
+    RANK_MAX,
     RANKS,
     RESOURCES_MAX,
     SCARED_MAX,
@@ -63,10 +68,13 @@ from wid.rolls import (
     STRAIN_ENDINGS,
     BonusKind,
     PowerMode,
+    Standing,
     StrainTracker,
+    Word,
     standing_label,
 )
 from wid.scenario import ENTRIES, SCENARIO_DANGERS_MAX
+from wid.sessions import NAME_MAX
 
 
 class AttributeRollButton(Button):
@@ -83,10 +91,6 @@ class BonusButton(Button):
     def __init__(self, label: str, kind: BonusKind, **kwargs):
         super().__init__(label, id=f"apply-{kind}", **kwargs)
         self.kind = kind
-
-
-# Heckboy characters always have one reliable and one erratic power, in this order.
-POWERS = (PowerMode.RELIABLE, PowerMode.ERRATIC)
 
 
 class PowerName(Input):
@@ -171,7 +175,6 @@ class SacrificeButton(Button):
 # Muscle, which sets the number of Tech slots, is ranked 1 to 3.
 TECH_SLOTS = 3
 # What a turn can spend on a barricade: the pool less the 1 it keeps.
-BARRICADE_SPENDS = range(1, RESOURCES_MAX)
 
 
 class StrainBox(Checkbox):
@@ -240,7 +243,8 @@ class AttributeSetup(Vertical):
     def compose(self) -> ComposeResult:
         yield Label(RANKS_HINT, id="attribute-instructions")
         with Vertical(id="attribute-ranks"):
-            for index in range(3):
+            # One row per rank, as each attribute takes a different one.
+            for index in range(RANK_MAX):
                 with Horizontal(classes="attribute-row", id=f"attribute-row-{index}"):
                     yield Label(id=f"attribute-label-{index}")
                     yield Select(
@@ -300,7 +304,7 @@ class NotesGroup(Vertical):
             marker, placeholder = {
                 "notes-bold": ("**", "bold text"),
                 "notes-italic": ("*", "italic text"),
-            }[event.button.id]
+            }[event.button.id or ""]
             replacement = f"{marker}{editor.selected_text or placeholder}{marker}"
         editor.replace(replacement, start, end, maintain_selection_offset=False)
         editor.focus()
@@ -309,7 +313,7 @@ class NotesGroup(Vertical):
 class SessionName(Vertical):
     def compose(self) -> ComposeResult:
         yield Label("Session name")
-        yield Input(placeholder="Name this session", max_length=100, id="session-name")
+        yield Input(placeholder="Name this session", max_length=NAME_MAX, id="session-name")
 
 
 class SessionFile(Vertical):
@@ -447,6 +451,17 @@ class KitControls(Vertical):
             with Horizontal(classes="button-row"):
                 yield Button("Add manifestation", id="add-manifestation")
                 yield Button("Remove manifestation", id="remove-manifestation")
+            with Horizontal(classes="button-row"):
+                yield Button(
+                    "Recover wound",
+                    id="recover-wound",
+                    tooltip="Once per scenario, with a manifestation",
+                )
+                yield Checkbox(
+                    "Wound recovered",
+                    id="wound-recovered",
+                    tooltip="Untick it when a new scenario starts",
+                )
         with Vertical(id="standing-field", classes="field"):
             yield Label("Standing")
             yield StandingTrack(id="standing")
@@ -555,7 +570,7 @@ class RollerGroup(VerticalScroll):
             yield Label("Oldheart: select dice from the current test")
             for index in range(OLDHEART_MAX_POOL):
                 yield RerollDie(index)
-            yield Button("Reroll selected", id="reroll_button", disabled=True)
+            yield Button("Reroll selected", id="reroll-button", disabled=True)
 
 
 class DangerName(Input):
@@ -574,10 +589,6 @@ class RemoveDangerButton(Button):
         self.index = index
 
 
-# The amounts the GM commits to the threshold or raises it by at once.
-AMOUNTS = range(1, 7)
-
-
 # The Acting Danger choice for the strongest; the others are the Dangers' indices.
 STRONGEST = -1
 
@@ -590,7 +601,7 @@ class SceneGroup(Vertical):
             yield Label("PCs")
             yield Select(
                 [(str(count), count) for count in range(PC_MIN, PC_MAX + 1)],
-                value=4,
+                value=PC_START,
                 allow_blank=False,
                 id="pc-count",
             )
@@ -649,7 +660,7 @@ class SceneGroup(Vertical):
             with Vertical(classes="field", id="amount-field"):
                 yield Label("Amount")
                 yield Select(
-                    [(str(amount), amount) for amount in AMOUNTS],
+                    [(str(amount), amount) for amount in THRESHOLD_AMOUNTS],
                     value=1,
                     allow_blank=False,
                     id="amount",
@@ -720,13 +731,22 @@ class SceneGroup(Vertical):
 
 
 class ScenarioDangerSelect(Select):
-    """The class, difficulty or standing of the scenario Danger at ``index``."""
+    """The class, difficulty or standing of the scenario Danger at ``index``. A sheet can leave
+    the standing out, so that one can be blank."""
 
-    def __init__(self, index: int, part: str, options: list, value: object, **kwargs) -> None:
+    def __init__(
+        self, index: int, part: str, options: Sequence[tuple[str, Word]], value: Word, **kwargs
+    ) -> None:
         super().__init__(
-            options, value=value, allow_blank=False, id=f"scenario-danger-{part}-{index}", **kwargs
+            options,
+            value=value,
+            allow_blank=part == "standing",
+            prompt="No standing",
+            id=f"scenario-danger-{part}-{index}",
+            **kwargs,
         )
         self.index = index
+        self.part = part
 
 
 class RemoveScenarioDangerButton(Button):

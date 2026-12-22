@@ -12,7 +12,7 @@ from wid.web.view import COLOURS, kit_highlight
 KIT_CONTROLS = {
     'name="power-name-0"': "has_powers",
     'formaction="/actions/new-scenario"': "has_tech",
-    'name="corruption-amount"': "has_rerolls",
+    'name="corruption-amount"': "has_corruption",
     'formaction="/actions/standing"': "has_standing",
     'formaction="/actions/spend-resources"': "has_resources",
     'formaction="/actions/recover"': "recovers",
@@ -78,10 +78,14 @@ def test_outcome_and_button_colours_stay_readable_in_light_and_dark():
 
 def test_the_notes_preview_renders_markdown_without_raw_html():
     client = browser(Game())
-    notes = "# Plan <b>x</b>\n\n[Map](https://example.com)"
+    notes = (
+        "# Plan <b>x</b>\n\n[Map](https://example.com) "
+        "![The <b>old</b> mill](https://example.com/m.png)"
+    )
     sheet = act(client, "update", notes=notes, **{"notes-preview": "on"}).text
     assert "<h1>Plan &lt;b&gt;x&lt;/b&gt;</h1>" in sheet
     assert 'href="https://example.com" target="_blank"' in sheet
+    assert "</a> The &lt;b&gt;old&lt;/b&gt; mill</p>" in sheet
 
 
 def test_bad_fields_are_refused_without_breaking_the_page_or_losing_typing():
@@ -144,6 +148,14 @@ def test_the_gm_page_edits_the_scenario():
     assert game.scenario.dangers[0].description == "Tall."
 
 
+def test_a_scenario_danger_without_a_standing_shows_no_standing():
+    game = GmGame()
+    client = browser(game)
+    act(client, "change-kit", genre=Genre.BALL_SEASON)
+    game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
+    assert '<option value="" selected>No standing</option>' in act(client, "update").text
+
+
 def test_the_gm_page_starts_a_scenario_scene():
     game = GmGame(rng=ScriptedRandom([4]))
     game.add_scenario_danger("Colossus", DangerClass.BRUTE, Difficulty.HEAVY)
@@ -176,3 +188,18 @@ def test_the_gm_page_uploads_a_scenario_after_asking_which():
     download = client.get("/scenario.md")
     assert download.headers["content-disposition"] == 'attachment; filename="Two.md"'
     assert download.text.startswith("# Two\n")
+
+
+def test_enter_in_the_session_file_box_presses_load_session():
+    sheet = browser(Game()).get("/").text
+    assert 'name="session-path"' in sheet and 'data-enter="/actions/load"' in sheet
+    assert '<button formaction="/actions/load">Load session</button>' in sheet
+
+
+def test_a_long_history_shows_its_latest_50_entries():
+    game = Game()
+    for number in range(1, 52):
+        game.notice(f"Note {number}.")
+    page = browser(game).get("/").text
+    assert "Note 51." in page and "Note 2." in page and "Note 1." not in page
+    assert "Showing the latest 50 of 51." in page

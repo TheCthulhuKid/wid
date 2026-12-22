@@ -5,6 +5,7 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
+from textual.widgets.button import ButtonVariant
 
 from wid.formatting import SPEND_LABELS
 from wid.rolls import RESOURCES_MAX, ResourceEffect
@@ -15,7 +16,7 @@ class Answer(NamedTuple):
 
     id: str
     label: str
-    variant: str = "default"
+    variant: ButtonVariant = "default"
 
 
 CONFIRM = "confirm-session"
@@ -23,8 +24,8 @@ CANCEL = "cancel-session"
 SAVE_FIRST = Answer("save-first", "Save first")
 
 
-class Question(ModalScreen[str]):
-    """Ask ``message`` with any number of answers; dismisses with the chosen answer's id."""
+class Question[T](ModalScreen[T]):
+    """Ask ``message``, with a button for each answer."""
 
     def __init__(self, message: str, answers: Sequence[Answer]):
         super().__init__()
@@ -40,13 +41,20 @@ class Question(ModalScreen[str]):
     # Textual runs the handler of every class that defines one, so only this class has it.
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
-        self.dismiss(self.result(event.button.id))
+        self.dismiss(self.result(event.button.id or ""))
 
-    def result(self, answer: str) -> object:
+    def result(self, answer: str) -> T:
+        raise NotImplementedError
+
+
+class Choice(Question[str]):
+    """Dismisses with the chosen answer's id."""
+
+    def result(self, answer: str) -> str:
         return answer
 
 
-class ConfirmSessionAction(Question):
+class ConfirmSessionAction(Question[bool]):
     """A yes-or-no question; dismisses with whether the player confirmed."""
 
     def __init__(self, message: str, confirm: str = "Replace", cancel: str = "Cancel"):
@@ -73,7 +81,7 @@ class SpendResources(ModalScreen[ResourceEffect | None]):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
-        chosen = event.button.id.removeprefix("spend-")
+        chosen = (event.button.id or "").removeprefix("spend-")
         self.dismiss(ResourceEffect(chosen) if chosen in set(ResourceEffect) else None)
 
 

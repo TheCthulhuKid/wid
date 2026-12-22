@@ -81,7 +81,7 @@ def test_oldheart_rerolls_selected_dice_for_corruption():
             await pilot.press("ctrl+r")
             app.query_one("#reroll-die-0", Checkbox).value = True
             await pilot.pause()
-            await click(app, pilot, "#reroll_button")
+            await click(app, pilot, "#reroll-button")
             assert "1: 6+0=6 hit" in text(app, "#dice")
             assert "Corruption: +1 (session 1)" in text(app, "#resources")
             assert "Reroll dice 1" in str(app.history[-1])

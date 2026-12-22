@@ -3,6 +3,7 @@ import pytest
 from wid.dangers import DangerClass, Difficulty
 from wid.gm import GmGame
 from wid.profiles import Genre
+from wid.scenario import Scenario, ScenarioDanger
 from wid.scenario_sheet import ChooseScenario, read_sheets, write_sheet
 
 # A made-up sheet of two scenarios, written as a GM would: a file title, a Tasks section wid
@@ -71,6 +72,19 @@ def test_a_sheet_reads_writes_and_reads_back_the_same():
     assert tide.dangers[0].danger_class == DangerClass.TITAN
     for scenario in (ferry, tide):
         assert read_sheets(write_sheet(scenario, Genre.HECKBOY)) == (scenario,)
+
+
+def test_markdown_in_a_scenario_survives_export_and_import():
+    typed = "Before\n**Word**\n---\n| a | b |\n# Heading\n\\ after"
+    danger = ScenarioDanger(
+        id=0,
+        name="Hag",
+        difficulty=Difficulty.HEAVY,
+        danger_class=DangerClass.BRUTE,
+        description=typed,
+    )
+    scenario = Scenario(title="Fen", pitch=typed, dangers=(danger,), next_id=1)
+    assert read_sheets(write_sheet(scenario, Genre.CORE)) == (scenario,)
 
 
 def test_a_danger_of_an_unknown_class_is_refused_by_name():

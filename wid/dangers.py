@@ -6,8 +6,8 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from wid.profiles import PROFILES, Genre
-from wid.rolls import FrozenModel, Standing, Word, roll_d6
+from wid.profiles import PROFILES, Feature, Genre, Recovers, WiDProfile
+from wid.rolls import Count, Die, FrozenModel, Standing, Word, roll_d6
 
 
 class Ability(Word):
@@ -96,6 +96,10 @@ class Difficulty(Word):
         return list(Difficulty).index(self)
 
 
+def renamed(difficulty: str) -> str:
+    return "heavy" if difficulty == "competent" else difficulty
+
+
 DIFFICULTY_RULES = {
     Difficulty.PETTY: DifficultyRule(
         ability=Ability.HARASS, hits_to_pass=1, multiplier=1, addend=1
@@ -126,22 +130,16 @@ class Complexity(Word):
         return self.multiplier + 1
 
 
-def require_tracker(genre: Genre, flag: str, tracker: str) -> None:
-    """Refuse a tracker in a kit that has none; ``flag`` is the profile's field for it."""
-    if not getattr(PROFILES[genre], flag):
-        raise ValueError(f"{PROFILES[genre].name} has no {tracker}.")
-
-
-# What recovery after a Danger gives back, by kit and difficulty: strain in Heckboy, Resources in
-# This Isn't Happening. The base game's amount is not in the texts wid has.
-RECOVERY: dict[Genre, dict[Difficulty, int]] = {
-    Genre.HECKBOY: {
+# What recovery after a Danger gives back, by difficulty: Heckboy's strain and This Isn't
+# Happening's Resources. The base game's amount is not in the texts wid has.
+RECOVERY: dict[Recovers, dict[Difficulty, int]] = {
+    Recovers.STRAIN: {
         Difficulty.PETTY: 2,
         Difficulty.HEAVY: 2,
         Difficulty.BOSS: 3,
         Difficulty.MEGA: 3,
     },
-    Genre.THIS_ISNT_HAPPENING: {
+    Recovers.RESOURCES: {
         Difficulty.PETTY: 0,
         Difficulty.HEAVY: 1,
         Difficulty.BOSS: 2,
@@ -150,15 +148,14 @@ RECOVERY: dict[Genre, dict[Difficulty, int]] = {
 }
 
 
-def recovery_amount(genre: Genre, difficulty: Difficulty) -> int:
-    if genre not in RECOVERY:
-        raise ValueError(f"{PROFILES[genre].name} does not say how much a recovery gives back.")
-    return RECOVERY[genre][difficulty]
+def recovery_amount(profile: WiDProfile, difficulty: Difficulty) -> int:
+    if profile.recovers is None:
+        raise ValueError(f"{profile.name} does not say how much a recovery gives back.")
+    return RECOVERY[profile.recovers][difficulty]
 
 
 # Dice 1 to 3 of every loadout.
 DEFAULT_ABILITIES = (Ability.HARASS, Ability.SCARE, Ability.KILL)
-Count = Annotated[int, Field(strict=True, ge=0)]
 type DangerId = Count
 
 
@@ -199,7 +196,7 @@ def require_fits(danger: Danger, genre: Genre) -> None:
     if danger.danger_class not in classes_for(genre):
         raise ValueError(f"{PROFILES[genre].name} has no {danger.danger_class.label}s.")
     if danger.standing is not None:
-        require_tracker(genre, "has_standing", "Standing")
+        PROFILES[genre].require(Feature.STANDING)
 
 
 def require_own_ids(dangers: tuple[Danger, ...], next_id: int) -> None:
@@ -230,6 +227,7 @@ def dangers_in_kit[D: Danger](
 
 PC_MIN = 1
 PC_MAX = 8
+PC_START = 4
 DANGERS_MAX = 4
 BARRICADE_MAX = 6
 # Oldheart: a revelation every 4 spots advanced, 3 revelations unless the GM sets otherwise.
@@ -246,7 +244,7 @@ class SceneEnd(StrEnum):
 class Scene(Replaceable):
     """A confrontation: the PCs against every Danger in it, sharing one threshold."""
 
-    pc_count: Annotated[int, Field(strict=True, ge=PC_MIN, le=PC_MAX)] = 4
+    pc_count: Annotated[int, Field(strict=True, ge=PC_MIN, le=PC_MAX)] = PC_START
     dangers: tuple[Danger, ...] = Field(default=(), max_length=DANGERS_MAX)
     # Never reused, even after the Danger that had it is removed.
     next_id: DangerId = 0
@@ -328,8 +326,7 @@ class Scene(Replaceable):
 
     def with_pc_count(self, pc_count: int) -> Self:
         """The scene for ``pc_count`` PCs, the progress kept within the lower threshold."""
-        scene = self.replace(pc_count=pc_count, progress=0)
-        return scene.replace(progress=min(self.progress, scene.threshold))
+        return self._kept_within(pc_count=pc_count)
 
     def with_danger(self, danger: Danger, genre: Genre) -> Self:
         """The scene with ``danger`` added under the next id; refused when ``genre`` lacks its
@@ -363,7 +360,7 @@ class Scene(Replaceable):
         return scene.replace(scenario_danger_id=scenario_danger_id)
 
     def move_barricade(self, step: int, genre: Genre) -> Self:
-        require_tracker(genre, "has_barricade", "barricade")
+        PROFILES[genre].require(Feature.BARRICADE)
         if self.barricade + step < 0:
             raise ValueError("There is no barricade.")
         if self.barricade + step > BARRICADE_MAX:
@@ -372,17 +369,14 @@ class Scene(Replaceable):
 
     def advance_revelations(self, amount: int, genre: Genre) -> Self:
         """Advance the revelations track by ``amount``, never past the last revelation."""
-        require_tracker(genre, "has_revelations", "revelations track")
+        PROFILES[genre].require(Feature.REVELATIONS)
         progress = min(self.revelation_total, self.revelation_progress + amount)
         return self.replace(revelation_progress=progress)
 
     def with_revelations(self, count: int, genre: Genre) -> Self:
         """The scene with ``count`` revelations to find, the progress kept within them."""
-        require_tracker(genre, "has_revelations", "revelations track")
-        scene = self.replace(revelations=count, revelation_progress=0)
-        return scene.replace(
-            revelation_progress=min(self.revelation_progress, scene.revelation_total)
-        )
+        PROFILES[genre].require(Feature.REVELATIONS)
+        return self._kept_within(revelations=count)
 
     def rename(self, index: int, name: str) -> Self:
         danger = self.danger_at(index)
@@ -424,8 +418,16 @@ class Scene(Replaceable):
     def _with_dangers(self, dangers: tuple[Danger, ...]) -> Self:
         # Once the acting Danger is gone, the scene rolls on the strongest again.
         acting = self.acting if any(danger.id == self.acting for danger in dangers) else None
-        scene = self.replace(dangers=dangers, acting=acting, progress=0)
-        return scene.replace(progress=min(self.progress, scene.threshold))
+        return self._kept_within(dangers=dangers, acting=acting)
+
+    def _kept_within(self, **changes: object) -> Self:
+        """The scene with ``changes``, its progress cut to fit the new threshold and track."""
+        # Built at 0 first: the validator refuses progress past the new limits.
+        scene = self.replace(**changes, progress=0, revelation_progress=0)
+        return scene.replace(
+            progress=min(self.progress, scene.threshold),
+            revelation_progress=min(self.revelation_progress, scene.revelation_total),
+        )
 
 
 # The activation table's Target column, by die. It is the base game's in every kit.
@@ -437,7 +439,6 @@ TARGETS = (
     "PC(s) with most strain",
     "PC(s) with most wounds",
 )
-Die = Annotated[int, Field(strict=True, ge=1, le=6)]
 
 
 def defending_attribute(genre: Genre, die: int) -> str:
@@ -459,7 +460,8 @@ class Activation(FrozenModel):
 
 def activate(scene: Scene, genre: Genre, rng: Random) -> Activation:
     """Roll the ability die, then the target die, then the attribute die."""
-    if not scene.dangers:
+    index = scene.acting_index
+    if index is None:
         raise ValueError("Add a Danger before activating.")
     dice = (roll_d6(rng), roll_d6(rng), roll_d6(rng))
     return Activation(
@@ -467,6 +469,6 @@ def activate(scene: Scene, genre: Genre, rng: Random) -> Activation:
         ability=scene.loadout[dice[0] - 1],
         target=TARGETS[dice[1] - 1],
         attribute=defending_attribute(genre, dice[2]),
-        danger=scene.dangers[scene.acting_index],
-        index=scene.acting_index,
+        danger=scene.dangers[index],
+        index=index,
     )

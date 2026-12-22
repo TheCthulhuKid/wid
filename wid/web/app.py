@@ -3,10 +3,11 @@
 Three checks guard every request, because save and export can write files:
 
 - the Host header must be ``127.0.0.1`` or ``localhost``, against DNS rebinding;
-- the per-launch token, which arrives once in the URL ``wid --web`` opens and is then kept in a
-  ``SameSite=Strict`` cookie, so another site cannot borrow the player's session. The cookie is
-  named after the token, because browsers share cookies across ports: with one name, a second
-  ``wid --web`` would replace the first one's cookie and lock its page out;
+- the per-launch token in the URL ``wid --web`` opens. Other users of the computer can read
+  it on the browser's command line, so it works once. It is swapped for a ``SameSite=Strict``
+  cookie holding a second secret, so another site cannot borrow the player's session. The
+  cookie is named after the token, because browsers share cookies across ports: with one name,
+  a second ``wid --web`` would replace the first one's cookie and lock its page out;
 - actions must carry the ``HX-Request`` header that ``sheet.js`` adds. Browsers only let another
   origin add a custom header after a CORS check, which this app never grants. That matters
   because SameSite treats every ``localhost`` port as the same site, so the cookie alone would
@@ -19,11 +20,12 @@ import re
 import secrets
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.templating import Jinja2Templates
 
@@ -48,16 +50,16 @@ COLOUR_VARIABLES = {scheme: css_variables(scheme) for scheme in COLOURS} | {"kit
 TEMPLATES = Jinja2Templates(directory=HERE / "templates")
 
 
-class Mode(NamedTuple):
+class Mode[G](NamedTuple):
     """A page: its template, its action table, and how it reads and shows its game."""
 
     template: str
-    actions: dict[str, Callable[[BaseGame, SheetForm], str]]
-    collect: Callable[[BaseGame, SheetForm], None]
+    actions: dict[str, Callable[[G, SheetForm], str]]
+    collect: Callable[[G, SheetForm], None]
     context: Callable[..., dict[str, object]]
 
 
-MODES = {
+MODES: dict[type[BaseGame[Any, Any]], Mode[Any]] = {
     Game: Mode("sheet.html", ACTIONS, collect, sheet_context),
     GmGame: Mode("gm.html", GM_ACTIONS, collect_gm, gm_context),
 }
@@ -66,6 +68,22 @@ MODES = {
 def token_cookie(token: str) -> str:
     """The cookie that holds this launch's token; a hash of it, so the name gives nothing away."""
     return f"wid_token_{hashlib.sha256(token.encode()).hexdigest()[:16]}"
+
+
+# The page loads only its own files. Inline styles stay allowed for the colour variables in
+# page.html. Scripts, the risky part, come only from /static.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
+# no-cache makes the browser check each file is current, so a newer wid never runs with an old
+# sheet.js. Without it, browsers guess how long to keep a file.
+REPLY_HEADERS = {"Content-Security-Policy": CONTENT_SECURITY_POLICY, "Cache-Control": "no-cache"}
+OPEN_FROM_ADDRESS = "Open wid from the address it printed when it started."
+ADDRESS_USED = (
+    "That address works once, and a browser has opened it already. "
+    "Start wid again to play in another browser."
+)
 
 
 def matches(offered: str, token: str) -> bool:
@@ -103,23 +121,44 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
     mode = MODES[type(game)]
     # No interactive API docs: this app serves one local player, not API clients.
     app = FastAPI(title="wid", docs_url=None, redoc_url=None, openapi_url=None)
-    # Requests are handled concurrently, so one action finishes before the next one starts.
+    # No handler awaits while holding it yet, so today it changes nothing. It keeps each action
+    # whole if one ever does.
     lock = asyncio.Lock()
     cookie = token_cookie(token)
+    session = secrets.token_urlsafe(16)
+    opened = False
+
+    def refused() -> Response:
+        return PlainTextResponse(ADDRESS_USED if opened else OPEN_FROM_ADDRESS, 403)
+
+    def open_address(offered: str, signed_in: bool) -> Response:
+        """Swap the address's token for the cookie, the first time only."""
+        nonlocal opened
+        if signed_in:
+            return RedirectResponse("/", status_code=303)
+        if opened or not matches(offered, token):
+            return refused()
+        opened = True
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(cookie, session, httponly=True, samesite="strict")
+        return response
 
     @app.middleware("http")
-    async def require_token(request: Request, call_next) -> Response:
-        offered = request.query_params.get("token")
-        if offered is not None and matches(offered, token):
-            # Swap the token in the address for a cookie, so it does not stay in the URL bar.
-            response = RedirectResponse("/", status_code=303)
-            response.set_cookie(cookie, token, httponly=True, samesite="strict")
-            return response
-        if not matches(request.cookies.get(cookie, ""), token):
-            return PlainTextResponse("Open wid from the address it printed when it started.", 403)
+    async def require_token(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        signed_in = matches(request.cookies.get(cookie, ""), session)
+        if (offered := request.query_params.get("token")) is not None:
+            return open_address(offered, signed_in)
+        if not signed_in:
+            return refused()
         if request.method != "GET" and request.headers.get("HX-Request") != "true":
             return PlainTextResponse("Actions only come from the wid page.", 403)
         return await call_next(request)
+
+    @app.middleware("http")
+    async def reply_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        response.headers.update(REPLY_HEADERS)
+        return response
 
     # Added last so it runs first: a foreign Host never reaches the token check.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)

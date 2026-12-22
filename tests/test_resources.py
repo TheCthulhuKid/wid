@@ -87,6 +87,12 @@ def test_recovering_strain_clears_the_newest_strain_but_not_wounds(full_pool):
     )
 
 
+def test_recovering_with_no_strain_keeps_the_resources(full_pool):
+    with pytest.raises(ValueError, match="No strain to clear"):
+        full_pool.spend_resources(ResourceEffect.RECOVER_STRAIN, rng=Random(0))
+    assert full_pool.resources == 6
+
+
 def test_reminder_only_for_this_kit_with_extra_hits(full_pool, session_factory):
     many_hits = full_pool.roll(
         RollRequest(profile_id=KIT, attribute="Instincts"), rng=ScriptedRandom([6, 6, 1, 1])

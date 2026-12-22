@@ -4,7 +4,7 @@ from helpers import ScriptedRandom
 from wid.game import Game
 from wid.gm import GmGame
 from wid.profiles import Genre
-from wid.rolls import BonusKind, PowerMode
+from wid.rolls import BonusKind, PowerMode, StrainTracker
 from wid.sessions import CharacterDetails
 
 
@@ -22,7 +22,7 @@ def test_a_roll_is_logged_and_clears_the_one_test_options():
     assert game.roll("Ferocity") == ""
     request = game.session.current_result.request
     assert (request.attribute, request.assisted, request.power) == ("Ferocity", True, "reliable")
-    assert str(game.history[-1]).startswith("Roll: heckboy, Ferocity rank 2")
+    assert str(game.history[-1]).startswith("Roll: Heckboy, Ferocity (rank 2)")
     options = game.next_test
     assert (options.assisted, options.power, options.fear_level) == (False, PowerMode.NONE, 1)
 
@@ -147,6 +147,11 @@ def test_save_asks_before_replacing_and_load_restores_the_game(tmp_path):
     assert str(error.value) == f"Could not save session: No such file or directory: {loaded.path}"
 
 
+def test_a_missing_file_names_the_folder_it_was_looked_for_in(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert Game().open_file("session.json").endswith(str(tmp_path / "session.json"))
+
+
 def test_unsaved_changes_are_kept_for_recovery_until_saved(tmp_path):
     recovery = tmp_path / "recovery.json"
     game = Game(rng=ScriptedRandom([4] * 8), recovery_path=recovery)
@@ -169,6 +174,25 @@ def test_unsaved_changes_are_kept_for_recovery_until_saved(tmp_path):
     assert not recovery.exists()
 
 
+def test_a_damaged_recovery_copy_is_reported_and_kept(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    recovery.write_text("{not json", encoding="utf-8")
+    game = Game(recovery_path=recovery)
+    with pytest.raises(ValueError, match="Could not restore the game"):
+        game.restore_recovery()
+    assert recovery.read_text(encoding="utf-8") == "{not json"
+
+
+def test_an_unchanged_game_is_not_written_again(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    game = Game(recovery_path=recovery)
+    game.start_game((1, 2, 3))
+    game.keep_recovery()
+    recovery.unlink()
+    game.keep_recovery()
+    assert not recovery.exists()
+
+
 def test_export_writes_markdown_beside_the_session_file(tmp_path):
     game = started()
     game.roll()
@@ -178,3 +202,19 @@ def test_export_writes_markdown_beside_the_session_file(tmp_path):
     assert game.export_history(target) == f"Exported 1 history entries to {target}."
     with pytest.raises(FileExistsError):
         game.export_history(target)
+
+
+def test_a_power_that_reaches_defeat_says_what_did_not_fit():
+    game = started(Genre.HECKBOY)
+    game.session.strain = StrainTracker().take(11)
+    game.next_test = game.next_test.replace(power=PowerMode.ERRATIC)
+    assert game.roll("Ferocity") == "1 strain from the power did not fit: Defeat is marked."
+    assert game.session.strain.defeated
+
+
+def test_a_power_after_defeat_is_refused():
+    game = started(Genre.HECKBOY)
+    game.session.strain = StrainTracker().take(12)
+    game.next_test = game.next_test.replace(power=PowerMode.RELIABLE)
+    with pytest.raises(ValueError, match="Defeat is already marked"):
+        game.roll("Ferocity")

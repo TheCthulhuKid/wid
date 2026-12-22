@@ -6,6 +6,7 @@ from helpers import ScriptedRandom, change_genre, click, start_game, text
 from textual.widgets import Input, Select
 
 from wid.formatting import check_summary
+from wid.game import Game
 from wid.profiles import Genre
 from wid.rolls import RollRequest, manifestation_check
 from wid.ui.app import RollerApp
@@ -74,3 +75,31 @@ def test_gaining_corruption_by_hand_checks_and_shows_manifestations():
             assert app.query_one("#manifestation-name-0", Input).value == ""
 
     asyncio.run(scenario())
+
+
+def test_corruption_beyond_the_choices_is_refused():
+    game = Game()
+    game.change_kit(KIT)
+    with pytest.raises(ValueError, match="Gain 1 to 6 Corruption"):
+        game.gain_corruption(1_000_000)
+
+
+def test_a_wound_is_recovered_once_per_scenario(session_factory):
+    session = session_factory(KIT)
+    session.add_manifestation()
+    session.strain = session.strain.take_wound().take_wound()
+    session.recover_wound()
+    assert session.strain.boxes[3] and not session.strain.boxes[7]
+    assert session.strain.boxes[6]
+    with pytest.raises(ValueError, match="already recovered this scenario"):
+        session.recover_wound()
+    session.set_wound_recovered(False)
+    session.recover_wound()
+    assert not session.strain.boxes[3]
+
+
+def test_a_wound_needs_a_manifestation(session_factory):
+    session = session_factory(KIT)
+    session.strain = session.strain.take_wound()
+    with pytest.raises(ValueError, match="needs a manifestation"):
+        session.recover_wound()

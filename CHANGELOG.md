@@ -5,6 +5,46 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Oldheart: **Recover wound** unmarks your newest wound, once per scenario, if you have a
+  manifestation. Untick **Wound recovered** when a new scenario starts.
+
+### Changed
+
+- In the browser, the history lists the latest 50 entries, so a long game stays quick.
+  **Export history** and **Download history** have them all.
+- In the browser, the **Session** block puts **Your browser** (Download and Upload) first, then
+  **Files wid saves itself**, with an example path for this computer.
+
+### Fixed
+
+- In the browser, Enter in the **Session file** box presses **Load session**.
+- A new wid's browser page no longer runs an old copy of its script kept by the browser.
+- A file wid can't find is named with its full path, so you can see which folder it looked in.
+- Run inside WSL, wid opens a Windows path such as `C:\Users\you\session.json`. It reads
+  it from `/mnt/c`, where WSL keeps that drive.
+- In the browser, the address wid prints works once. Another user of the computer could read it
+  while wid ran. To play in another browser, start wid again.
+- The history and **Export history** name the kit and **Scared** as the screens do. The strain
+  line shows only in Heckboy, where powers add strain.
+- In **Export history**, an entry's heading leaves out a name you typed, so it can't turn into a
+  link or italics. The text below the heading still shows it.
+- This Isn't Happening: **Recover 1d6 strain** is refused when there is no strain to clear,
+  instead of spending the Resources on nothing.
+- Heckboy: once Defeat is marked, a roll with a power is refused. A power whose strain runs past
+  the last box now says how much did not fit, instead of dropping it without a word.
+- A GM save named from your home folder, such as `wid "~/scene.json"`, opens in the GM mode
+  instead of the player's.
+- In the browser, an image in the notes preview shows its description, such as "The old mill",
+  instead of a stray `!` and a link.
+- In the GM mode, an exported scenario imports with all its text. Before, a line typed in a
+  Pitch, Cast, Notes or description that looked like the file's own, such as `**Word**` alone,
+  `---`, a `| table |` row or a `# Title`, was dropped or misread, and could stop the import.
+- Ball Season: a scenario Danger with no standing shows **No standing**, and keeps none when
+  you change its class or difficulty.
+- In the browser, the session name box stops at 100 characters, as the terminal's does.
+
 ## [0.6.0] - 2026-11-18
 
 ### Added

@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from operator import attrgetter
 from pathlib import Path
 from random import Random
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
@@ -18,7 +18,6 @@ from textual.widgets import (
     TabPane,
     TextArea,
 )
-from textual.widgets.tabbed_content import ContentTabs
 
 from wid.formatting import (
     CHARACTER_LABELS,
@@ -28,8 +27,8 @@ from wid.formatting import (
     RANKS_HINT,
     attribute_label,
     corruption_status,
+    costs_line,
     pool_line,
-    resources_line,
     resources_reminder,
     result_text,
     strain_status,
@@ -51,7 +50,7 @@ from wid.rolls import (
     StrainTracker,
 )
 from wid.sessions import CharacterDetails
-from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, BaseApp, ButtonTables, PaletteCommand
+from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, ButtonTables, PaletteCommand
 from wid.ui.dialogs import CANCEL, CONFIRM, Answer, ConfirmSessionAction, SpendResources
 from wid.ui.outcomes import dice_content, summary_content
 from wid.ui.sessions import SessionActions
@@ -100,10 +99,11 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
     "roll-d6": Game.roll_one_die,
     "add-manifestation": lambda game: game.change_manifestations(add=True),
     "remove-manifestation": lambda game: game.change_manifestations(add=False),
+    "recover-wound": Game.recover_wound,
 }
 
 
-class RollerApp(SessionActions, BaseApp):
+class RollerApp(SessionActions[Game]):
     """The player's terminal screen: the character sheet, with the rolls on the right."""
 
     KIT_QUESTION = NEW_GAME_QUESTION
@@ -196,12 +196,6 @@ class RollerApp(SessionActions, BaseApp):
         # The tab bar's current value, not the event's: a startup event can arrive late.
         self.remember_layout("tab", event.tabbed_content.active.removeprefix("tab-"))
 
-    def action_show_tab(self, name: str) -> None:
-        tabs = self.query_one("#details", TabbedContent)
-        tabs.active = f"tab-{name}"
-        # Focus the tab bar, not a field: letters typed in a field would swallow the shortcuts.
-        tabs.query_one(ContentTabs).focus()
-
     def action_toggle_section(self, name: str) -> None:
         section = self.section(name)
         section.collapsed = not section.collapsed
@@ -224,33 +218,37 @@ class RollerApp(SessionActions, BaseApp):
                 for field in CHARACTER_LABELS
             }
         )
-        game.name = self.query_one("#session-name", Input).value
-        game.path = self.query_one("#session-path", Input).value
-        game.notes = self.query_one("#session-notes", TextArea).text
+        self.collect_session()
         game.set_test_options(
-            fear_level=self.query_one("#fear", Select).value,
+            fear_level=self.chosen("#fear"),
             assisted=self.query_one("#assisted", Checkbox).value,
             expertise=self.query_one("#expertise", Checkbox).value,
             power=self.chosen_power(),
             reroll=self.selected_dice(),
-            item_target=self.query_one("#item-target", Select).value,
+            item_target=self.chosen("#item-target"),
             target_standing=self.chosen_target_standing(),
         )
 
     def chosen_target_standing(self) -> Standing | None:
-        value = self.query_one("#target-standing", Select).value
-        return None if value is Select.NULL else value
+        return self.chosen("#target-standing")
 
     def refresh_sheet(self) -> None:
         self.show_draft()
         self.update_attribute_controls()
         self.update_kit_controls()
         self.update_strain_controls()
+        self.update_corruption_controls()
+        self.update_resource_controls()
+        self.update_tech_controls()
+        self.update_bonus_controls()
+        self.update_item_target()
         result = self.session.current_result
         if result is None:
             self.clear_result_display()
         else:
             self.show_result(result)
+        # After show_result, which ticks the dice picked for a reroll.
+        self.update_reroll_controls()
         self.update_preview()
         self.query_one("#copy-result", Button).disabled = self.session.current_result is None
         self.finish_refresh()
@@ -263,12 +261,12 @@ class RollerApp(SessionActions, BaseApp):
             self.query_one("#session-name", Input).value = game.name
             self.query_one("#session-path", Input).value = game.path
             self.query_one("#genre", Select).value = game.session.profile_id
-            for field in self.query(BonusName):
-                field.value = getattr(game.session.bonuses, field.kind)
-            for field in self.query(PowerName):
-                field.value = game.session.power_names[field.index]
+            for bonus in self.query(BonusName):
+                bonus.value = game.session.bonuses.name(bonus.kind)
+            for power in self.query(PowerName):
+                power.value = game.session.power_names[power.index]
             if game.session.attributes is None:
-                for index in range(3):
+                for index in range(len(game.profile.attributes)):
                     self.query_one(f"#attribute-rank-{index}", Select).value = index + 1
         self.query_one("#session-notes", TextArea).load_text(game.notes)
         self.sub_title = game.name
@@ -330,7 +328,7 @@ class RollerApp(SessionActions, BaseApp):
 
     def start_game(self) -> None:
         ranks = tuple(
-            self.query_one(f"#attribute-rank-{index}", Select).value
+            self.chosen(f"#attribute-rank-{index}")
             for index in range(len(PROFILES[self.session.profile_id].attributes))
         )
         self.act(lambda: self.game.start_game(ranks))
@@ -346,15 +344,20 @@ class RollerApp(SessionActions, BaseApp):
         self.query_one("#tech-controls").display = profile.has_tech
         self.query_one("#standing-field").display = profile.has_standing
         self.query_one("#resource-field").display = profile.has_resources
-        self.query_one("#corruption-field").display = profile.has_rerolls
-        self.update_corruption_controls()
+        self.query_one("#corruption-field").display = profile.has_corruption
         self.query_one("#crafted-row").display = profile.has_resources
-        self.update_resource_controls()
         self.query_one(StandingTrack).standing = self.session.standing
-        self.update_reroll_controls()
-        self.update_bonus_controls()
 
     def update_bonus_controls(self) -> None:
+        """The Apply buttons, and This Isn't Happening's Sacrifice buttons, which need a name."""
+        for kind in BonusKind:
+            self.query_one(f"#apply-{kind}", Button).disabled = not self.game.bonus_available(kind)
+        pooled = self.session.resources is not None
+        for button in self.query(SacrificeItemButton):
+            button.display = pooled
+            button.disabled = not self.session.bonuses.name(button.kind).strip()
+
+    def update_item_target(self) -> None:
         result = self.session.current_result
         selector = self.query_one("#item-target", Select)
         previous = selector.value
@@ -366,16 +369,12 @@ class RollerApp(SessionActions, BaseApp):
                 previous if type(previous) is int and 0 <= previous < size else (0 if size else -1)
             )
         selector.disabled = result is None
-        for kind in BonusKind:
-            self.query_one(f"#apply-{kind}", Button).disabled = not self.game.bonus_available(kind)
-        self.update_tech_controls()
-        self.update_resource_controls()
 
     def selected_dice(self) -> set[int]:
         return {box.index for box in self.query(RerollDie) if box.value}
 
     def update_reroll_controls(self) -> None:
-        enabled = PROFILES[self.session.profile_id].has_rerolls
+        enabled = PROFILES[self.session.profile_id].has_corruption
         self.query_one("#reroll-controls").display = enabled
         result = self.session.current_result
         for checkbox in self.query(RerollDie):
@@ -384,7 +383,7 @@ class RollerApp(SessionActions, BaseApp):
             checkbox.disabled = not available
             if not available:
                 checkbox.value = False
-        self.query_one("#reroll_button", Button).disabled = (
+        self.query_one("#reroll-button", Button).disabled = (
             not enabled or result is None or not self.selected_dice()
         )
 
@@ -392,12 +391,14 @@ class RollerApp(SessionActions, BaseApp):
         session = self.session
         names = session.manifestations
         self.query_one("#corruption-status", Label).update(corruption_status(session))
-        with self.prevent(Input.Changed):
+        with self.prevent(Input.Changed, Checkbox.Changed):
             for field in self.query(ManifestationName):
                 field.disabled = field.index >= len(names)
                 field.value = names[field.index] if field.index < len(names) else ""
+            self.query_one("#wound-recovered", Checkbox).value = session.wound_recovered
         self.query_one("#add-manifestation", Button).disabled = session.succumbed
         self.query_one("#remove-manifestation", Button).disabled = not names
+        self.query_one("#recover-wound", Button).disabled = session.wound_recovered or not names
 
     def update_resource_controls(self) -> None:
         pool = self.session.resources
@@ -412,9 +413,6 @@ class RollerApp(SessionActions, BaseApp):
         with self.prevent(Input.Changed):
             crafted.value = self.session.bonuses.crafted_item
         self.query_one("#lose-crafted-item", Button).disabled = not self.session.item_crafted
-        for button in self.query(SacrificeItemButton):
-            button.display = pool is not None
-            button.disabled = not getattr(self.session.bonuses, button.kind).strip()
 
     def update_tech_controls(self) -> None:
         """Show one row per Tech slot; Use needs a roll, and both buttons a named, working piece."""
@@ -447,7 +445,7 @@ class RollerApp(SessionActions, BaseApp):
         else:
             self.finish_new_character(True)
 
-    def finish_new_character(self, confirmed: bool) -> None:
+    def finish_new_character(self, confirmed: bool | None) -> None:
         if not confirmed:
             self.feedback("New character cancelled; current character unchanged.")
             return
@@ -487,7 +485,7 @@ class RollerApp(SessionActions, BaseApp):
         checkbox = event.checkbox
         if event.value != checkbox.value:
             return
-        handler = CHECKBOXES.get(checkbox.id) or CHECKBOXES.get(type(checkbox))
+        handler = CHECKBOXES.get(checkbox.id or "") or CHECKBOXES.get(type(checkbox))
         if handler is not None:
             handler(self, checkbox)
 
@@ -514,10 +512,10 @@ class RollerApp(SessionActions, BaseApp):
     def on_standing_track_moved(self, event: StandingTrack.Moved) -> None:
         self.act(lambda: self.game.set_standing(event.standing))
 
-    def button_tables(self) -> ButtonTables:
+    def button_tables(self) -> ButtonTables["RollerApp", Game]:
         return TYPED_BUTTONS, GAME_BUTTONS, APP_BUTTONS
 
-    def palette_commands(self) -> Sequence[PaletteCommand]:
+    def palette_commands(self) -> Sequence[PaletteCommand["RollerApp"]]:
         return PALETTE_COMMANDS
 
     def copy_result(self) -> None:
@@ -532,7 +530,7 @@ class RollerApp(SessionActions, BaseApp):
         self.push_screen(SpendResources(), self.spend_resources)
 
     def apply_tech(self, index: int) -> None:
-        die = self.query_one("#item-target", Select).value
+        die = self.chosen("#item-target")
         self.act(lambda: self.game.apply_tech(index, die))
 
     def spend_resources(self, effect: ResourceEffect | None) -> None:
@@ -540,20 +538,20 @@ class RollerApp(SessionActions, BaseApp):
             self.act(lambda: self.game.spend_resources(effect))
 
     def spend_on_barricade(self, build: bool) -> None:
-        spent = self.query_one("#barricade-spend", Select).value
+        spent = self.chosen("#barricade-spend")
         self.act(lambda: self.game.spend_on_barricade(spent, build=build))
 
     def recover_after(self) -> None:
-        difficulty = self.query_one("#recovery-difficulty", Select).value
+        difficulty = self.chosen("#recovery-difficulty")
         self.act(lambda: self.game.recover_after(difficulty))
 
     def take_corruption(self, action: Callable[[Game, int], str]) -> None:
         """Run a Corruption action with the amount chosen beside Gain Corruption."""
-        amount = self.query_one("#corruption-amount", Select).value
+        amount = self.chosen("#corruption-amount")
         self.act(lambda: action(self.game, amount))
 
     def apply_bonus(self, kind: BonusKind) -> None:
-        die = self.query_one("#item-target", Select).value
+        die = self.chosen("#item-target")
         self.act(lambda: self.game.apply_bonus(kind, die))
 
     def show_result(self, result: RollResult) -> None:
@@ -562,20 +560,17 @@ class RollerApp(SessionActions, BaseApp):
         self.query_one("#dice", Static).update(dice_content(result, variables))
         self.query_one("#summary", Static).update(summary_content(result, variables))
         self.query_one("#tested-attribute", Static).update(attribute_label(result))
-        self.query_one("#resources", Static).update(
-            resources_line(
-                result,
-                total_strain=self.session.total_strain,
-                total_corruption=self.session.total_corruption,
-                tech_pieces=tech.pieces if tech else None,
-            )
-            + (f"\n{reminder}" if (reminder := resources_reminder(result)) else "")
+        costs = costs_line(
+            result,
+            total_strain=self.session.total_strain,
+            total_corruption=self.session.total_corruption,
+            tech_pieces=tech.pieces if tech else None,
         )
+        lines = (costs, resources_reminder(result))
+        self.query_one("#resources", Static).update("\n".join(line for line in lines if line))
         with self.prevent(Checkbox.Changed):
             for box in self.query(RerollDie):
                 box.value = box.index in self.game.next_test.reroll_selection
-        self.update_reroll_controls()
-        self.update_bonus_controls()
 
     def action_roll_attribute(self, index: int) -> None:
         attribute = PROFILES[self.session.profile_id].attributes[index]
@@ -592,16 +587,20 @@ class RollerApp(SessionActions, BaseApp):
 # The tables below name RollerApp's methods, so they follow the class.
 
 # Checkboxes by id, or else by type, and what changing one does.
-CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Checkbox], None]] = {
+CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Any], object]] = {
     StrainBox: RollerApp.mark_strain_box,
     PowerToggle: RollerApp.use_power,
     "assisted": lambda app, checkbox: app.options_changed(),
+    "wound-recovered": lambda app, checkbox: app.act(
+        lambda: app.game.set_wound_recovered(checkbox.value)
+    ),
     RerollDie: lambda app, checkbox: app.update_reroll_controls(),
 }
 
 # Each name field: the game name it changes, its slot there, and the controls that show it.
 NAME_FIELDS: dict[
-    type[Input], tuple[NameField, Callable[[Input], object], Callable[[RollerApp], None] | None]
+    type[Input],
+    tuple[NameField, Callable[[Input], int | BonusKind], Callable[[RollerApp], None] | None],
 ] = {
     BonusName: ("bonus", attrgetter("kind"), RollerApp.update_bonus_controls),
     PowerName: ("power", attrgetter("index"), None),
@@ -611,7 +610,7 @@ NAME_FIELDS: dict[
 }
 
 # Buttons that stand for one slot of the sheet, by type.
-TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Button], None]] = {
+TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Any], object]] = {
     AttributeRollButton: lambda app, button: app.action_roll_attribute(button.index),
     BonusButton: lambda app, button: app.apply_bonus(button.kind),
     TechUseButton: lambda app, button: app.apply_tech(button.index),
@@ -620,7 +619,7 @@ TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Button], None]] = {
 }
 
 # The game's actions in the command palette, beside the buttons that run the same handlers.
-PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
+PALETTE_COMMANDS: tuple[PaletteCommand[RollerApp], ...] = (
     ("Save session", "Save the game to the session file", RollerApp.action_save_session),
     ("Load session", "Open a saved session", RollerApp.action_load_session),
     (
@@ -634,7 +633,7 @@ PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
 )
 
 # The other buttons, by id, that open a dialog or need more than one game call.
-APP_BUTTONS: dict[str, Callable[[RollerApp], None]] = {
+APP_BUTTONS: dict[str, Callable[[RollerApp], object]] = {
     "copy-result": RollerApp.copy_result,
     "save-session": RollerApp.action_save_session,
     "export-history": RollerApp.action_export_history,
@@ -642,7 +641,7 @@ APP_BUTTONS: dict[str, Callable[[RollerApp], None]] = {
     "load-session": RollerApp.action_load_session,
     "toggle-history": RollerApp.action_toggle_history,
     "start-game": RollerApp.start_game,
-    "reroll_button": RollerApp.action_reroll,
+    "reroll-button": RollerApp.action_reroll,
     "spend-resources": RollerApp.ask_spend_resources,
     "gain-corruption": lambda app: app.take_corruption(Game.gain_corruption),
     "avoid-strain": lambda app: app.take_corruption(Game.avoid_strain),

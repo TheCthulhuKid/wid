@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from textual.widgets import Input
 
@@ -11,19 +12,16 @@ from wid.formatting import (
     recovery_decline,
     replace_question,
 )
-from wid.profiles import Genre
 from wid.sessions import SaveFile
+from wid.ui.base import BaseApp
 from wid.ui.dialogs import ConfirmSessionAction, ExportHistory, LoadGame
 
 
-class SessionActions:
-    """The save, load, export and quit dialogs mixed into both terminal apps.
+class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
+    """The save, load, export and quit dialogs both terminal apps share.
 
     The game does the work; these methods only ask the player to confirm and show the outcome.
     """
-
-    game: BaseGame
-    pending_genre: Genre | None
 
     def action_save_session(
         self, overwrite: bool = False, then: Callable[[], None] | None = None
@@ -90,7 +88,7 @@ class SessionActions:
         else:
             self.exit()
 
-    def finish_quit(self, confirmed: bool) -> None:
+    def finish_quit(self, confirmed: bool | None) -> None:
         if confirmed:
             # The player chose to lose the changes, so their recovery copy goes too.
             self.game.discard_recovery()
@@ -105,7 +103,7 @@ class SessionActions:
             question = ConfirmSessionAction(RECOVERY_QUESTION, "Restore", decline)
             self.push_screen(question, self.finish_recovery)
 
-    def finish_recovery(self, confirmed: bool) -> None:
+    def finish_recovery(self, confirmed: bool | None) -> None:
         if not confirmed:
             return
         try:

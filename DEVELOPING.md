@@ -1,7 +1,7 @@
 # Developing wid
 
-Installing from source, running the tests, building releases, and the files the program
-writes. For using the program, see [HOWTO.md](HOWTO.md).
+Installing from source, running the tests, the rules for a change, building releases, and the
+files the program writes. For using the program, see [HOWTO.md](HOWTO.md).
 
 ## Install from source
 
@@ -30,16 +30,56 @@ uv run pytest              # a worker per core: about 60 s on 16 cores, 5 s with
 uv run pytest --cov        # as CI runs it: fails below 80% coverage of wid/
 uv run ruff check .
 uv run ruff format --check .
+uv run mypy                # checks wid/, as set in pyproject.toml
 ```
 
-Tests run offline and headless (Textual's test runner). They cover the usual path of each
-feature, one domain test and, where there is a screen, one app test, rather than every edge
-case. UI tests start the app with `run_app` and click through `click` and `reveal` in
-`tests/helpers.py`, which wait until a widget has settled on screen. Every test that starts the
-app carries the `ui` marker (`pytestmark` for a whole module, `@pytest.mark.ui` otherwise), so
-mark a new one too. Shared helpers live in `tests/helpers.py`, never in another test module.
-Shared fixtures are in `tests/conftest.py`; save tests use `tmp_path`, and an autouse fixture
-points `XDG_CONFIG_HOME` at a temporary directory so no test touches your real settings.
+Tests run offline and headless (Textual's test runner). UI tests start the app with `run_app`
+and click through `click` and `reveal` in `tests/helpers.py`, which wait until a widget has
+settled on screen. Every test that starts the app carries the `ui` marker (`pytestmark` for a
+whole module, `@pytest.mark.ui` otherwise), so mark a new one too. Shared helpers live in
+`tests/helpers.py`, never in another test module. Shared fixtures are in `tests/conftest.py`;
+save tests use `tmp_path`, and an autouse fixture points `XDG_CONFIG_HOME` at a temporary
+directory so no test touches your real settings.
+
+## Making a change
+
+Run the checks above before you commit. CI runs the same ones.
+
+### Code
+
+- Python 3.13, lines up to 100, Ruff rules `E`, `F`, `I` and `UP`, and mypy on `wid/`. Public
+  functions have type hints.
+- The rules live in `rolls.py` and `dangers.py`. The state and its wording live in
+  `base_game.py`, `game.py` and `gm.py`. The terminal and the browser only read input and show
+  the result.
+- Dice and files are passed in, so the rules can be tested without them.
+- A run of `if`s or `elif`s asking the same question becomes a lookup table, or guard clauses
+  that return early.
+- Refuse a bad state with a specific exception. Don't catch everything or quietly fall back.
+- Reuse a helper rather than copying it.
+- Comments say why, not what. Docstrings go on modules, classes and functions only.
+
+### Tests
+
+- One short test per behaviour, named for it, such as `test_undo_keeps_the_names_typed_since`.
+- Test the usual path. Test an edge only if a player could hit it or it has broken before.
+- Prefer a domain test. A screen test checks only what the screen does itself, such as what it
+  shows or folds away.
+- A bug fix comes with an assertion that fails without the fix.
+- Every test must be able to fail. No `is not None`, and nothing that repeats the code.
+- Keep tests fewer and shorter than the code they cover. Coverage stays at 80% or more, but
+  that is a floor, not a target.
+- Tests use made-up data and never go online.
+
+### Docs and history
+
+- When behaviour changes, update README.md, HOWTO.md or this file. `tests/test_howto.py` fails
+  when HOWTO.md names a label the screens no longer have.
+- A change a player would notice adds a line under **Unreleased** in
+  [CHANGELOG.md](CHANGELOG.md), in the same change. Use the program's words, in short
+  sentences.
+- Commit messages use Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:` or
+  `chore:`, then a short lowercase summary.
 
 ## Release builds
 
@@ -74,9 +114,11 @@ environment without the dev group, so run `uv sync --locked --group dev` afterwa
 
 GitHub Actions:
 
-- `.github/workflows/ci.yml` runs two jobs on Linux for every push: the tests (8 workers,
-  with coverage, then `wid --self-test`) and the quality checks (`ruff check` and
-  `ruff format --check`).
+- `.github/workflows/ci.yml` runs on every push and pull request. On Linux it runs the tests
+  (8 workers, with coverage, then `wid --self-test`) and the quality checks (`ruff check`,
+  `ruff format --check` and `mypy`). On Windows it runs the tests without the screens
+  (`-m "not ui"`).
+- Both workflows pin each action to a commit, with its version in a comment.
 - `.github/workflows/release.yml` builds and smoke-tests the Windows zip, and builds and
   self-tests the Linux x86_64 (on Ubuntu 22.04, for the widest glibc support) and macOS arm64
   archives, on every pull request and every push to `main`, uploading each as a build artifact.
@@ -84,8 +126,7 @@ GitHub Actions:
   release, which you publish yourself; the file names, `wid --version` and the Windows file
   properties all take their version from that tag. Without a tag, the `publish` job is skipped.
 
-A change a player would notice adds a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md),
-in the same change. To release, rename **Unreleased** to the version and date (such as
+To release, rename **Unreleased** to the version and date (such as
 `## [0.5.0] - 2026-11-02`), add an empty **Unreleased** above it and the compare links at the
 end, then tag that commit and push the tag: `git tag v0.5.0 && git push origin v0.5.0`. The
 `publish` job takes the draft release's notes from that version's section
@@ -118,7 +159,7 @@ wid/
 │   ├── base.py         # What both Textual screens share: theme, feedback, act, log, kit question
 │   ├── app.py          # The player's screen: shows the sheet, passes actions to the game
 │   ├── gm_app.py       # The GM's screen: the scene and the activations
-│   ├── sessions.py     # Save, load, export, quit and recovery dialogs, mixed into both apps
+│   ├── sessions.py     # Save, load, export, quit and recovery dialogs, which both apps build on
 │   ├── widgets.py      # Character, options, session, result and scene widgets
 │   ├── dialogs.py      # Questions with any number of answers, and the path prompts
 │   ├── outcomes.py     # Hit, miss, and fumble colours that stay readable in any theme
@@ -130,8 +171,8 @@ wid/
     ├── forms.py        # The posted fields copied into the game, and each page's action table
     ├── view.py         # Colours (light, dark, per kit), notes preview, each page's template context
     ├── templates/      # Jinja2 page, sheet and GM page: one form, each button posts to its action
-    └── static/         # sheet.css, and sheet.js: posts the form and swaps the reply in
-.github/workflows/      # ci.yml: tests, ruff; release.yml: builds for each system, draft release
+    └── static/         # sheet.css; theme.js; sheet.js: posts the form and swaps the reply in
+.github/workflows/      # ci.yml: tests, ruff, mypy; release.yml: per-system builds, draft release
 release/                # PyInstaller spec, build scripts, readmes, smoke test, icon, release notes
 tests/                  # Domain, persistence, headless UI, and launch tests
 HOWTO.md                # How to use the program (for players)
@@ -153,10 +194,12 @@ posts the whole sheet, `collect` copies it in, the action runs, the sheet comes 
 page is a second `Mode` in `wid/web/app.py` (its template, action table, `collect` and context),
 and `gm.html` shares the band, the session block, the history and the question dialog with
 `sheet.html` through includes. Every web
-request must come from `127.0.0.1` or `localhost`, carry the per-launch token cookie, and, for
-actions, the `HX-Request` header that `sheet.js` adds (see `wid/web/app.py` for why each check
-is needed). The cookie is named after its token, so two `wid --web` games can run at once in one
-browser.
+request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
+address is first opened (the address works once), and, for actions, the `HX-Request` header
+that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named
+after the launch token, so two `wid --web` games can run at once in one browser. Every reply
+sends a Content-Security-Policy that lets the page run only scripts from `/static`, so the
+templates hold no inline script.
 Persistence depends on the models, not the interface.
 Package initializers do not import the application.
 

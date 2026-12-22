@@ -19,13 +19,13 @@ from wid.dangers import (
     Difficulty,
     Scene,
     SceneEnd,
-    Standing,
     activate,
 )
 from wid.formatting import (
     acting_notice,
     activation_line,
     barricade_text,
+    counted,
     danger_kind,
     danger_summary,
     one_line,
@@ -36,8 +36,8 @@ from wid.formatting import (
     scene_summary,
     task_strain_line,
 )
-from wid.profiles import PROFILES, Genre, WiDProfile
-from wid.rolls import FrozenModel, roll_d6
+from wid.profiles import PROFILES, Feature, Genre, WiDProfile
+from wid.rolls import FrozenModel, Standing, roll_d6
 from wid.scenario import (
     RollOn,
     Scenario,
@@ -57,7 +57,9 @@ class GmState(FrozenModel):
     scenario: Scenario
 
 
-class GmGame(BaseGame):
+class GmGame(BaseGame[GmState, GmSave]):
+    save_model = GmSave
+
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         super().__init__(rng=rng, recovery_path=recovery_path)
         self.genre = Genre.CORE
@@ -95,7 +97,9 @@ class GmGame(BaseGame):
 
     def typed_names(self, state: GmState) -> dict[TypedSlot, str]:
         """The scene's Danger names and notes, and the scenario's typed text."""
-        names = {(Slot.SCENE_DANGER, danger.id): danger.name for danger in state.scene.dangers}
+        names: dict[TypedSlot, str] = {
+            (Slot.SCENE_DANGER, danger.id): danger.name for danger in state.scene.dangers
+        }
         return {**names, (Slot.SCENE_NOTES,): state.scene.notes, **state.scenario.typed()}
 
     def restore(self, state: GmState, names: dict[TypedSlot, str], action: str) -> None:
@@ -204,7 +208,7 @@ class GmGame(BaseGame):
             raise ValueError("Commit at least 1 hit.")
         with self.undoable("hits committed"):
             self.scene = self.scene.commit(hits)
-        return self.notice(f"Committed {hits} {'hit' if hits == 1 else 'hits'}. {self.summary()}")
+        return self.notice(f"Committed {counted(hits, 'hit', 'hits')}. {self.summary()}")
 
     def raise_threshold(self, amount: int) -> str:
         self.require_dangers()
@@ -249,8 +253,8 @@ class GmGame(BaseGame):
 
         In Ball Season, ``mismatched`` PCs of another standing than the task's add 1 each.
         """
-        if mismatched and not self.profile.has_standing:
-            raise ValueError(f"{self.profile.name} has no Standing.")
+        if mismatched:
+            self.profile.require(Feature.STANDING)
         if not 0 <= mismatched <= self.scene.pc_count:
             raise ValueError("No more PCs can be of another standing than there are PCs.")
         return self.notice(task_strain_line(complexity, self.scene.pc_count, mismatched))

@@ -1,6 +1,12 @@
 """What the browser sheet shows: its colours, the notes preview and the template context."""
 
+from collections.abc import Sequence
+
 from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
+from markdown_it.renderer import RendererHTML
+from markdown_it.token import Token
+from markdown_it.utils import EnvType, OptionsDict
 
 from wid.base_game import BaseGame
 from wid.dangers import (
@@ -12,10 +18,10 @@ from wid.dangers import (
     Complexity,
     DangerClass,
     Difficulty,
-    Standing,
     classes_for,
 )
 from wid.formatting import (
+    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
     CLASS_REFERENCE_COLUMNS,
@@ -31,9 +37,13 @@ from wid.formatting import (
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
     SPEND_LABELS,
+    THRESHOLD_AMOUNTS,
     activation_line,
+    attribute_label,
+    barricade_text,
     class_reference_rows,
     corruption_status,
+    costs_line,
     danger_summary,
     danger_title,
     difficulty_reference_rows,
@@ -41,7 +51,6 @@ from wid.formatting import (
     loadout_heading,
     loadout_rows,
     pool_line,
-    resources_line,
     resources_reminder,
     result_text,
     revelations_line,
@@ -68,8 +77,10 @@ from wid.rolls import (
     STRAIN_ENDINGS,
     BonusKind,
     PowerMode,
+    Standing,
 )
 from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
+from wid.sessions import NAME_MAX, example_path
 from wid.web.forms import NeedsConfirmation, slot_field
 
 # The terminal's Danger theme on paper, and a dark variant for dark mode or the page's switch;
@@ -139,22 +150,39 @@ KIT_RULES = " ".join(
 
 
 # The terminal renders notes with Textual's "gfm-like" Markdown; the same preset here, with raw
-# HTML escaped and images left out, so a note can neither inject markup nor fetch from the web.
-MARKDOWN = MarkdownIt("gfm-like", {"html": False}).disable("image")
+# HTML escaped and images shown as their alt text, so a note can neither inject markup nor fetch
+# from the web.
+MARKDOWN = MarkdownIt("gfm-like", {"html": False})
 
 
-def open_links_elsewhere(renderer, tokens, index, options, env) -> str:
+def open_links_elsewhere(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
     # A link in the notes opens a new tab, so following it never leaves the game page.
     tokens[index].attrSet("target", "_blank")
     tokens[index].attrSet("rel", "noopener noreferrer")
     return renderer.renderToken(tokens, index, options, env)
 
 
+def image_as_text(renderer, tokens, index, options, env) -> str:
+    return escapeHtml(renderer.renderInlineAsText(tokens[index].children, options, env))
+
+
 MARKDOWN.add_render_rule("link_open", open_links_elsewhere)
+MARKDOWN.add_render_rule("image", image_as_text)
 
 
 def notes_html(text: str) -> str:
     return MARKDOWN.render(text)
+
+
+# Only the newest entries are drawn, as every action redraws the page and a long game would slow
+# it down. Export history and Download history have them all.
+HISTORY_SHOWN = 50
 
 
 def session_context(
@@ -171,8 +199,11 @@ def session_context(
         "kit": game.profile,
         "kits": PROFILES,
         "message": message,
+        "name_max": NAME_MAX,
+        "path_example": example_path(),
         "savable": game.savable,
-        "history": [str(entry) for entry in reversed(game.history)],
+        "history": [str(entry) for entry in reversed(game.history[-HISTORY_SHOWN:])],
+        "history_count": len(game.history),
         "statistics": history_statistics(game.history),
         "preview": preview,
         "ask": ask,
@@ -195,7 +226,7 @@ def sheet_context(
     result = session.current_result
     resources = ""
     if result is not None:
-        resources = resources_line(
+        resources = costs_line(
             result,
             total_strain=session.total_strain,
             total_corruption=session.total_corruption,
@@ -206,6 +237,7 @@ def sheet_context(
         "sheet_template": "sheet.html",
         "session": session,
         "result": result,
+        "tested_attribute": attribute_label(result) if result is not None else "",
         "resources": resources,
         "reminder": resources_reminder(result) if result is not None else "",
         "result_text": result_text(result) if result is not None else "",
@@ -224,7 +256,7 @@ def sheet_context(
         "strain_endings": STRAIN_ENDINGS,
         "resources_min": RESOURCES_MIN,
         "resources_max": RESOURCES_MAX,
-        "barricade_spends": range(1, RESOURCES_MAX),
+        "barricade_spends": BARRICADE_SPENDS,
         "scared_max": SCARED_MAX,
         "second_wind_strain": SECOND_WIND_STRAIN,
         "ranks": RANKS,
@@ -258,6 +290,7 @@ def gm_context(
         **session_context(game, message, preview=preview, ask=ask, export_path=export_path),
         "sheet_template": "gm.html",
         "scene": scene,
+        "barricade": barricade_text(scene.barricade),
         "dangers": [
             danger_summary(danger, index, scene.pc_count)
             for index, danger in enumerate(scene.dangers)
@@ -288,7 +321,7 @@ def gm_context(
         "default_class": DangerClass.BRUTE,
         "default_difficulty": Difficulty.HEAVY,
         "pc_counts": range(PC_MIN, PC_MAX + 1),
-        "amounts": range(1, 7),
+        "amounts": THRESHOLD_AMOUNTS,
         "scene_full": len(scene.dangers) >= DANGERS_MAX,
         "scenario": game.scenario,
         "scenario_dangers": [

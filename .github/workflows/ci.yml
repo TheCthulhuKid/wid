@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+  pull_request:
 
 permissions:
   contents: read
@@ -11,11 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # The whole history and its tags, so hatch-vcs can read the version from the tag.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install the pinned development environment
         run: uv sync --locked --group dev
@@ -27,14 +28,31 @@ jobs:
       - name: Self-test
         run: uv run --no-sync wid --self-test
 
+  # storage.py, settings.py and web/server.py have Windows branches. The slow screen tests run on
+  # Linux only.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install the pinned development environment
+        run: uv sync --locked --group dev
+
+      - name: Tests without the screens
+        run: uv run --no-sync python -m pytest -m "not ui"
+
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      # Ruff reads the source, so the project itself is not installed (or versioned) here.
+      # Ruff and mypy read the source, so the project itself is not installed (or versioned) here.
       - name: Install the pinned development tools
         run: uv sync --locked --group dev --no-install-project
 
@@ -43,3 +61,6 @@ jobs:
 
       - name: Format
         run: uv run --no-sync python -m ruff format --check .
+
+      - name: Types
+        run: uv run --no-sync python -m mypy

@@ -9,6 +9,7 @@ from wid.base_game import BaseGame
 from wid.dangers import Difficulty, Replaceable, recovery_amount
 from wid.formatting import (
     BONUS_LABELS,
+    CORRUPTION_AMOUNTS,
     check_summary,
     recovery_notice,
     resources_gained,
@@ -68,8 +69,10 @@ class NextTest(Replaceable):
         )
 
 
-class Game(BaseGame):
+class Game(BaseGame[RollSession, SavedSession]):
     """The player's game: the character sheet, the options for the next test and its actions."""
+
+    save_model = SavedSession
 
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         super().__init__(rng=rng, recovery_path=recovery_path)
@@ -151,7 +154,7 @@ class Game(BaseGame):
             expertise=expertise,
             power=power,
             target_standing=target_standing if self.profile.has_standing else None,
-            reroll_selection=tuple(sorted(picked)) if self.profile.has_rerolls else (),
+            reroll_selection=tuple(sorted(picked)) if self.profile.has_corruption else (),
             item_target=item_target if on_a_die else None,
         )
 
@@ -163,7 +166,7 @@ class Game(BaseGame):
         """Every name the player types into ``state``, by the field and slot ``RENAMERS`` take."""
         pieces = state.tech.pieces if state.tech else ()
         return {
-            **{("bonus", kind): getattr(state.bonuses, kind.value) for kind in BonusKind},
+            **{("bonus", kind): state.bonuses.name(kind) for kind in BonusKind},
             **{("power", index): name for index, name in enumerate(state.power_names)},
             **{("manifestation", index): name for index, name in enumerate(state.manifestations)},
             **{("tech", index): piece.name for index, piece in enumerate(pieces)},
@@ -197,20 +200,25 @@ class Game(BaseGame):
             if attribute is not None:
                 self.session.attribute_rank(attribute)
                 self.next_test = self.next_test.replace(tested_attribute=attribute)
+            marked = sum(self.session.strain.boxes)
             result = self.session.roll(self.draft_request(), rng=self.rng)
             self.log_result(result, ROLL_ACTION)
             self.next_test = self.next_test.after_roll()
+        unfit = result.strain_delta - (sum(self.session.strain.boxes) - marked)
+        if unfit:
+            return self.notice(f"{unfit} strain from the power did not fit: Defeat is marked.")
         return ""
 
     def reroll(self, indices: set[int]) -> str:
         with self.undoable("reroll"):
             result = self.session.reroll(indices, rng=self.rng)
             self.log_result(result, f"Reroll dice {', '.join(str(i + 1) for i in sorted(indices))}")
-        return check_summary(result.manifestation_check)
+        check = result.manifestation_check
+        return "" if check is None else check_summary(check)
 
     def apply_bonus(self, kind: BonusKind, die: int) -> str:
         """Expertise adds a hit; an item adds 1 to ``die``."""
-        name = getattr(self.session.bonuses, kind)
+        name = self.session.bonuses.name(kind)
         with self.undoable("bonus"):
             if kind == BonusKind.EXPERTISE:
                 result = self.session.apply_expertise()
@@ -225,7 +233,7 @@ class Game(BaseGame):
         """Whether the bonus is named and still unused on the current test."""
         session = self.session
         result = session.current_result
-        if result is None or not getattr(session.bonuses, kind).strip():
+        if result is None or not session.bonuses.name(kind).strip():
             return False
         if kind == BonusKind.EXPERTISE:
             return not result.request.expertise
@@ -236,7 +244,7 @@ class Game(BaseGame):
     def apply_tech(self, index: int, die: int) -> str:
         with self.undoable("Tech use"):
             result = self.session.apply_tech(index, die)
-            piece = self.session.tech.pieces[index]
+            piece = self.session.require_tech().pieces[index]
             # Using a piece weakens it by 1, so the bonus it gave was one more than it has left.
             action = f"Tech {piece.label(index)}: +{piece.strength + 1} to die {die + 1}"
             self.log_result(result, action, charged=False)
@@ -246,7 +254,7 @@ class Game(BaseGame):
         """Whether Tech slot ``index`` holds a named, working piece unused on the current test."""
         result = self.session.current_result
         return (
-            self.session.tech.pieces[index].working
+            self.session.require_tech().pieces[index].working
             and result is not None
             and index not in result.applied_tech
         )
@@ -293,15 +301,15 @@ class Game(BaseGame):
     def spend_resources(self, effect: ResourceEffect) -> str:
         with self.undoable("Resources spend"):
             spend = self.session.spend_resources(effect, rng=self.rng)
-        return self.notice(spend_summary(spend, self.session.resources))
+        return self.notice(spend_summary(spend, self.session.require_pool()))
 
     def recover_after(self, difficulty: Difficulty) -> str:
         """Recovery after a Danger is overcome, as the kit states it: strain or Resources."""
-        amount = recovery_amount(self.session.profile_id, difficulty)
+        amount = recovery_amount(self.profile, difficulty)
         with self.undoable("recovery"):
             if self.profile.recovers == Recovers.RESOURCES:
                 gained = self.session.gain_resources(amount)
-                change = resources_gained(gained, amount, self.session.resources)
+                change = resources_gained(gained, amount, self.session.require_pool())
             else:
                 cleared = self.session.recover_strain(amount)
                 change = strain_notice(f"cleared {cleared} strain", self.session.strain)
@@ -319,10 +327,10 @@ class Game(BaseGame):
         return self.notice(f"{change} for {spent} Resources: {self.session.resources} in the pool.")
 
     def sacrifice_item(self, kind: BonusKind) -> str:
-        name = getattr(self.session.bonuses, kind).strip()
+        name = self.session.bonuses.name(kind).strip()
         with self.undoable("sacrifice"):
             gained = self.session.sacrifice_item(kind)
-        change = resources_gained(gained, SACRIFICE_RESOURCES, self.session.resources)
+        change = resources_gained(gained, SACRIFICE_RESOURCES, self.session.require_pool())
         return self.notice(f"Sacrificed {BONUS_LABELS[kind]} {name}: {change}")
 
     def lose_crafted_item(self) -> str:
@@ -339,6 +347,9 @@ class Game(BaseGame):
         return self.take_corruption(amount, change)
 
     def take_corruption(self, amount: int, change: str) -> str:
+        if amount not in CORRUPTION_AMOUNTS:
+            low, high = CORRUPTION_AMOUNTS[0], CORRUPTION_AMOUNTS[-1]
+            raise ValueError(f"Gain {low} to {high} Corruption at once.")
         with self.undoable("Corruption gain"):
             check = self.session.add_corruption(amount, rng=self.rng)
         return self.notice(f"{change} {check_summary(check)}")
@@ -351,6 +362,18 @@ class Game(BaseGame):
             else:
                 self.session.remove_manifestation()
         return self.notice(f"Manifestation {'added' if add else 'removed'} by hand.")
+
+    def recover_wound(self) -> str:
+        with self.undoable("wound recovery"):
+            self.session.recover_wound()
+        return self.notice(strain_notice("Recovered a wound", self.session.strain))
+
+    def set_wound_recovered(self, recovered: bool) -> str:
+        with self.undoable("wound recovery"):
+            self.session.set_wound_recovered(recovered)
+        if recovered:
+            return self.notice("Ticked Wound recovered.")
+        return self.notice("Unticked Wound recovered, for a new scenario.")
 
     def set_standing(self, standing: int) -> str:
         # Clicking the dot already chosen moves nothing, so there is nothing to log or undo.

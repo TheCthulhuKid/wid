@@ -5,12 +5,15 @@ source, from an installed package and from a frozen program on any system.
 """
 
 import asyncio
+import re
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from random import Random
+from typing import Any
 
 import uvicorn
+from textual.pilot import Pilot
 from textual.widgets import Markdown, TabbedContent, TextArea
 
 from wid.base_game import BaseGame
@@ -23,7 +26,7 @@ from wid.ui.gm_app import GmApp
 from wid.web.app import create_app, token_cookie
 from wid.web.server import HOST, listening_socket
 
-Check = Callable[[BaseApp, object, Path], Awaitable[None]]
+type Check[A] = Callable[[A, Pilot, Path], Awaitable[None]]
 
 
 def require(condition: object, message: str) -> None:
@@ -31,12 +34,13 @@ def require(condition: object, message: str) -> None:
         raise AssertionError(message)
 
 
-async def check_screen(app: RollerApp, pilot, folder: Path) -> None:
+async def check_screen(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     require(app.query_one("#genre"), "the genre selector is missing")
-    require(app.query_one("#output").styles.width.is_fraction, "the stylesheet did not load")
+    width = app.query_one("#output").styles.width
+    require(width is not None and width.is_fraction, "the stylesheet did not load")
 
 
-async def check_roll(app: RollerApp, pilot, folder: Path) -> None:
+async def check_roll(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     await pilot.click("#start-game")
     await pilot.pause()
     require(app.session.attributes is not None, "Start game did not set the attributes")
@@ -46,7 +50,7 @@ async def check_roll(app: RollerApp, pilot, folder: Path) -> None:
     require(len(app.history) == 1, "the roll was not recorded in the history")
 
 
-async def check_shortcuts(app: RollerApp, pilot, folder: Path) -> None:
+async def check_shortcuts(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     tabs = app.query_one("#details", TabbedContent)
     await pilot.press("s")
     require(tabs.active == "tab-session", "the S shortcut did not open the Session tab")
@@ -54,13 +58,13 @@ async def check_shortcuts(app: RollerApp, pilot, folder: Path) -> None:
     require(tabs.active == "tab-character", "the C shortcut did not open the Character tab")
 
 
-async def check_theme(app: RollerApp, pilot, folder: Path) -> None:
+async def check_theme(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     app.theme = "nord"
     await pilot.pause()
     require(load_settings(folder / "settings.json").theme == "nord", "the theme was not saved")
 
 
-async def check_notes_preview(app: RollerApp, pilot, folder: Path) -> None:
+async def check_notes_preview(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     app.query_one("#session-notes", TextArea).load_text("# Heading\n\n- item")
     app.query_one("#details", TabbedContent).active = "tab-session"
     await pilot.pause()
@@ -69,7 +73,7 @@ async def check_notes_preview(app: RollerApp, pilot, folder: Path) -> None:
     require(app.query_one("#notes-preview", Markdown).query("MarkdownH1"), "no Markdown preview")
 
 
-async def check_export(app: RollerApp, pilot, folder: Path) -> None:
+async def check_export(app: RollerApp, pilot: Pilot, folder: Path) -> None:
     target = folder / "history.md"
     app.export_history_path(str(target))
     await pilot.pause()
@@ -89,6 +93,14 @@ async def http_get(port: int, target: str, cookie: str = "") -> str:
     writer.close()
     await writer.wait_closed()
     return response.decode("utf-8", "replace")
+
+
+def set_cookie(response: str, name: str) -> str:
+    """The ``name=value`` pair a raw HTTP response sets for cookie ``name``."""
+    match = re.search(rf"^set-cookie: ({re.escape(name)}=[^;\r\n]*)", response, re.I | re.M)
+    if match is None:
+        raise AssertionError("the address with the token set no cookie")
+    return match.group(1)
 
 
 async def served_page(game: BaseGame) -> str:
@@ -114,7 +126,7 @@ async def served_page(game: BaseGame) -> str:
         require(server.started, "the web server did not start")
         opened = await http_get(port, f"/?token={token}")
         require(opened.startswith("HTTP/1.1 303"), "the address with the token was not accepted")
-        cookie = f"{token_cookie(token)}={token}"
+        cookie = set_cookie(opened, token_cookie(token))
         page = await http_get(port, "/", cookie)
         require(page.startswith("HTTP/1.1 200"), "the page was not served")
         style = await http_get(port, "/static/sheet.css", cookie)
@@ -126,11 +138,11 @@ async def served_page(game: BaseGame) -> str:
     return page
 
 
-async def check_browser(app: BaseApp, pilot, folder: Path) -> None:
+async def check_browser(app: BaseApp, pilot: Pilot, folder: Path) -> None:
     require("Roll" in await served_page(Game()), "the character sheet was not served")
 
 
-async def check_gm_activation(app: GmApp, pilot, folder: Path) -> None:
+async def check_gm_activation(app: GmApp, pilot: Pilot, folder: Path) -> None:
     await pilot.click("#add-danger")
     await pilot.pause()
     require(len(app.game.scene.dangers) == 1, "Add Danger did not add a Danger")
@@ -139,12 +151,12 @@ async def check_gm_activation(app: GmApp, pilot, folder: Path) -> None:
     require(len(app.history) == 2, "the activation was not recorded in the history")
 
 
-async def check_gm_page(app: BaseApp, pilot, folder: Path) -> None:
+async def check_gm_page(app: BaseApp, pilot: Pilot, folder: Path) -> None:
     require("Activate Danger" in await served_page(GmGame()), "the GM page was not served")
 
 
 # The checks of the player's screen, then the GM's, each run in one headless app.
-CHECKS: tuple[tuple[str, Check], ...] = (
+CHECKS: tuple[tuple[str, Check[RollerApp]], ...] = (
     ("start screen and stylesheet", check_screen),
     ("start a game and roll", check_roll),
     ("keyboard shortcuts", check_shortcuts),
@@ -153,11 +165,11 @@ CHECKS: tuple[tuple[str, Check], ...] = (
     ("history export", check_export),
     ("browser version served", check_browser),
 )
-GM_CHECKS: tuple[tuple[str, Check], ...] = (
+GM_CHECKS: tuple[tuple[str, Check[GmApp]], ...] = (
     ("GM screen activates a Danger", check_gm_activation),
     ("GM page served", check_gm_page),
 )
-SUITES: tuple[tuple[type[BaseApp], tuple[tuple[str, Check], ...]], ...] = (
+SUITES: tuple[tuple[type[BaseApp[Any]], tuple[tuple[str, Check[Any]], ...]], ...] = (
     (RollerApp, CHECKS),
     (GmApp, GM_CHECKS),
 )

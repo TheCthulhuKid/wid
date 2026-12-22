@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 from pathlib import Path
 from random import Random
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual import on
 from textual.app import App, ComposeResult, SystemCommand
@@ -14,32 +14,47 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import Resize
 from textual.screen import Screen
 from textual.timer import Timer
-from textual.widgets import Button, Footer, Header, Input, RichLog, Select, Static, TextArea
+from textual.widgets import (
+    Button,
+    Footer,
+    Header,
+    Input,
+    RichLog,
+    Select,
+    Static,
+    TabbedContent,
+    TextArea,
+)
+from textual.widgets.tabbed_content import ContentTabs
 
 from wid.base_game import BaseGame, player_message
 from wid.history import HistoryEntry, history_statistics
 from wid.profiles import Genre
 from wid.settings import load_settings, save_settings
-from wid.ui.dialogs import SAVE_FIRST, Answer, Question
+from wid.ui.dialogs import SAVE_FIRST, Answer, Choice
 from wid.ui.themes import DANGER_THEME, danger_theme
 from wid.ui.widgets import HistoryPanel
 
 # Below these sizes the panel switches to one-row controls and starts with sections collapsed.
 SHORT_HEIGHT = 30
 SMALL_WIDTH = 100
+# Below these widths the layout tightens, then the footer shortens its key list.
+COMPACT_WIDTH = 112
+COMPACT_FOOTER_WIDTH = 90
 
 # A command in the palette: its title, its help text and the app method it runs.
-PaletteCommand = tuple[str, str, Callable[["BaseApp"], object]]
+type PaletteCommand[A] = tuple[str, str, Callable[[A], object]]
 # The three button tables of a screen: by widget type, by id for one game action, and by id
-# for the handlers that open a dialog or need more than one game call.
-ButtonTables = tuple[
-    dict[type[Button], Callable[["BaseApp", Button], None]],
-    dict[str, Callable[[BaseGame], str]],
-    dict[str, Callable[["BaseApp"], None]],
+# for the handlers that open a dialog or need more than one game call. A handler by type takes
+# that type's button, which a dict's type cannot say, hence the Any.
+type ButtonTables[A, G] = tuple[
+    dict[type[Button], Callable[[A, Any], object]],
+    dict[str, Callable[[G], str]],
+    dict[str, Callable[[A], object]],
 ]
 
 
-class BaseApp(App):
+class BaseApp[G: BaseGame[Any, Any]](App):
     """A terminal front end: widgets that show a game and pass the actions to it.
 
     A mode composes its own panels, copies what was typed into its game (``collect``), redraws
@@ -74,7 +89,7 @@ class BaseApp(App):
         self.typing: Timer | None = None
 
     @abstractmethod
-    def make_game(self, rng: Random | None, recovery_path: Path | None) -> BaseGame: ...
+    def make_game(self, rng: Random | None, recovery_path: Path | None) -> G: ...
 
     @property
     @abstractmethod
@@ -93,6 +108,12 @@ class BaseApp(App):
     def collect(self) -> None:
         """Copy what the player typed, ticked or chose into the game before it acts."""
 
+    def collect_session(self) -> None:
+        """Copy the Session tab's name, file and notes, the same in both modes."""
+        self.game.name = self.query_one("#session-name", Input).value
+        self.game.path = self.query_one("#session-path", Input).value
+        self.game.notes = self.query_one("#session-notes", TextArea).text
+
     @abstractmethod
     def refresh_sheet(self) -> None:
         """Bring every control up to date with the game; every change ends here."""
@@ -106,10 +127,19 @@ class BaseApp(App):
         """Change the kit as the kit question's ``answer`` asks; None keeps the current kit."""
 
     @abstractmethod
-    def button_tables(self) -> ButtonTables: ...
+    def button_tables(self) -> ButtonTables[Any, G]: ...
 
     @abstractmethod
-    def palette_commands(self) -> Sequence[PaletteCommand]: ...
+    def palette_commands(self) -> Sequence[PaletteCommand[Any]]: ...
+
+    # SessionActions defines both, and every app is one.
+    @abstractmethod
+    def offer_recovery(self) -> None: ...
+
+    @abstractmethod
+    def action_save_session(
+        self, overwrite: bool = False, then: Callable[[], None] | None = None
+    ) -> None: ...
 
     @property
     def history(self) -> list[HistoryEntry]:
@@ -137,8 +167,8 @@ class BaseApp(App):
         self.offer_recovery()
 
     def on_resize(self, event: Resize) -> None:
-        self.set_class(event.size.width < 112, "compact")
-        self.query_one(Footer).compact = event.size.width < 90
+        self.set_class(event.size.width < COMPACT_WIDTH, "compact")
+        self.query_one(Footer).compact = event.size.width < COMPACT_FOOTER_WIDTH
         self.set_short_mode(event.size.height < SHORT_HEIGHT)
 
     def set_short_mode(self, short: bool) -> None:
@@ -146,7 +176,8 @@ class BaseApp(App):
         self.set_class(short, "short")
         controls = self.query_one("#configuration").query("Button, Input, Select, Checkbox")
         for control in controls.exclude(".strain-box, .strain-ending"):
-            control.compact = short
+            # The four widget types each define ``compact``, with no shared base.
+            control.compact = short  # type: ignore[attr-defined]
 
     def restore_layout(self) -> None:
         """Apply the remembered layout, where a mode has one."""
@@ -173,6 +204,10 @@ class BaseApp(App):
 
     def feedback(self, message: str) -> None:
         self.query_one("#feedback", Static).update(message)
+
+    def chosen(self, selector: str) -> Any:
+        """The value of the select ``selector``, or None when it is blank."""
+        return self.query_one(selector, Select).selection
 
     def act(self, action: Callable[[], str]) -> bool:
         """Run a game action, show its message or why it was refused, and refresh the screen.
@@ -247,6 +282,12 @@ class BaseApp(App):
         self.query_one("#log", RichLog).clear()
         self.logged = 0
 
+    def action_show_tab(self, name: str) -> None:
+        tabs = self.query_one("#details", TabbedContent)
+        tabs.active = f"tab-{name}"
+        # Focus the tab bar, not a field: letters typed in a field would swallow the shortcuts.
+        tabs.query_one(ContentTabs).focus()
+
     def action_toggle_history(self) -> None:
         panel = self.query_one("#history-panel")
         toggle = self.query_one("#toggle-history", Button)
@@ -271,9 +312,9 @@ class BaseApp(App):
             self.finish_genre_change(self.KIT_ANSWERS[0].id)
             return
         answers = (SAVE_FIRST, *self.KIT_ANSWERS) if offer_save else self.KIT_ANSWERS
-        self.push_screen(Question(self.KIT_QUESTION, answers), self.finish_genre_change)
+        self.push_screen(Choice(self.KIT_QUESTION, answers), self.finish_genre_change)
 
-    def finish_genre_change(self, answer: str) -> None:
+    def finish_genre_change(self, answer: str | None) -> None:
         genre = self.pending_genre
         self.pending_genre = None
         if genre is None:
@@ -282,7 +323,7 @@ class BaseApp(App):
             self.show_genre()
             self.action_save_session(then=lambda: self.request_genre(genre, offer_save=False))
             return
-        message = self.change_kit(genre, answer)
+        message = None if answer is None else self.change_kit(genre, answer)
         if message is None:
             self.show_genre()
             return
@@ -296,8 +337,8 @@ class BaseApp(App):
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.value != event.select.value:
             return
-        if event.select.id == "genre" and event.value != Select.NULL:
-            self.request_genre(Genre(event.value))
+        if event.select.id == "genre" and (genre := self.chosen("#genre")) is not None:
+            self.request_genre(Genre(genre))
         else:
             self.select_changed(event)
 
@@ -309,9 +350,9 @@ class BaseApp(App):
         typed_buttons, game_buttons, app_buttons = self.button_tables()
         if (typed := typed_buttons.get(type(button))) is not None:
             typed(self, button)
-        elif (action := game_buttons.get(button.id)) is not None:
+        elif (action := game_buttons.get(button.id or "")) is not None:
             self.act(lambda: action(self.game))
-        elif (handler := app_buttons.get(button.id)) is not None:
+        elif (handler := app_buttons.get(button.id or "")) is not None:
             handler(self)
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:

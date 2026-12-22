@@ -23,8 +23,17 @@ def test_actions_take_the_sheet_fields_change_the_game_and_return_the_sheet():
     response = page.post("/actions/roll", data=sheet, headers=PAGE)
     assert response.status_code == 200
     assert game.session.bonuses.appropriate_item == "Sword <b>"
-    assert "Roll: core, Athleticism rank 1" in response.text
+    assert "Roll: Core WiD, Athleticism (rank 1)" in response.text
     assert "<b>" not in response.text
+
+
+def test_the_address_works_once_and_the_cookie_after():
+    first = client()
+    first.get(f"/?token={TOKEN}")
+    second = TestClient(first.app, base_url="http://127.0.0.1")
+    refused = second.get(f"/?token={TOKEN}")
+    assert refused.status_code == 403 and "Start wid again" in refused.text
+    assert first.get(f"/?token={TOKEN}").status_code == 200
 
 
 def test_the_token_is_swapped_for_a_cookie_and_then_required():
@@ -33,7 +42,7 @@ def test_the_token_is_swapped_for_a_cookie_and_then_required():
     opened = browser.get(f"/?token={TOKEN}", follow_redirects=False)
     assert (opened.status_code, opened.headers["location"]) == (303, "/")
     assert "samesite=strict" in opened.headers["set-cookie"].lower()
-    assert browser.cookies[token_cookie(TOKEN)] == TOKEN
+    assert browser.cookies[token_cookie(TOKEN)] != TOKEN
     assert browser.get("/").status_code == 200
     # A second wid --web in the same browser does not lock the first one out.
     second = TestClient(create_app(Game(), "other"), base_url="http://127.0.0.1")
@@ -47,3 +56,16 @@ def test_actions_need_the_page_header_and_a_local_host():
     page = browser(Game())
     assert page.post("/actions/roll").status_code == 403
     assert client(host="wid.example").get(f"/?token={TOKEN}").status_code == 400
+
+
+def test_every_reply_allows_only_the_pages_own_scripts():
+    refused = client().get("/")
+    page = browser(Game()).get("/")
+    for reply in (refused, page):
+        assert "default-src 'self'" in reply.headers["content-security-policy"]
+    assert "<script>" not in page.text
+
+
+def test_the_browser_checks_for_a_newer_script():
+    script = browser(Game()).get("/static/sheet.js")
+    assert script.headers["cache-control"] == "no-cache"

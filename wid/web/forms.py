@@ -6,11 +6,12 @@ and the GM's page each have their own ``collect`` and action table, sharing the 
 """
 
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import NamedTuple
 from urllib.parse import parse_qs
 
 from wid.base_game import BaseGame
-from wid.dangers import Complexity, DangerClass, Difficulty, Standing
+from wid.dangers import Complexity, DangerClass, Difficulty
 from wid.formatting import (
     GM_KIT_QUESTION,
     NEW_CHARACTER_QUESTION,
@@ -24,7 +25,7 @@ from wid.formatting import (
 from wid.game import Game, NameField
 from wid.gm import GmGame
 from wid.profiles import Genre
-from wid.rolls import BonusKind, PowerMode, ResourceEffect
+from wid.rolls import BonusKind, PowerMode, ResourceEffect, Standing
 from wid.scenario import ScenarioList, Slot, TypedSlot
 from wid.scenario_sheet import ChooseScenario
 from wid.sessions import CharacterDetails
@@ -115,6 +116,16 @@ def take_numbered(
             apply(index, value)
 
 
+# The session block's fields, the same on both pages, and the game's attribute for each.
+SESSION_FIELDS = {"session-name": "name", "session-path": "path", "notes": "notes"}
+
+
+def collect_session(game: BaseGame, form: SheetForm) -> None:
+    for field, attribute in SESSION_FIELDS.items():
+        if (value := form.get(field)) is not None:
+            setattr(game, attribute, value)
+
+
 def collect(game: Game, form: SheetForm) -> None:
     """Copy the sheet's fields into the game; fields the request did not send are left alone.
 
@@ -133,11 +144,9 @@ def collect(game: Game, form: SheetForm) -> None:
     game.character = game.character.model_copy(
         update={field: value for field, value in details.items() if value is not None}
     )
-    take("session-name", lambda value: setattr(game, "name", value))
-    take("session-path", lambda value: setattr(game, "path", value))
-    take("notes", lambda value: setattr(game, "notes", value))
+    collect_session(game, form)
     for kind in BonusKind:
-        take(f"name-{kind}", lambda value, kind=kind: game.rename("bonus", kind, value))
+        take(f"name-{kind}", partial(game.rename, "bonus", kind))
     # The counts come from the character, so a kit's slots exist only where it has them (Tech in
     # Second Contact, manifestations in Oldheart), and the page sends only its kit's fields.
     slots: dict[NameField, int] = {
@@ -147,12 +156,7 @@ def collect(game: Game, form: SheetForm) -> None:
         "strain": len(session.strain.names),
     }
     for field, count in slots.items():
-        take_numbered(
-            form,
-            f"{field}-name",
-            count,
-            lambda index, value, field=field: game.rename(field, index, value),
-        )
+        take_numbered(form, f"{field}-name", count, partial(game.rename, field))
 
     options = game.next_test
     game.set_test_options(
@@ -297,7 +301,6 @@ SESSION_ACTIONS: dict[str, Callable[[BaseGame, SheetForm], str]] = {
     "export": export,
 }
 
-# The player's page.
 ACTIONS: dict[str, Callable[[Game, SheetForm], str]] = {
     **SESSION_ACTIONS,
     "start-game": lambda game, form: game.start_game(tuple(form.numbers("rank"))),
@@ -330,6 +333,8 @@ ACTIONS: dict[str, Callable[[Game, SheetForm], str]] = {
     "recover": lambda game, form: game.recover_after(Difficulty(form.text("recovery-difficulty"))),
     "add-manifestation": lambda game, form: game.change_manifestations(add=True),
     "remove-manifestation": lambda game, form: game.change_manifestations(add=False),
+    "recover-wound": lambda game, form: game.recover_wound(),
+    "wound-recovered": lambda game, form: game.set_wound_recovered(form.ticked("marked")),
     "standing": lambda game, form: game.set_standing(form.number("standing")),
     "new-character": new_character,
     "change-kit": change_kit,
@@ -386,20 +391,14 @@ def collect_gm(game: GmGame, form: SheetForm) -> None:
     Dangers' names and the scenario."""
     if not form.has_sheet:
         return
-    for name, apply in (
-        ("session-name", lambda value: setattr(game, "name", value)),
-        ("session-path", lambda value: setattr(game, "path", value)),
-        ("notes", lambda value: setattr(game, "notes", value)),
-        ("scene-notes", game.type_scene_notes),
-    ):
-        if (value := form.get(name)) is not None:
-            apply(value)
+    collect_session(game, form)
+    if (notes := form.get("scene-notes")) is not None:
+        game.type_scene_notes(notes)
     take_numbered(form, "danger-name", len(game.scene.dangers), game.rename_danger)
     typed = {slot: form.get(slot_field(slot)) for slot in game.scenario.typed()}
     game.type_into_scenario({slot: text for slot, text in typed.items() if text is not None})
 
 
-# The GM's page.
 GM_ACTIONS: dict[str, Callable[[GmGame, SheetForm], str]] = {
     **SESSION_ACTIONS,
     "set-pcs": lambda game, form: game.set_pc_count(form.number("pcs")),

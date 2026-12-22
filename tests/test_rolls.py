@@ -52,7 +52,7 @@ def test_dice_are_hits_misses_or_fumbles():
 def test_roll_counts_dice_and_expertise():
     request = RollRequest(attribute_rank=2, expertise=True)
     result = configured_session(ranks=(2, 1, 3)).roll(request, rng=ScriptedRandom([6, 2, 1, 4]))
-    assert result.totals().model_dump() == {
+    assert result.totals.model_dump() == {
         "dice_hits": 1,
         "expertise_hits": 1,
         "misses": 1,
@@ -78,7 +78,7 @@ def test_heckboy_powers_add_dice_and_strain():
     assert len(result.dice) == 6
     assert result.strain_delta == session.total_strain == 2
     assert session.strain == StrainTracker().take(2)
-    with pytest.raises(ValidationError, match="Only Heckboy"):
+    with pytest.raises(ValidationError, match="Core WiD has no powers"):
         RollRequest(power=PowerMode.RELIABLE)
 
 
@@ -126,5 +126,5 @@ def test_oldheart_rerolls_keep_bonuses_and_add_corruption():
     assert result.corruption_delta == session.total_corruption == 2
     assert result.manifestation_check.dice == (5, 6)
     assert initial.dice[0].raw == 1
-    with pytest.raises(ValueError, match="Only Oldheart"):
+    with pytest.raises(ValueError, match="Core WiD has no Corruption"):
         configured_session().reroll({0}, rng=Random(0))

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from itertools import groupby
 
-from wid.formatting import one_line
+from wid.formatting import BONUS_LABELS, one_line
 from wid.history import HistoryEntry
 from wid.sessions import CharacterDetails
 
@@ -17,9 +17,14 @@ def fence_for(text: str) -> str:
     return "`" * max(3, longest + 1)
 
 
+# Actions that go on with a name the player typed, which a heading would read as Markdown.
+NAMED_ACTIONS = (*BONUS_LABELS.values(), "Tech")
+
+
 def heading_for(index: int, entry: HistoryEntry) -> str:
     first_line = entry.action.splitlines()[0] if entry.action else "Note"
-    return f"## {index}. {first_line}"
+    named = (label for label in NAMED_ACTIONS if first_line.startswith(f"{label} "))
+    return f"## {index}. {next(named, first_line)}"
 
 
 def history_markdown(

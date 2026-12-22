@@ -1,6 +1,9 @@
+import os
+import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any, ClassVar, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self, overload
 
 from pydantic import (
     BaseModel,
@@ -11,18 +14,41 @@ from pydantic import (
     model_validator,
 )
 
-from wid.dangers import Scene
+from wid.dangers import Scene, renamed
 from wid.history import HistoryEntry
-from wid.profiles import PROFILES, Genre
+from wid.profiles import CULTURE, MUSCLE, PROFILES, SCIENCE, Feature, Genre
 from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSession
 from wid.scenario import Scenario
 from wid.storage import write_text
+
+# wid run inside WSL, with the browser in Windows, is given Windows paths that WSL keeps
+# under /mnt (C:\Users is /mnt/c/Users).
+IN_WSL = "WSL_DISTRO_NAME" in os.environ
+WINDOWS_PATH = re.compile(r"([A-Za-z]):[\\/](.*)")
+
+
+def example_path() -> str:
+    """A save's path in this computer's own form, for the hint by the browser's path boxes."""
+    if sys.platform == "win32" or IN_WSL:
+        return r"C:\Users\you\Documents\friday.json"
+    return "~/Documents/friday.json"
+
+
+def wsl_path(value: str) -> str:
+    """A Windows path as WSL sees it, such as ``/mnt/c/Users/game.json``; others as given."""
+    match = WINDOWS_PATH.fullmatch(value)
+    if match is None:
+        return value
+    drive, rest = match.groups()
+    return f"/mnt/{drive.lower()}/{rest.replace('\\', '/')}"
 
 
 def session_file_path(value: str | Path, *, label: str = "session file") -> Path:
     value = str(value).strip()
     if not value:
         raise ValueError(f"Choose a {label} path.")
+    if IN_WSL:
+        value = wsl_path(value)
     try:
         path = Path(value).expanduser()
     except RuntimeError as error:
@@ -50,6 +76,11 @@ def note_succumbed_checks(data: SaveData) -> SaveData:
     return data
 
 
+def add_wound_recovery(data: SaveData) -> SaveData:
+    """Version 3 adds Oldheart's wound recovery, unticked in older saves."""
+    return data
+
+
 def upgrade_dangers(data: SaveData) -> SaveData:
     """Version 2 gives each Danger an id, in the order the scene lists them, and calls the
     competent difficulty heavy, as the game's creator renamed it."""
@@ -61,15 +92,11 @@ def upgrade_dangers(data: SaveData) -> SaveData:
     return {**data, "scene": {**scene, "dangers": dangers, "next_id": len(dangers)}}
 
 
-def renamed(difficulty: str) -> str:
-    return "heavy" if difficulty == "competent" else difficulty
-
-
 type Upgrades = dict[int, Callable[[SaveData], SaveData]]
 # Passed when reading a file, where a missing version is refused; a save built in code has none.
 FROM_FILE = {"from_file": True}
 # Each step turns a file of the version it is keyed by into the next version's data.
-UPGRADES: Upgrades = {1: note_succumbed_checks}
+UPGRADES: Upgrades = {1: note_succumbed_checks, 2: add_wound_recovery}
 GM_UPGRADES: Upgrades = {1: upgrade_dangers}
 
 
@@ -89,6 +116,11 @@ SessionName = Annotated[
 
 class SaveFile(FrozenModel):
     upgrades: ClassVar[Upgrades]
+    # Each kind of save declares these itself, so a save file's keys keep their order.
+    if TYPE_CHECKING:
+        name: str
+        notes: str
+        history: tuple[HistoryEntry, ...]
 
     @model_validator(mode="before")
     @classmethod
@@ -119,9 +151,35 @@ class SaveFile(FrozenModel):
         write_text(path, self.model_dump_json(indent=2), overwrite=overwrite)
 
 
+def applied_tech(session: RollSession) -> frozenset[int]:
+    result = session.current_result
+    return result.applied_tech if result is not None else frozenset()
+
+
+# Each kit feature a saved character can hold, and whether it does.
+SAVED_FEATURES: tuple[tuple[Feature, Callable[[RollSession], object]], ...] = (
+    (Feature.POWERS, lambda session: session.total_strain),
+    (Feature.SECOND_WIND, lambda session: session.second_wind_used),
+    (
+        Feature.CORRUPTION,
+        lambda session: (
+            session.total_corruption or session.manifestations or session.wound_recovered
+        ),
+    ),
+    (Feature.STANDING, lambda session: session.standing != STANDING_START),
+    (
+        Feature.RESOURCES,
+        lambda session: (
+            session.resources is not None or session.resource_die or session.item_crafted
+        ),
+    ),
+    (Feature.TECH, lambda session: session.tech is not None or applied_tech(session)),
+)
+
+
 class SavedSession(SaveFile):
     upgrades = UPGRADES
-    version: Literal[2] = 2
+    version: Literal[3] = 3
     name: SessionName
     session: RollSession
     draft: RollRequest
@@ -136,8 +194,9 @@ class SavedSession(SaveFile):
         if self.session.attributes is None:
             raise ValueError("Start the game before saving a session.")
         self.validate_request(self.draft)
+        self.validate_draft()
         self.validate_result()
-        self.validate_resources()
+        self.validate_features()
         self.validate_tech()
         self.validate_pool_of_resources()
         self.validate_item_target()
@@ -165,49 +224,36 @@ class SavedSession(SaveFile):
         if result.corruption_delta > len(result.dice):
             raise ValueError("Invalid reroll Corruption cost.")
 
-    def validate_resources(self) -> None:
-        session = self.session
-        if session.total_strain and session.profile_id != Genre.HECKBOY:
-            raise ValueError("Only Heckboy can have strain.")
-        if session.second_wind_used and not PROFILES[session.profile_id].has_second_wind:
-            raise ValueError("Only Heckboy can have a Second Wind.")
-        if session.total_corruption and session.profile_id != Genre.OLDHEART:
-            raise ValueError("Only Oldheart can have Corruption.")
-        if session.manifestations and session.profile_id != Genre.OLDHEART:
-            raise ValueError("Only Oldheart can have manifestations.")
-        if self.draft.manifestations != len(session.manifestations):
+    def validate_draft(self) -> None:
+        if self.draft.manifestations != len(self.session.manifestations):
             raise ValueError("Draft manifestations must match the character's.")
-        if session.standing != STANDING_START and not PROFILES[session.profile_id].has_standing:
-            raise ValueError("Only Ball Season can have Standing.")
+        if self.draft.resource_die and not self.session.resource_die:
+            raise ValueError("Draft Resources die requires a waiting die.")
+
+    def validate_features(self) -> None:
+        """Refuse a session holding something its kit lacks, such as Tech in Core WiD."""
+        profile = PROFILES[self.session.profile_id]
+        for feature, held in SAVED_FEATURES:
+            if held(self.session):
+                profile.require(feature)
 
     def validate_pool_of_resources(self) -> None:
-        session = self.session
-        if not PROFILES[session.profile_id].has_resources:
-            if session.resources is not None or session.resource_die or session.item_crafted:
-                raise ValueError("Only This Isn't Happening can have Resources.")
-            return
-        if session.resources is None:
+        if PROFILES[self.session.profile_id].has_resources and self.session.resources is None:
             raise ValueError("This Isn't Happening needs its Resources pool.")
-        if self.draft.resource_die and not session.resource_die:
-            raise ValueError("Draft Resources die requires a waiting die.")
 
     def validate_tech(self) -> None:
         session = self.session
         tech = session.tech
-        result = session.current_result
-        used = result.applied_tech if result is not None else frozenset()
-        if session.profile_id != Genre.SECOND_CONTACT:
-            if tech is not None or used:
-                raise ValueError("Only Second Contact can have Tech.")
+        if not PROFILES[session.profile_id].has_tech:
             return
         if tech is None:
             raise ValueError("Second Contact needs its Tech slots.")
-        ranks = (session.attribute_rank("Science"), session.attribute_rank("Culture"))
+        ranks = (session.attribute_rank(SCIENCE), session.attribute_rank(CULTURE))
         if (tech.science, tech.culture) != ranks:
             raise ValueError("Tech must use the assigned Science and Culture ranks.")
-        if len(tech.pieces) != session.attribute_rank("Muscle"):
+        if len(tech.pieces) != session.attribute_rank(MUSCLE):
             raise ValueError("Tech needs one slot per Muscle rank.")
-        if any(index >= len(tech.pieces) for index in used):
+        if any(index >= len(tech.pieces) for index in applied_tech(session)):
             raise ValueError("Used Tech is outside the Tech slots.")
 
     def validate_item_target(self) -> None:
@@ -221,7 +267,7 @@ class SavedSession(SaveFile):
         if not self.reroll_indices:
             return
         result = self.session.current_result
-        if self.session.profile_id != Genre.OLDHEART or result is None:
+        if not PROFILES[self.session.profile_id].has_corruption or result is None:
             raise ValueError("Reroll selections require an Oldheart result.")
         if any(index >= len(result.dice) for index in self.reroll_indices):
             raise ValueError("Reroll selection is outside the current result.")
@@ -258,7 +304,7 @@ class SaveHeader(BaseModel):
     kind: str = "player"
 
 
-SAVE_MODELS = {"player": SavedSession, "gm": GmSave}
+SAVE_MODELS: dict[str, type[SavedSession] | type[GmSave]] = {"player": SavedSession, "gm": GmSave}
 # What a file of the other mode says: the flag that opens it.
 OTHER_MODE = {
     "player": "This file holds a player's game; start wid without --gm to open it.",
@@ -270,11 +316,17 @@ def file_kind(path: str) -> str | None:
     """The kind of the save at ``path``, or None when it cannot be read: the mode started then
     reports why."""
     try:
-        return SaveHeader.model_validate_json(Path(path).read_text(encoding="utf-8")).kind
+        return SaveHeader.model_validate_json(
+            session_file_path(path).read_text(encoding="utf-8")
+        ).kind
     except (OSError, ValueError):
         return None
 
 
+@overload
+def parse_save(text: str, kind: Literal["player"]) -> SavedSession: ...
+@overload
+def parse_save(text: str, kind: Literal["gm"]) -> GmSave: ...
 def parse_save(text: str, kind: str) -> SavedSession | GmSave:
     """A save of ``kind`` from its JSON; a file of the other mode says which flag opens it."""
     found = SaveHeader.model_validate_json(text).kind

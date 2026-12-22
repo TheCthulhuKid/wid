@@ -1,19 +1,18 @@
 # WiD Dice Roller
 
 An unofficial dice roller for **[We're in Danger](https://thelollygaggers.com/were-in-danger/)**.
-It rolls your tests, keeps track of strain and wounds, applies items and expertise, and saves your
-character and game so you can pick up next session.
+It rolls your tests and tracks strain and wounds. It saves your game, so you can pick it up next
+session.
 
 ## How to use it
 
-**Read the [how-to](HOWTO.md).** It walks through starting a game, rolling, items, each
-genre kit, the strain tracker, saving and loading, and the keys, with no technical knowledge
-needed.
+Start with the [how-to](HOWTO.md). It covers everything from your first roll to saving a game.
 
-wid runs in a terminal, or in your web browser with `wid --web` (it stays on your computer; see
-"Play in the browser" in the how-to). Running the game? `wid --gm` (or `wid --web --gm`) is
-the Game Master's screen: pick a Danger's class and difficulty and wid works out its threshold,
-hits and loadout.
+wid runs in a terminal. `wid --web` opens it in your browser instead, and nothing leaves your
+computer.
+
+For the Game Master, `wid --gm` works out a Danger's threshold and loadout from its class and
+difficulty. `wid --web --gm` does the same in the browser.
 
 ## Get it (Windows)
 
@@ -45,7 +44,9 @@ Settings > Privacy & Security. The Linux build needs glibc 2.35 or newer (Ubuntu
 later). Settings are kept in `~/.config/wid/settings.json`. The `README.txt` in the download
 explains checking the `.sha256` file.
 
-## Running from Python and developers
+## For developers
 
-Running from Python, building a release, the project layout, and the file formats are in
-[DEVELOPING.md](DEVELOPING.md). What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+[DEVELOPING.md](DEVELOPING.md) covers running from Python, the rules for a change, and building
+a release.
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release.

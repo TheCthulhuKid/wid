@@ -2,9 +2,10 @@
 right."""
 
 from collections.abc import Callable, Iterator, Sequence
+from functools import partial
 from pathlib import Path
 from random import Random
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
@@ -19,9 +20,8 @@ from textual.widgets import (
     TabPane,
     TextArea,
 )
-from textual.widgets.tabbed_content import ContentTabs
 
-from wid.dangers import BARRICADE_MAX, DANGERS_MAX, DangerClass, Difficulty, Standing, classes_for
+from wid.dangers import BARRICADE_MAX, DANGERS_MAX, DangerClass, Difficulty, classes_for
 from wid.formatting import (
     GM_KIT_QUESTION,
     NO_ACTIVATION_HINT,
@@ -41,6 +41,7 @@ from wid.formatting import (
 )
 from wid.gm import GmGame
 from wid.profiles import Genre, WiDProfile
+from wid.rolls import Standing
 from wid.scenario import (
     DANGER_TEXTS,
     ENTRIES,
@@ -53,8 +54,8 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import ChooseScenario
-from wid.ui.base import BaseApp, ButtonTables, PaletteCommand
-from wid.ui.dialogs import CANCEL, Answer, ConfirmSessionAction, Question
+from wid.ui.base import ButtonTables, PaletteCommand
+from wid.ui.dialogs import CANCEL, Answer, Choice, ConfirmSessionAction
 from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
     STRONGEST,
@@ -88,10 +89,7 @@ GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
 }
 
 
-class GmApp(SessionActions, BaseApp):
-    """The GM's terminal screen: the kit and the scene on the left, the activations on the
-    right."""
-
+class GmApp(SessionActions[GmGame]):
     KIT_QUESTION = GM_KIT_QUESTION
     KIT_ANSWERS = (
         Answer(KEEP_SCENE, "Keep scene", "warning"),
@@ -135,43 +133,41 @@ class GmApp(SessionActions, BaseApp):
         yield Static(id="feedback", markup=False)
         yield ActivationGroup()
 
-    def action_show_tab(self, name: str) -> None:
-        tabs = self.query_one("#details", TabbedContent)
-        tabs.active = f"tab-{name}"
-        # Focus the tab bar, not a field: letters typed in a field would swallow the shortcuts.
-        tabs.query_one(ContentTabs).focus()
-
     def action_activate(self) -> None:
         self.act(self.game.activate)
 
     def collect(self) -> None:
         game = self.game
-        game.name = self.query_one("#session-name", Input).value
-        game.path = self.query_one("#session-path", Input).value
-        game.notes = self.query_one("#session-notes", TextArea).text
+        self.collect_session()
         game.type_scene_notes(self.query_one("#scene-notes", TextArea).text)
         game.type_into_scenario({slot: text_of(field) for slot, field in self.scenario_fields()})
 
     def scenario_fields(self) -> Iterator[tuple[TypedSlot, Input | TextArea]]:
         """Each box the GM types the scenario into, with its slot in ``Scenario.typed``."""
         for field in SCENARIO_TEXTS:
-            yield (Slot.TEXT, field), self.query_one(f"#scenario-{field}")
+            yield (Slot.TEXT, field), self.text_box(f"#scenario-{field}")
         for kind in ScenarioList:
             for index in range(ENTRIES):
                 yield (kind.value, index), self.query_one(f"#{kind.value}-{index}", Input)
         for row in range(INCITEMENTS):
             yield (Slot.INCITEMENT, row), self.query_one(f"#incitement-{row}", Input)
         for index, danger in enumerate(self.game.scenario.dangers):
-            for field in DANGER_TEXTS:
+            for text in DANGER_TEXTS:
                 yield (
-                    (Slot.DANGER, danger.id, field),
-                    self.query_one(f"#scenario-danger-{field}-{index}"),
+                    (Slot.DANGER, danger.id, text),
+                    self.text_box(f"#scenario-danger-{text}-{index}"),
                 )
+
+    def text_box(self, selector: str) -> Input | TextArea:
+        box = self.query_one(selector)
+        if not isinstance(box, Input | TextArea):
+            raise TypeError(f"{selector} is not a text box.")
+        return box
 
     def refresh_sheet(self) -> None:
         scene = self.game.scene
         # Undo can bring the kit back with the scene.
-        if self.query_one("#genre", Select).value != self.genre:
+        if self.chosen("#genre") != self.genre:
             self.show_genre()
             self.show_classes()
         with self.prevent(Select.Changed, Checkbox.Changed, Input.Changed):
@@ -260,10 +256,11 @@ class GmApp(SessionActions, BaseApp):
                     ("difficulty", danger.difficulty),
                     ("standing", danger.standing),
                 ):
-                    if value is not None:
-                        self.query_one(f"#scenario-danger-{part}-{index}", Select).value = value
-        for field in self.query("#scenario .standing-field"):
-            field.display = profile.has_standing
+                    self.query_one(f"#scenario-danger-{part}-{index}", Select).value = (
+                        Select.NULL if value is None else value
+                    )
+        for row in self.query("#scenario .standing-field"):
+            row.display = profile.has_standing
         full = len(scenario.dangers) >= SCENARIO_DANGERS_MAX
         self.query_one("#add-scenario-danger", Button).disabled = full
         self.query_one("#clear-scenario", Button).disabled = scenario == Scenario()
@@ -320,7 +317,7 @@ class GmApp(SessionActions, BaseApp):
                 selector.set_options(options)
                 selector.value = classes[0]
             for selector in self.query(ScenarioDangerSelect):
-                if selector.id.startswith("scenario-danger-class-"):
+                if selector.part == "class":
                     selector.set_options(options)
 
     def change_kit(self, genre: Genre, answer: str) -> str | None:
@@ -333,9 +330,9 @@ class GmApp(SessionActions, BaseApp):
     def add_danger(self) -> None:
         name_field = self.query_one("#new-danger-name", Input)
         name = name_field.value
-        danger_class = self.query_one("#danger-class", Select).value
-        difficulty = self.query_one("#difficulty", Select).value
-        standing = self.query_one("#danger-standing", Select).value
+        danger_class = self.chosen("#danger-class")
+        difficulty = self.chosen("#difficulty")
+        standing = self.chosen("#danger-standing")
         if not self.profile.has_standing:
             standing = None
         if self.act(lambda: self.game.add_danger(name, danger_class, difficulty, standing)):
@@ -353,10 +350,11 @@ class GmApp(SessionActions, BaseApp):
     ) -> tuple[DangerClass, Difficulty, Standing | None]:
         """The class, difficulty and standing chosen in the selects ``prefix-part-suffix``."""
         danger_class, difficulty, standing = (
-            self.query_one(f"#{prefix}-{part}{suffix}", Select).value
-            for part in ("class", "difficulty", "standing")
+            self.chosen(f"#{prefix}-{part}{suffix}") for part in ("class", "difficulty", "standing")
         )
-        return danger_class, difficulty, standing if self.profile.has_standing else None
+        if not self.profile.has_standing:
+            standing = None
+        return danger_class, difficulty, standing
 
     def import_scenario(self, choice: int | None = None) -> None:
         """Import from the Scenario file; a file of several asks which first."""
@@ -368,12 +366,12 @@ class GmApp(SessionActions, BaseApp):
                 Answer(f"scenario-{index}", title) for index, title in enumerate(asked.titles)
             ]
             self.push_screen(
-                Question(SCENARIO_CHOICE_QUESTION, [*answers, Answer(CANCEL, "Cancel")]),
+                Choice(SCENARIO_CHOICE_QUESTION, [*answers, Answer(CANCEL, "Cancel")]),
                 self.finish_import,
             )
 
-    def finish_import(self, answer: str) -> None:
-        if answer == CANCEL:
+    def finish_import(self, answer: str | None) -> None:
+        if answer is None or answer == CANCEL:
             self.feedback("Import cancelled; the scenario is unchanged.")
             return
         self.import_scenario(int(answer.removeprefix("scenario-")))
@@ -388,58 +386,58 @@ class GmApp(SessionActions, BaseApp):
                 self.finish_export_scenario,
             )
 
-    def finish_export_scenario(self, confirmed: bool) -> None:
+    def finish_export_scenario(self, confirmed: bool | None) -> None:
         if confirmed:
             self.export_scenario(overwrite=True)
         else:
             self.feedback("Export cancelled; existing file unchanged.")
 
     def start_scene(self) -> None:
-        index = self.query_one("#scenario-scene", Select).value
+        index = self.chosen("#scenario-scene")
         self.act(lambda: self.game.start_scene(index))
 
     def roll_on(self) -> None:
-        kind = self.query_one("#roll-on-list", Select).value
+        kind = self.chosen("#roll-on-list")
         self.act(lambda: self.game.roll_on(kind))
 
     def remove_danger(self, index: int) -> None:
         self.act(lambda: self.game.remove_danger(index))
 
     def commit_hits(self) -> None:
-        amount = self.query_one("#amount", Select).value
+        amount = self.chosen("#amount")
         self.act(lambda: self.game.commit_hits(amount))
 
     def raise_threshold(self) -> None:
-        amount = self.query_one("#amount", Select).value
+        amount = self.chosen("#amount")
         self.act(lambda: self.game.raise_threshold(amount))
 
     def task_strain(self) -> None:
-        complexity = self.query_one("#task", Select).value
-        mismatched = self.query_one("#mismatched", Select).value if self.profile.has_standing else 0
+        complexity = self.chosen("#task")
+        mismatched = self.chosen("#mismatched") if self.profile.has_standing else 0
         self.act(lambda: self.game.task_strain(complexity, mismatched))
 
     def spend_hits(self) -> None:
-        amount = self.query_one("#amount", Select).value
+        amount = self.chosen("#amount")
         self.act(lambda: self.game.spend_hits(amount))
 
     def task_done(self) -> None:
-        complexity = self.query_one("#task", Select).value
+        complexity = self.chosen("#task")
         self.act(lambda: self.game.task_done(complexity))
 
-    def select_changed(self, event: Select.Changed) -> None:  # maybe shorten this later
-        value = event.value
-        if event.select.id == "pc-count":
-            self.act(lambda: self.game.set_pc_count(value))
-        elif event.select.id == "revelation-count":
-            self.act(lambda: self.game.set_revelations(value))
-        elif event.select.id == "scenario-scene":
-            self.show_scene_start()
-        elif event.select.id == "acting":
-            self.act(lambda: self.game.choose_acting(None if value == STRONGEST else value))
-        elif isinstance(event.select, ScenarioDangerSelect):
-            index = event.select.index
-            kind = self.scenario_danger_kind("scenario-danger", f"-{index}")
-            self.act(lambda: self.game.change_scenario_danger(index, *kind))
+    def select_changed(self, event: Select.Changed) -> None:
+        select = event.select
+        handler = SELECTS.get(select.id or "") or SELECTS.get(type(select))
+        if handler is not None:
+            handler(self, select)
+
+    def choose_acting(self, select: Select) -> None:
+        value = select.selection
+        self.act(lambda: self.game.choose_acting(None if value == STRONGEST else value))
+
+    def change_scenario_danger(self, select: ScenarioDangerSelect) -> None:
+        index = select.index
+        kind = self.scenario_danger_kind("scenario-danger", f"-{index}")
+        self.act(lambda: self.game.change_scenario_danger(index, *kind))
 
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
         if event.checkbox.id == "hostile" and event.value == event.checkbox.value:
@@ -451,23 +449,34 @@ class GmApp(SessionActions, BaseApp):
         if isinstance(field, DangerName) and event.value == field.value:
             self.game.rename_danger(field.index, event.value)
 
-    def button_tables(self) -> ButtonTables:
+    def button_tables(self) -> ButtonTables["GmApp", GmGame]:
         return TYPED_BUTTONS, GAME_BUTTONS, APP_BUTTONS
 
-    def palette_commands(self) -> Sequence[PaletteCommand]:
+    def palette_commands(self) -> Sequence[PaletteCommand["GmApp"]]:
         return PALETTE_COMMANDS
 
 
 # The tables below name GmApp's methods, so they follow the class.
 
-TYPED_BUTTONS: dict[type[Button], Callable[[GmApp, Button], None]] = {
+# Selects by id, or else by type, and what changing one does.
+SELECTS: dict[str | type[Select], Callable[[GmApp, Any], object]] = {
+    "pc-count": lambda app, select: app.act(partial(app.game.set_pc_count, select.selection)),
+    "revelation-count": lambda app, select: app.act(
+        partial(app.game.set_revelations, select.selection)
+    ),
+    "scenario-scene": lambda app, select: app.show_scene_start(),
+    "acting": GmApp.choose_acting,
+    ScenarioDangerSelect: GmApp.change_scenario_danger,
+}
+
+TYPED_BUTTONS: dict[type[Button], Callable[[GmApp, Any], object]] = {
     RemoveDangerButton: lambda app, button: app.remove_danger(button.index),
     RemoveScenarioDangerButton: lambda app, button: app.act(
         lambda: app.game.remove_scenario_danger(button.index)
     ),
 }
 
-PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
+PALETTE_COMMANDS: tuple[PaletteCommand[GmApp], ...] = (
     ("Save session", "Save the game to the session file", GmApp.action_save_session),
     ("Load session", "Open a saved session", GmApp.action_load_session),
     (
@@ -479,7 +488,7 @@ PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
     ("Undo", "Take back the last change to the scene", lambda app: app.act(app.game.undo)),
 )
 
-APP_BUTTONS: dict[str, Callable[[GmApp], None]] = {
+APP_BUTTONS: dict[str, Callable[[GmApp], object]] = {
     "save-session": GmApp.action_save_session,
     "export-history": GmApp.action_export_history,
     "load-session": GmApp.action_load_session,

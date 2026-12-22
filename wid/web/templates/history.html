@@ -2,9 +2,12 @@
     <h2>History</h2>
     {% if statistics %}<p class="hint">{{ statistics }}</p>{% endif %}
     {% if history %}
-    <ol class="history" reversed>
+    <ol class="history" reversed start="{{ history_count }}">
       {% for entry in history %}<li><pre>{{ entry }}</pre></li>{% endfor %}
     </ol>
+    {% if history_count > history | length %}
+    <p class="hint">Showing the latest {{ history | length }} of {{ history_count }}. Export history or Download history has them all.</p>
+    {% endif %}
     {% else %}
     <p class="empty">Nothing has happened yet.</p>
     {% endif %}

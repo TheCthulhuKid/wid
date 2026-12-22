@@ -32,9 +32,9 @@ lists every die as *hit*, *miss* or *fumble* (green, yellow, red) with the total
 **Roll 1d6** (beside **Show log**) rolls a single die outside a test, for anything the game asks
 you to roll, and writes the result to the history.
 
-**Show log** (in the browser, the History list) shows the history, headed by how the dice have
-fallen so far: the number of tests, their hits, misses and fumbles as first rolled, and how often
-each pool size came up. Rerolls and bonuses are left out, so no die counts twice.
+**Show log** shows the history. In the browser it is the History list. At the top are the dice
+so far, counted as first rolled: how many tests, their hits, misses and fumbles, and how often
+each pool size came up. Rerolls and bonuses don't count, so no die is counted twice.
 
 **Copy result** (under the result) copies the attribute, each die and the totals as plain text,
 ready to paste into a chat. In the terminal it goes through the terminal's clipboard, which most
@@ -77,7 +77,8 @@ Every kit has the same screen. Each adds at most one thing:
 **Powers (Heckboy).** Every Heckboy has a **Reliable power** (+1 die, +1 strain) and an
 **Erratic power** (+2 dice, +2 strain). Type each power's name in its box. Tick **Use** beside one
 before rolling to use it: the pool grows and the strain is added to the tracker for you. Only one
-power can be used per roll, and **Use** unticks itself after the roll. After a Danger is
+power can be used per roll, and **Use** unticks itself after the roll. Once Defeat is marked,
+a power can no longer be used. After a Danger is
 overcome, choose its difficulty in **Danger** and press **Recover**: the strain Heckboy gives
 back for that difficulty is cleared from the tracker, and the history notes it. **Second Wind**
 beside **Take 1 wound** clears 2 of your newest strain, once per character; wounds, and strain
@@ -116,6 +117,10 @@ mistake. Each manifestation adds 1d6 to Depravity tests and takes 1d6 from Hospi
 the pool line shows; a test always rolls at least 1d6. At the third manifestation the character
 succumbs and becomes a Brute Danger for the GM.
 
+Once per scenario, a character with a manifestation can recover a wound. Press **Recover wound**
+to unmark your newest wound. The strain before it stays marked. **Wound recovered** is ticked
+then, so untick it when a new scenario starts.
+
 **Resources (This Isn't Happening).** Your pool starts at your Charity rank when the game starts
 and stays between 1 and 6. Press **−** or **+** when a task taxes it, a Danger depletes it, or
 you spend extra hits on it (after a roll with extra hits, the result panel reminds you). At 6,
@@ -127,7 +132,8 @@ press **Spend 6 Resources** and choose one effect; the pool then resets to your 
 - **Craft an item**: unlocks the **Crafted Item** line under **Items**, your third item. Name it
   and use it like the others. Press **Lose** if it is lost; that frees the slot to craft again.
 - **Recover 1d6 strain**: rolls the die and unmarks that much of your newest strain. Wounds,
-  and strain before a marked wound, stay marked.
+  and strain before a marked wound, stay marked. With no strain to clear it is refused, and
+  the Resources stay.
 
 After a Danger is overcome, choose its difficulty in **Danger** and press **Recover** to take
 the Resources the kit gives for it instead of healing; a full pool keeps what does not fit.
@@ -220,7 +226,9 @@ mode by itself.
 A scenario file looks like this. Each `# Title` starts a scenario, and each `### Name` with
 its *Difficulty Class* line is a Danger; the description follows its table, and **Notes:**
 holds your prep notes. A loadout table is optional, but one that differs from wid's is refused.
-A **Tasks** section is skipped, as wid works out task strain itself.
+A **Tasks** section is skipped, as wid works out task strain itself. A line you typed that the
+file would read as its own, such as `**Word**` alone, `---`, a `| table |` row or a `# Title`, is
+exported after a `\`, and importing takes the `\` off.
 
 ```markdown
 # The Night Ferry
@@ -340,16 +348,19 @@ The browser sheet has the same game controls as the terminal, with these differe
 - **Character** and **Session** are sections on one page instead of tabs, so there is no **C**
   or **S**.
 - Nothing folds: the strain tracker, the items and the history are always shown, so there is no
-  **T**, **I** or **Ctrl+L**.
+  **T**, **I** or **Ctrl+L**. The history lists the latest 50 entries. **Export history** and
+  **Download history** have them all.
 - The only keys of its own are **Ctrl+R** and **Enter** in a text box, which sends what you
-  typed. There is no **D** theme picker (the colours are below) and no **Ctrl+Q**: close the
-  tab instead.
+  typed. In **Session file**, Enter presses **Load session**. There is no **D** theme picker
+  (the colours are below) and no **Ctrl+Q**: close the tab instead.
 - The dice appear on the right (on a phone, straight after the options for the next test).
   **Repeat roll** or **Ctrl+R** rolls the last attribute again.
-- **Save session** and **Load session** use the **Session file** box. **Export history** writes the
-  Markdown to the **History file** box; **Download history** saves it through the browser.
-- **Download save** saves the game through the browser, and **Upload a save** opens a save you
-  pick, asking first if you would lose anything unsaved. Neither needs a path typed in.
+- The **Session** block has two groups of files. **Your browser** has **Download save**,
+  **Upload a save** and **Download history**, which need no path. Upload asks first if you would
+  lose anything unsaved.
+- **Files wid saves itself** has the **Session file** box, for **Save session** and **Load
+  session**, and the **History file** box, for **Export history**. Type a path on the computer
+  running wid.
 - **Preview** is a tick box above the notes: tick it to see them formatted, untick it to edit.
 - **Roll 1d6** sits beside **Repeat roll**.
 - At 6 Resources, choose an effect in **Spend 6 Resources on** and press **Spend**.
@@ -359,9 +370,9 @@ The browser sheet has the same game controls as the terminal, with these differe
   between Auto (your browser's setting), Light and Dark, and the browser remembers your choice.
   The highlights take the genre kit's colour, as in the terminal's "danger" theme.
 
-Games saved in the browser open in the terminal, and the other way round. If the page says to
-open wid from the address it printed, use the address shown in the window: it carries a key that
-changes every time wid starts.
+Games saved in the browser open in the terminal, and the other way round. The address wid
+prints works once, in the browser that opens it first. To play in another browser, or after
+closing the browser, stop wid and start it again. It offers back a game you hadn't saved.
 
 ## Keys
 
