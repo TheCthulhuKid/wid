@@ -75,14 +75,18 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         settings_path: Path | None = None,
         recovery_path: Path | None = None,
         open_path: str | None = None,
+        game: G | None = None,
     ):
+        if open_path is not None and game is not None:
+            raise ValueError("A path or a game may be given, not both")
         super().__init__()
         self.settings_path = settings_path
         self.settings = load_settings(settings_path)
         self.coloured_genre = Genre.CORE
         self.register_theme(danger_theme(self.coloured_genre))
         self.layout: dict[str, object] = {}
-        self.game = self.make_game(rng, recovery_path)
+        self.resumed = game is not None
+        self.game = game if game is not None else self.make_game(rng, recovery_path)
         self.open_path = open_path
         self.logged = 0
         self.pending_genre: Genre | None = None
@@ -159,6 +163,9 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.restore_theme()
         self.set_short_mode(self.size.height < SHORT_HEIGHT)
         self.restore_layout()
+        if self.resumed:
+            self.show_game()
+            return
         self.refresh_sheet()
         if self.open_path:
             message = self.game.open_file(self.open_path)
