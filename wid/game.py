@@ -69,8 +69,10 @@ class NextTest(Replaceable):
         )
 
 
-class Game(BaseGame):
+class Game(BaseGame[RollSession, SavedSession]):
     """The player's game: the character sheet, the options for the next test and its actions."""
+
+    save_model = SavedSession
 
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         super().__init__(rng=rng, recovery_path=recovery_path)

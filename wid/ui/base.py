@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 from pathlib import Path
 from random import Random
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual import on
 from textual.app import App, ComposeResult, SystemCommand
@@ -43,17 +43,18 @@ COMPACT_WIDTH = 112
 COMPACT_FOOTER_WIDTH = 90
 
 # A command in the palette: its title, its help text and the app method it runs.
-PaletteCommand = tuple[str, str, Callable[["BaseApp"], object]]
+type PaletteCommand[A] = tuple[str, str, Callable[[A], object]]
 # The three button tables of a screen: by widget type, by id for one game action, and by id
-# for the handlers that open a dialog or need more than one game call.
-ButtonTables = tuple[
-    dict[type[Button], Callable[["BaseApp", Button], None]],
-    dict[str, Callable[[BaseGame], str]],
-    dict[str, Callable[["BaseApp"], None]],
+# for the handlers that open a dialog or need more than one game call. A handler by type takes
+# that type's button, which a dict's type cannot say, hence the Any.
+type ButtonTables[A, G] = tuple[
+    dict[type[Button], Callable[[A, Any], object]],
+    dict[str, Callable[[G], str]],
+    dict[str, Callable[[A], object]],
 ]
 
 
-class BaseApp(App):
+class BaseApp[G: BaseGame[Any, Any]](App):
     """A terminal front end: widgets that show a game and pass the actions to it.
 
     A mode composes its own panels, copies what was typed into its game (``collect``), redraws
@@ -88,7 +89,7 @@ class BaseApp(App):
         self.typing: Timer | None = None
 
     @abstractmethod
-    def make_game(self, rng: Random | None, recovery_path: Path | None) -> BaseGame: ...
+    def make_game(self, rng: Random | None, recovery_path: Path | None) -> G: ...
 
     @property
     @abstractmethod
@@ -126,10 +127,19 @@ class BaseApp(App):
         """Change the kit as the kit question's ``answer`` asks; None keeps the current kit."""
 
     @abstractmethod
-    def button_tables(self) -> ButtonTables: ...
+    def button_tables(self) -> ButtonTables[Any, G]: ...
 
     @abstractmethod
-    def palette_commands(self) -> Sequence[PaletteCommand]: ...
+    def palette_commands(self) -> Sequence[PaletteCommand[Any]]: ...
+
+    # SessionActions defines both, and every app is one.
+    @abstractmethod
+    def offer_recovery(self) -> None: ...
+
+    @abstractmethod
+    def action_save_session(
+        self, overwrite: bool = False, then: Callable[[], None] | None = None
+    ) -> None: ...
 
     @property
     def history(self) -> list[HistoryEntry]:

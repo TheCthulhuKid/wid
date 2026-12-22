@@ -21,7 +21,7 @@ from wid.export import history_markdown
 from wid.history import HistoryEntry, history_statistics
 from wid.profiles import WiDProfile
 from wid.rolls import roll_d6
-from wid.sessions import NAME_MAX, CharacterDetails, Recovery, session_file_path
+from wid.sessions import NAME_MAX, CharacterDetails, Recovery, SaveFile, session_file_path
 from wid.storage import write_text
 
 
@@ -57,18 +57,18 @@ def reported(what: str) -> Iterator[None]:
         raise ValueError(f"Could not {what}: {player_message(error)}") from error
 
 
-class Before(NamedTuple):
+class Before[State](NamedTuple):
     """The game just before a change, and the change's name for "Undid the last ..."."""
 
     change: str
-    state: BaseModel
+    state: State
     # The names just after the change, to tell which the player typed since.
     names: dict[Any, str]
     # What ``options()`` held, for a change that resets them; None otherwise.
     options: Any
 
 
-class BaseGame(ABC):
+class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     """What every mode shares. A mode supplies its state (``state``, the names typed into it,
     ``restore``), what a save keeps (``snapshot``, ``saved_session``, ``parse_save``,
     ``take_over``) and the sheet an export lists."""
@@ -79,7 +79,7 @@ class BaseGame(ABC):
         self.name = ""
         self.path = ""
         self.notes = ""
-        self.undo_stack: list[Before] = []
+        self.undo_stack: list[Before[State]] = []
         # What the last save or load held, to tell whether anything has changed since.
         self.saved_snapshot: dict[str, object] | None = None
         # Where unsaved changes are kept in case wid closes; None keeps no copy (as in tests).
@@ -90,8 +90,13 @@ class BaseGame(ABC):
 
     @property
     @abstractmethod
-    def state(self) -> BaseModel:
+    def state(self) -> State:
         """The model Undo copies before a change and puts back after."""
+
+    @property
+    @abstractmethod
+    def save_model(self) -> type[Save]:
+        """The kind of save this mode writes and reads."""
 
     @property
     @abstractmethod
@@ -109,11 +114,11 @@ class BaseGame(ABC):
         return True
 
     @abstractmethod
-    def typed_names(self, state: BaseModel) -> dict[Any, str]:
+    def typed_names(self, state: State) -> dict[Any, str]:
         """The names the player types into ``state``, by slot, kept across an undo."""
 
     @abstractmethod
-    def restore(self, state: BaseModel, names: dict[Any, str], action: str) -> None:
+    def restore(self, state: State, names: dict[Any, str], action: str) -> None:
         """Put ``state`` back with ``names`` typed into it, and log ``action``."""
 
     def options(self) -> Any:
@@ -124,11 +129,11 @@ class BaseGame(ABC):
         """Put back what ``options`` kept; nothing, unless the mode has options."""
 
     @abstractmethod
-    def saved_session(self, name: str) -> BaseModel:
+    def saved_session(self, name: str) -> Save:
         """The game as a save file holds it, under ``name``."""
 
     @abstractmethod
-    def parse_save(self, text: str) -> BaseModel:
+    def parse_save(self, text: str) -> Save:
         """A save of this mode from its JSON; a ``ValueError`` says why one cannot be read."""
 
     @abstractmethod
@@ -180,19 +185,19 @@ class BaseGame(ABC):
         self.saved_snapshot = self.snapshot()
         return f"Saved {saved.name} to {path}."
 
-    def read_save(self, text: str) -> tuple[BaseModel, Path]:
+    def read_save(self, text: str) -> tuple[Save, Path]:
         """Read a session file without changing the game, so the player can confirm first."""
         with reported("load session"):
             path = session_file_path(text)
             contents = path.read_text(encoding="utf-8")
         return self.read_save_text(contents), path
 
-    def read_save_text(self, text: str) -> BaseModel:
+    def read_save_text(self, text: str) -> Save:
         """Read a save from its text, such as a file uploaded in the browser."""
         with reported("load session"):
             return self.parse_save(text)
 
-    def load(self, saved: BaseModel, path: Path | None) -> str:
+    def load(self, saved: Save, path: Path | None) -> str:
         """Take over ``saved``; ``path`` is the file it came from, None for an uploaded one."""
         self.take_over(saved)
         self.path = str(path) if path is not None else ""
@@ -214,7 +219,7 @@ class BaseGame(ABC):
         """The session file's name, or one made from the session name, for a download."""
         return self.file_name() or f"{self.name.strip() or 'session'}.json"
 
-    def take_over(self, saved: BaseModel) -> None:
+    def take_over(self, saved: Save) -> None:
         """Replace this game with ``saved``: the history, name and notes, with nothing to undo."""
         self.history = list(saved.history)
         self.name = saved.name
@@ -317,6 +322,8 @@ class BaseGame(ABC):
         with reported("restore the game"):
             text = self.recovery_path.read_text(encoding="utf-8")
             recovery = Recovery.read(text)
+            if not isinstance(recovery.game, self.save_model):
+                raise ValueError("The recovery copy holds the other mode's game.")
         self.take_over(recovery.game)
         self.name, self.path = recovery.name, recovery.path
         self.saved_snapshot = None

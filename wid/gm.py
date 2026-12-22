@@ -57,7 +57,9 @@ class GmState(FrozenModel):
     scenario: Scenario
 
 
-class GmGame(BaseGame):
+class GmGame(BaseGame[GmState, GmSave]):
+    save_model = GmSave
+
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         super().__init__(rng=rng, recovery_path=recovery_path)
         self.genre = Genre.CORE

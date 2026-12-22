@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from operator import attrgetter
 from pathlib import Path
 from random import Random
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
@@ -50,7 +50,7 @@ from wid.rolls import (
     StrainTracker,
 )
 from wid.sessions import CharacterDetails
-from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, BaseApp, ButtonTables, PaletteCommand
+from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, ButtonTables, PaletteCommand
 from wid.ui.dialogs import CANCEL, CONFIRM, Answer, ConfirmSessionAction, SpendResources
 from wid.ui.outcomes import dice_content, summary_content
 from wid.ui.sessions import SessionActions
@@ -103,7 +103,7 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
 }
 
 
-class RollerApp(SessionActions, BaseApp):
+class RollerApp(SessionActions[Game]):
     """The player's terminal screen: the character sheet, with the rolls on the right."""
 
     KIT_QUESTION = NEW_GAME_QUESTION
@@ -513,10 +513,10 @@ class RollerApp(SessionActions, BaseApp):
     def on_standing_track_moved(self, event: StandingTrack.Moved) -> None:
         self.act(lambda: self.game.set_standing(event.standing))
 
-    def button_tables(self) -> ButtonTables:
+    def button_tables(self) -> ButtonTables["RollerApp", Game]:
         return TYPED_BUTTONS, GAME_BUTTONS, APP_BUTTONS
 
-    def palette_commands(self) -> Sequence[PaletteCommand]:
+    def palette_commands(self) -> Sequence[PaletteCommand["RollerApp"]]:
         return PALETTE_COMMANDS
 
     def copy_result(self) -> None:
@@ -588,7 +588,7 @@ class RollerApp(SessionActions, BaseApp):
 # The tables below name RollerApp's methods, so they follow the class.
 
 # Checkboxes by id, or else by type, and what changing one does.
-CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Checkbox], None]] = {
+CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Any], object]] = {
     StrainBox: RollerApp.mark_strain_box,
     PowerToggle: RollerApp.use_power,
     "assisted": lambda app, checkbox: app.options_changed(),
@@ -610,7 +610,7 @@ NAME_FIELDS: dict[
 }
 
 # Buttons that stand for one slot of the sheet, by type.
-TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Button], None]] = {
+TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Any], object]] = {
     AttributeRollButton: lambda app, button: app.action_roll_attribute(button.index),
     BonusButton: lambda app, button: app.apply_bonus(button.kind),
     TechUseButton: lambda app, button: app.apply_tech(button.index),
@@ -619,7 +619,7 @@ TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Button], None]] = {
 }
 
 # The game's actions in the command palette, beside the buttons that run the same handlers.
-PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
+PALETTE_COMMANDS: tuple[PaletteCommand[RollerApp], ...] = (
     ("Save session", "Save the game to the session file", RollerApp.action_save_session),
     ("Load session", "Open a saved session", RollerApp.action_load_session),
     (
@@ -633,7 +633,7 @@ PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
 )
 
 # The other buttons, by id, that open a dialog or need more than one game call.
-APP_BUTTONS: dict[str, Callable[[RollerApp], None]] = {
+APP_BUTTONS: dict[str, Callable[[RollerApp], object]] = {
     "copy-result": RollerApp.copy_result,
     "save-session": RollerApp.action_save_session,
     "export-history": RollerApp.action_export_history,

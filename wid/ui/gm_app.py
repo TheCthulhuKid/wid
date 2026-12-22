@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator, Sequence
 from functools import partial
 from pathlib import Path
 from random import Random
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
@@ -54,7 +54,7 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import ChooseScenario
-from wid.ui.base import BaseApp, ButtonTables, PaletteCommand
+from wid.ui.base import ButtonTables, PaletteCommand
 from wid.ui.dialogs import CANCEL, Answer, Choice, ConfirmSessionAction
 from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
@@ -89,7 +89,7 @@ GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
 }
 
 
-class GmApp(SessionActions, BaseApp):
+class GmApp(SessionActions[GmGame]):
     KIT_QUESTION = GM_KIT_QUESTION
     KIT_ANSWERS = (
         Answer(KEEP_SCENE, "Keep scene", "warning"),
@@ -444,17 +444,17 @@ class GmApp(SessionActions, BaseApp):
         if isinstance(field, DangerName) and event.value == field.value:
             self.game.rename_danger(field.index, event.value)
 
-    def button_tables(self) -> ButtonTables:
+    def button_tables(self) -> ButtonTables["GmApp", GmGame]:
         return TYPED_BUTTONS, GAME_BUTTONS, APP_BUTTONS
 
-    def palette_commands(self) -> Sequence[PaletteCommand]:
+    def palette_commands(self) -> Sequence[PaletteCommand["GmApp"]]:
         return PALETTE_COMMANDS
 
 
 # The tables below name GmApp's methods, so they follow the class.
 
 # Selects by id, or else by type, and what changing one does.
-SELECTS: dict[str | type[Select], Callable[[GmApp, Select], None]] = {
+SELECTS: dict[str | type[Select], Callable[[GmApp, Any], object]] = {
     "pc-count": lambda app, select: app.act(partial(app.game.set_pc_count, select.value)),
     "revelation-count": lambda app, select: app.act(
         partial(app.game.set_revelations, select.value)
@@ -464,14 +464,14 @@ SELECTS: dict[str | type[Select], Callable[[GmApp, Select], None]] = {
     ScenarioDangerSelect: GmApp.change_scenario_danger,
 }
 
-TYPED_BUTTONS: dict[type[Button], Callable[[GmApp, Button], None]] = {
+TYPED_BUTTONS: dict[type[Button], Callable[[GmApp, Any], object]] = {
     RemoveDangerButton: lambda app, button: app.remove_danger(button.index),
     RemoveScenarioDangerButton: lambda app, button: app.act(
         lambda: app.game.remove_scenario_danger(button.index)
     ),
 }
 
-PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
+PALETTE_COMMANDS: tuple[PaletteCommand[GmApp], ...] = (
     ("Save session", "Save the game to the session file", GmApp.action_save_session),
     ("Load session", "Open a saved session", GmApp.action_load_session),
     (
@@ -483,7 +483,7 @@ PALETTE_COMMANDS: tuple[PaletteCommand, ...] = (
     ("Undo", "Take back the last change to the scene", lambda app: app.act(app.game.undo)),
 )
 
-APP_BUTTONS: dict[str, Callable[[GmApp], None]] = {
+APP_BUTTONS: dict[str, Callable[[GmApp], object]] = {
     "save-session": GmApp.action_save_session,
     "export-history": GmApp.action_export_history,
     "load-session": GmApp.action_load_session,

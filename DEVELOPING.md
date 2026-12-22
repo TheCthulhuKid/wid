@@ -119,7 +119,7 @@ wid/
 │   ├── base.py         # What both Textual screens share: theme, feedback, act, log, kit question
 │   ├── app.py          # The player's screen: shows the sheet, passes actions to the game
 │   ├── gm_app.py       # The GM's screen: the scene and the activations
-│   ├── sessions.py     # Save, load, export, quit and recovery dialogs, mixed into both apps
+│   ├── sessions.py     # Save, load, export, quit and recovery dialogs, which both apps build on
 │   ├── widgets.py      # Character, options, session, result and scene widgets
 │   ├── dialogs.py      # Questions with any number of answers, and the path prompts
 │   ├── outcomes.py     # Hit, miss, and fumble colours that stay readable in any theme

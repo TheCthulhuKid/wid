@@ -20,7 +20,7 @@ import re
 import secrets
 from collections.abc import Callable
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -50,16 +50,16 @@ COLOUR_VARIABLES = {scheme: css_variables(scheme) for scheme in COLOURS} | {"kit
 TEMPLATES = Jinja2Templates(directory=HERE / "templates")
 
 
-class Mode(NamedTuple):
+class Mode[G](NamedTuple):
     """A page: its template, its action table, and how it reads and shows its game."""
 
     template: str
-    actions: dict[str, Callable[[BaseGame, SheetForm], str]]
-    collect: Callable[[BaseGame, SheetForm], None]
+    actions: dict[str, Callable[[G, SheetForm], str]]
+    collect: Callable[[G, SheetForm], None]
     context: Callable[..., dict[str, object]]
 
 
-MODES = {
+MODES: dict[type[BaseGame[Any, Any]], Mode[Any]] = {
     Game: Mode("sheet.html", ACTIONS, collect, sheet_context),
     GmGame: Mode("gm.html", GM_ACTIONS, collect_gm, gm_context),
 }

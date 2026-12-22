@@ -3,7 +3,7 @@ import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any, ClassVar, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self, overload
 
 from pydantic import (
     BaseModel,
@@ -116,6 +116,11 @@ SessionName = Annotated[
 
 class SaveFile(FrozenModel):
     upgrades: ClassVar[Upgrades]
+    # Each kind of save declares these itself, so a save file's keys keep their order.
+    if TYPE_CHECKING:
+        name: str
+        notes: str
+        history: tuple[HistoryEntry, ...]
 
     @model_validator(mode="before")
     @classmethod
@@ -318,6 +323,10 @@ def file_kind(path: str) -> str | None:
         return None
 
 
+@overload
+def parse_save(text: str, kind: Literal["player"]) -> SavedSession: ...
+@overload
+def parse_save(text: str, kind: Literal["gm"]) -> GmSave: ...
 def parse_save(text: str, kind: str) -> SavedSession | GmSave:
     """A save of ``kind`` from its JSON; a file of the other mode says which flag opens it."""
     found = SaveHeader.model_validate_json(text).kind

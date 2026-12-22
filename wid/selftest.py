@@ -10,6 +10,7 @@ import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from random import Random
+from typing import Any
 
 import uvicorn
 from textual.pilot import Pilot
@@ -25,7 +26,7 @@ from wid.ui.gm_app import GmApp
 from wid.web.app import create_app, token_cookie
 from wid.web.server import HOST, listening_socket
 
-Check = Callable[[BaseApp, Pilot, Path], Awaitable[None]]
+type Check[A] = Callable[[A, Pilot, Path], Awaitable[None]]
 
 
 def require(condition: object, message: str) -> None:
@@ -154,7 +155,7 @@ async def check_gm_page(app: BaseApp, pilot: Pilot, folder: Path) -> None:
 
 
 # The checks of the player's screen, then the GM's, each run in one headless app.
-CHECKS: tuple[tuple[str, Check], ...] = (
+CHECKS: tuple[tuple[str, Check[RollerApp]], ...] = (
     ("start screen and stylesheet", check_screen),
     ("start a game and roll", check_roll),
     ("keyboard shortcuts", check_shortcuts),
@@ -163,11 +164,11 @@ CHECKS: tuple[tuple[str, Check], ...] = (
     ("history export", check_export),
     ("browser version served", check_browser),
 )
-GM_CHECKS: tuple[tuple[str, Check], ...] = (
+GM_CHECKS: tuple[tuple[str, Check[GmApp]], ...] = (
     ("GM screen activates a Danger", check_gm_activation),
     ("GM page served", check_gm_page),
 )
-SUITES: tuple[tuple[type[BaseApp], tuple[tuple[str, Check], ...]], ...] = (
+SUITES: tuple[tuple[type[BaseApp[Any]], tuple[tuple[str, Check[Any]], ...]], ...] = (
     (RollerApp, CHECKS),
     (GmApp, GM_CHECKS),
 )
