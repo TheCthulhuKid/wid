@@ -93,7 +93,8 @@ def run(exe: str) -> int:
     with tempfile.TemporaryDirectory(prefix="wid-smoke-") as appdata:
         env = {key: value for key, value in os.environ.items() if key != "XDG_CONFIG_HOME"}
         env["APPDATA"] = appdata
-        terminal = Terminal([exe], env)
+        # The keys below are for the terminal, and wid opens the browser unless told otherwise.
+        terminal = Terminal([exe, "--no-web"], env)
 
         step("the start screen appears", terminal.wait_for("Start game"), terminal.text()[-300:])
 

@@ -20,7 +20,7 @@ def port_number(text: str) -> int:
     return port
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="wid", description="A dice roller for We're in Danger, in the terminal or a browser."
     )
@@ -38,18 +38,24 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument(
         "--web",
-        action="store_true",
-        help="play in a web browser on this computer instead of the terminal",
+        default=True,
+        action=argparse.BooleanOptionalAction,
+        help="play in the browser (the default); --no-web plays in the terminal",
     )
     parser.add_argument(
-        "--port", type=port_number, help="with --web: the port (default 8765, or any free one)"
+        "--port", type=port_number, help="in the browser: the port (default 8765, or any free one)"
     )
     parser.add_argument(
-        "--no-browser", action="store_true", help="with --web: only print the address to open"
+        "--no-browser", action="store_true", help="in the browser: only print the address to open"
     )
-    arguments = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    arg_parser = _build_parser()
+    arguments = arg_parser.parse_args(argv)
     if (arguments.port is not None or arguments.no_browser) and not arguments.web:
-        parser.error("--port and --no-browser need --web")
+        arg_parser.error("--port and --no-browser are for the browser, so leave out --no-web")
     if arguments.self_test:
         from wid.selftest import run_self_test
 
