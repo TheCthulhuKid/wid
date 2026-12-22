@@ -2,6 +2,7 @@
 right."""
 
 from collections.abc import Callable, Iterator, Sequence
+from functools import partial
 from pathlib import Path
 from random import Random
 from typing import ClassVar
@@ -312,7 +313,7 @@ class GmApp(SessionActions, BaseApp):
                 selector.set_options(options)
                 selector.value = classes[0]
             for selector in self.query(ScenarioDangerSelect):
-                if selector.id.startswith("scenario-danger-class-"):
+                if selector.part == "class":
                     selector.set_options(options)
 
     def change_kit(self, genre: Genre, answer: str) -> str | None:
@@ -420,20 +421,20 @@ class GmApp(SessionActions, BaseApp):
         complexity = self.query_one("#task", Select).value
         self.act(lambda: self.game.task_done(complexity))
 
-    def select_changed(self, event: Select.Changed) -> None:  # maybe shorten this later
-        value = event.value
-        if event.select.id == "pc-count":
-            self.act(lambda: self.game.set_pc_count(value))
-        elif event.select.id == "revelation-count":
-            self.act(lambda: self.game.set_revelations(value))
-        elif event.select.id == "scenario-scene":
-            self.show_scene_start()
-        elif event.select.id == "acting":
-            self.act(lambda: self.game.choose_acting(None if value == STRONGEST else value))
-        elif isinstance(event.select, ScenarioDangerSelect):
-            index = event.select.index
-            kind = self.scenario_danger_kind("scenario-danger", f"-{index}")
-            self.act(lambda: self.game.change_scenario_danger(index, *kind))
+    def select_changed(self, event: Select.Changed) -> None:
+        select = event.select
+        handler = SELECTS.get(select.id) or SELECTS.get(type(select))
+        if handler is not None:
+            handler(self, select)
+
+    def choose_acting(self, select: Select) -> None:
+        value = select.value
+        self.act(lambda: self.game.choose_acting(None if value == STRONGEST else value))
+
+    def change_scenario_danger(self, select: ScenarioDangerSelect) -> None:
+        index = select.index
+        kind = self.scenario_danger_kind("scenario-danger", f"-{index}")
+        self.act(lambda: self.game.change_scenario_danger(index, *kind))
 
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
         if event.checkbox.id == "hostile" and event.value == event.checkbox.value:
@@ -453,6 +454,17 @@ class GmApp(SessionActions, BaseApp):
 
 
 # The tables below name GmApp's methods, so they follow the class.
+
+# Selects by id, or else by type, and what changing one does.
+SELECTS: dict[str | type[Select], Callable[[GmApp, Select], None]] = {
+    "pc-count": lambda app, select: app.act(partial(app.game.set_pc_count, select.value)),
+    "revelation-count": lambda app, select: app.act(
+        partial(app.game.set_revelations, select.value)
+    ),
+    "scenario-scene": lambda app, select: app.show_scene_start(),
+    "acting": GmApp.choose_acting,
+    ScenarioDangerSelect: GmApp.change_scenario_danger,
+}
 
 TYPED_BUTTONS: dict[type[Button], Callable[[GmApp, Button], None]] = {
     RemoveDangerButton: lambda app, button: app.remove_danger(button.index),

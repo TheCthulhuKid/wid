@@ -742,6 +742,7 @@ class ScenarioDangerSelect(Select):
             **kwargs,
         )
         self.index = index
+        self.part = part
 
 
 class RemoveScenarioDangerButton(Button):
