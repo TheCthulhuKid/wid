@@ -1,6 +1,7 @@
 """Plain-text renderings of the game, shared by every front end and the history log."""
 
 from collections.abc import Callable
+from typing import Literal
 
 from wid.dangers import (
     BARRICADE_MAX,
@@ -117,7 +118,7 @@ def attribute_label(result: RollResult) -> str:
     return f"{result.request.attribute} (rank {result.request.attribute_rank})"
 
 
-def resources_line(
+def costs_line(
     result: RollResult,
     *,
     total_strain: int,
@@ -125,8 +126,7 @@ def resources_line(
     tech_pieces: tuple[TechPiece, ...] | None,
     charged: bool = True,
 ) -> str:
-    """What the test cost, with session totals, for the kits that count it. ``charged`` is
-    False for a bonus that changed a test already paid for, so it cost nothing."""
+    """The test's strain, Corruption and Tech left. A bonus on a paid test isn't ``charged``."""
     profile = PROFILES[result.request.profile_id]
     parts = []
     if profile.has_powers:
@@ -254,8 +254,7 @@ def recovery_decline(opened: bool) -> str:
     return "Keep the opened game" if opened else "Start fresh"
 
 
-def replace_question(kind: str, path: object) -> str:
-    """Asked before writing over a file: ``kind`` is "save" or "file"."""
+def replace_question(kind: Literal["save", "file"], path: object) -> str:
     return f"Replace the existing {kind} at {path}?"
 
 
@@ -283,7 +282,7 @@ def strain_box_name(index: int) -> str:
 def strain_counts(tracker: StrainTracker) -> str:
     """Marked strain and wounds, such as ``3 strain, 1 wound``; Defeat is added when marked."""
     wounds = sum(tracker.boxes[ending] for ending in STRAIN_ENDINGS[:-1])
-    strain = sum(tracker.boxes) - wounds - tracker.defeated
+    strain = sum(tracker.boxes) - wounds - int(tracker.defeated)
     text = f"{strain} strain, {counted(wounds, 'wound', 'wounds')}"
     return f"{text} — Defeat" if tracker.defeated else text
 
@@ -319,8 +318,7 @@ def resources_notice(amount: int, pool: int) -> str:
 
 
 def resources_gained(gained: int, wanted: int, pool: int) -> str:
-    """A gain the pool may have cut short, such as ``Resources +1: 6 in the pool. The pool
-    holds at most 6.``"""
+    """A Resources gain, saying so when the full pool cut it short."""
     text = resources_notice(gained, pool)
     return f"{text} The pool holds at most {RESOURCES_MAX}." if gained < wanted else text
 
@@ -331,8 +329,7 @@ def recovery_notice(difficulty: Difficulty, change: str) -> str:
 
 
 def corruption_status(session: RollSession, names: str = "") -> str:
-    """Oldheart's Corruption and manifestation count, with ``names`` after the count when given,
-    and whether the character succumbed."""
+    """Oldheart's Corruption and manifestations, with ``names`` if given, and any succumbing."""
     status = (
         f"Corruption {session.total_corruption} — {len(session.manifestations)} of "
         f"{MANIFESTATION_LIMIT} manifestations"
@@ -347,14 +344,15 @@ def corruption_status(session: RollSession, names: str = "") -> str:
 def pool_line(request: RollRequest) -> str:
     """The dice the next test rolls and why, such as ``Pool: 4d6 — hits on 5+``."""
     text = f"Pool: {request.pool_size}d6 — hits on {request.hit_threshold}+"
-    if request.resource_die:
-        text += " (includes the Resources die)"
-    attributes = PROFILES[request.profile_id].attributes
-    if note := manifestation_note(attributes, request.manifestations):
-        text += f" ({note}; never below 1d6)"
-    if extra := extra_hits_text(request.extra_hits):
-        text += f" ({extra})"
-    return text
+    manifestations = manifestation_note(
+        PROFILES[request.profile_id].attributes, request.manifestations
+    )
+    notes = (
+        "includes the Resources die" if request.resource_die else "",
+        f"{manifestations}; never below 1d6" if manifestations else "",
+        extra_hits_text(request.extra_hits),
+    )
+    return text + "".join(f" ({note})" for note in notes if note)
 
 
 def tech_starting_line(tech: TechState | None) -> str:
@@ -443,7 +441,7 @@ def sheet_lines(session: RollSession) -> list[str]:
     return [text for line in SHEET_LINES if (text := line(session))]
 
 
-# The GM's scene. The rules behind these numbers are the book's.
+# The GM's screens.
 NO_DANGER_HINT = "Add a Danger to start the scene."
 NO_ACTIVATION_HINT = "Activate the Danger to see its roll here."
 SCENARIO_LIST_LABELS = {
@@ -492,17 +490,17 @@ def scene_summary(scene: Scene) -> str:
     """The combined threshold, what is raised and committed, and the strongest Danger's hits."""
     if not scene.dangers:
         return NO_DANGER_HINT
-    text = f"Threshold {scene.threshold}"
-    if scene.raised:
-        text += f" (raised {scene.raised})"
-    text += f", progress {scene.progress} — {hits_text(scene.hits_to_pass)}"
-    if scene.overcome:
-        text += ". Overcome"
-    if scene.hostile:
-        text += ". Dangers fight each other"
-    if scene.barricade:
-        text += f". {barricade_text(scene.barricade)}"
-    return text
+    raised = f" (raised {scene.raised})" if scene.raised else ""
+    endings = {
+        "Overcome": scene.overcome,
+        "Dangers fight each other": scene.hostile,
+        barricade_text(scene.barricade): scene.barricade,
+    }
+    return (
+        f"Threshold {scene.threshold}{raised}, progress {scene.progress} — "
+        f"{hits_text(scene.hits_to_pass)}"
+        + "".join(f". {ending}" for ending, shown in endings.items() if shown)
+    )
 
 
 def barricade_text(strength: int) -> str:
@@ -518,8 +516,7 @@ def revelations_line(scene: Scene) -> str:
 
 
 def task_strain_line(complexity: Complexity, pc_count: int, mismatched: int = 0) -> str:
-    """History line for a task, such as ``Medium task: 8 strain for 4 PCs to share.``; in Ball
-    Season, ``mismatched`` PCs of another standing than the task's add 1 each."""
+    """A task's history line. In Ball Season each ``mismatched`` PC adds 1 strain."""
     base = complexity.strain_total(pc_count)
     text = f"{complexity.label} task: {base + mismatched} strain for {pc_count} PCs to share"
     if mismatched:
@@ -533,8 +530,7 @@ def danger_title(danger: Danger, index: int) -> str:
 
 
 def scenario_line(scenario: Scenario) -> str:
-    """The scenario for an export's sheet, such as ``Scenario: Night Ferry — Colossus (Mega
-    Titan)``."""
+    """The scenario for an export, such as ``Scenario: Night Ferry — Colossus (Mega Titan)``."""
     text = f"Scenario: {one_line(scenario.title) or 'Untitled'}"
     if scenario.dangers:
         titles = (danger_title(danger, index) for index, danger in enumerate(scenario.dangers))
@@ -543,8 +539,7 @@ def scenario_line(scenario: Scenario) -> str:
 
 
 def scene_record(scene: Scene, end: SceneEnd) -> str:
-    """History entry for a scene that ended, such as ``Scene ended: The Lantern Man (Heavy
-    Brute), progress 8 of 8.``, with the scene's notes below."""
+    """History entry for a scene that ended, with the scene's notes below."""
     titles = ", ".join(danger_title(danger, index) for index, danger in enumerate(scene.dangers))
     text = f"Scene {end}: {titles}, progress {scene.progress} of {scene.threshold}."
     if end == SceneEnd.LOST:

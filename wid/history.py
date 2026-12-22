@@ -8,9 +8,9 @@ from pydantic import model_validator
 
 from wid.formatting import (
     check_summary,
+    costs_line,
     counted,
     describe_dice,
-    resources_line,
     roll_line,
     summarize,
 )
@@ -64,7 +64,7 @@ class HistoryEntry(FrozenModel):
         if request.manifestation_dice:
             text += f"Manifestations: {request.manifestation_dice:+d}d6\n"
         text += f"{describe_dice(result)}\n{summarize(result)}"
-        costs = resources_line(
+        costs = costs_line(
             result,
             total_strain=self.total_strain,
             total_corruption=self.total_corruption,

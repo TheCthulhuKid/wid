@@ -43,6 +43,7 @@ from wid.formatting import (
     barricade_text,
     class_reference_rows,
     corruption_status,
+    costs_line,
     danger_summary,
     danger_title,
     difficulty_reference_rows,
@@ -50,7 +51,6 @@ from wid.formatting import (
     loadout_heading,
     loadout_rows,
     pool_line,
-    resources_line,
     resources_reminder,
     result_text,
     revelations_line,
@@ -226,7 +226,7 @@ def sheet_context(
     result = session.current_result
     resources = ""
     if result is not None:
-        resources = resources_line(
+        resources = costs_line(
             result,
             total_strain=session.total_strain,
             total_corruption=session.total_corruption,

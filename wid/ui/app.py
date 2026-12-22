@@ -27,8 +27,8 @@ from wid.formatting import (
     RANKS_HINT,
     attribute_label,
     corruption_status,
+    costs_line,
     pool_line,
-    resources_line,
     resources_reminder,
     result_text,
     strain_status,
@@ -561,7 +561,7 @@ class RollerApp(SessionActions, BaseApp):
         self.query_one("#dice", Static).update(dice_content(result, variables))
         self.query_one("#summary", Static).update(summary_content(result, variables))
         self.query_one("#tested-attribute", Static).update(attribute_label(result))
-        costs = resources_line(
+        costs = costs_line(
             result,
             total_strain=self.session.total_strain,
             total_corruption=self.session.total_corruption,
