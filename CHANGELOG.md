@@ -5,6 +5,8 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - In the browser, **Switch to the GM** and **Switch to the player** go between the character sheet
