@@ -145,8 +145,9 @@ document.addEventListener("click", async (event) => {
   following = false;
 });
 
+// Whether wid answered. A request already waiting carries the same fields, so that counts too.
 async function keepTyped() {
-  if (pending) return;
+  if (pending) return true;
   try {
     const response = await fetch("/typed", {
       method: "POST",
@@ -157,12 +158,30 @@ async function keepTyped() {
     if (text) feedback(text);
   } catch {
     feedback(STOPPED);
+    return false;
   }
+  return true;
 }
+
+// The link to the other page: wid keeps this game while the other is shown, so what was typed
+// goes first and the page does not ask before leaving.
+let leaving = false;
+document.addEventListener("click", async (event) => {
+  const link = event.target.closest("a[data-switch]");
+  if (!link || !sheet().contains(link)) return;
+  event.preventDefault();
+  if (typed) {
+    clearTimeout(typing);
+    if (!(await keepTyped())) return;
+  }
+  leaving = true;
+  location.assign(link.href);
+});
 
 // Closing or reloading the page asks first while something would be lost, as Ctrl+Q does in
 // the terminal.
 window.addEventListener("beforeunload", (event) => {
+  if (leaving) return;
   if (sheet().dataset.unsaved === undefined && !typed) return;
   event.preventDefault();
   event.returnValue = "";

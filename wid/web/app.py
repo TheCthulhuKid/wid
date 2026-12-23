@@ -112,9 +112,10 @@ def render(
     preview: bool = False,
     ask: NeedsConfirmation | None = None,
     export_path: str = "",
+    other_page: str = "",
 ) -> Response:
     context = mode.context(game, message, preview=preview, ask=ask, export_path=export_path)
-    return TEMPLATES.TemplateResponse(request, template, context | COLOUR_VARIABLES)
+    return TEMPLATES.TemplateResponse(request, template, context | COLOUR_VARIABLES | {"other_page": other_page})
 
 
 def create_app(
@@ -144,6 +145,11 @@ def create_app(
             except (ValueError, KeyError):
                 raise HTTPException(400, "Unknown role.") from None
         return picked, MODES[type(picked)]
+
+    def other_page(shown: BaseGame[Any, Any]) -> str:
+        if shown.role.other not in games:
+            return ""
+        return PAGES[shown.role.other]
 
     def refused() -> Response:
         return PlainTextResponse(ADDRESS_USED if opened else OPEN_FROM_ADDRESS, 403)
@@ -195,6 +201,7 @@ def create_app(
                     shown,
                     message,
                     ask=recovery_question(shown),
+                    other_page=other_page(shown),
                 )
 
         return page
@@ -245,6 +252,7 @@ def create_app(
                 preview=preview,
                 ask=ask,
                 export_path=export_path,
+                other_page=other_page(shown),
             )
 
     @app.get("/history.md")

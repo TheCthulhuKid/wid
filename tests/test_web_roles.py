@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from helpers import act
+from helpers import act, browser
 
 from wid.game import Game
 from wid.gm import GmGame
@@ -37,3 +37,12 @@ def test_gm_downloads_come_from_the_gm_game():
 
     assert client.get("/session.json?role=gm").json()["kind"] == "gm"
     assert "Bear" in client.get("/scenario.md").text
+
+
+def test_each_page_links_to_the_other_when_both_games_are_held():
+    client, _, _ = both_roles()
+
+    assert 'href="/gm"' in client.get("/").text
+    assert 'href="/"' in client.get("/gm").text
+    assert 'href="/gm"' in act(client, "update", role="player").text
+    assert 'href="/gm"' not in browser(Game()).get("/").text

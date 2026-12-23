@@ -50,7 +50,7 @@ body {
   align-items: center;
 }
 
-.theme-toggle {
+.theme-toggle, .switch-page {
   color: var(--band-ink);
   border-color: var(--band-ink);
 }
