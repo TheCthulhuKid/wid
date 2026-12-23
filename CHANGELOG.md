@@ -7,12 +7,16 @@ What changed in each release of wid, newest first. The format follows
 
 ### Added
 
+- In the browser, **Switch to the GM** and **Switch to the player** go between the character sheet
+  and the GM's page. Both games stay open while wid runs, and the two pages work side by side in
+  two tabs. `wid --gm` still starts on the GM's page.
 - In the terminal, **G** switches between the player's screen and the GM's, and so does a command
   under **Ctrl+P**. Both games stay open until you quit. **Ctrl+Q** asks first when either has
   unsaved changes, and says which screen they are on.
 
 ### Changed
 
+- The question about a game left unsaved comes once per start, not each time the page is loaded.
 - wid opens in your browser. Start it with `wid --no-web` to play in the terminal. `--web` still
   works, so an old shortcut does too.
 

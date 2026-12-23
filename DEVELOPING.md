@@ -197,7 +197,9 @@ and `gm.html` shares the band, the session block, the history and the question d
 `sheet.html` through includes. One run serves both games: `serve` builds the two and
 `create_app` gives each its page (`PAGES`: the player's at `/`, the GM's at `/gm`). Each page
 sends its `role` in a hidden field, and the two download links carry it as `?role=`, so a
-request reaches its own game with both pages open in two tabs. Every web
+request reaches its own game with both pages open in two tabs. The band links to the other page
+(`other_page`); `sheet.js` sends what was typed before following it and skips the leave warning,
+as the game stays in wid. Each page offers its recovery copy on its first load only. Every web
 request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
 address is first opened (the address works once), and, for actions, the `HX-Request` header
 that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named

@@ -11,8 +11,9 @@ Start with the [how-to](HOWTO.md). It covers everything from your first roll to 
 wid opens in your browser, and nothing leaves your computer. `wid --no-web` runs it in a
 terminal instead.
 
-For the Game Master, `wid --gm` works out a Danger's threshold and loadout from its class and
-difficulty. `wid --no-web --gm` does the same in a terminal, where **G** switches between the player's
+For the Game Master, the GM's page works out a Danger's threshold and loadout from its class and
+difficulty. **Switch to the GM** on the character sheet opens it, and `wid --gm` starts there.
+`wid --no-web --gm` does the same in a terminal, where **G** switches between the player's
 screen and the GM's.
 
 ## Get it (Windows)

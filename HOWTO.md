@@ -19,6 +19,10 @@ in it, or close it, when you are done. Nothing outside this computer can reach t
 
 To carry on with a saved game, see [Saving and loading](#saving-and-loading).
 
+**Switch to the GM**, in the title band, opens the GM's page, and **Switch to the player** there
+brings you back. Both games stay open while wid runs, each with its own saves, so you can also
+keep the two pages in two tabs. See [GM mode](#gm-mode).
+
 ## Rolling
 
 Set the options under **Next test**, then press **Roll**:
@@ -236,7 +240,8 @@ empty game and says why.
 While a game has unsaved changes, wid keeps a recovery copy of it beside its settings. What
 you type reaches the copy a few seconds after you stop.
 
-The next time wid starts, it asks whether to **Restore** that game or **Start fresh**. If you
+The next time wid starts, it asks whether to **Restore** that game or **Start fresh**. It asks
+once, the first time you open that game's page. If you
 named a save to open, the second button is **Keep the opened game**. A restored game still
 needs saving. **Start fresh** keeps the copy until the new game has something to lose.
 
@@ -256,7 +261,8 @@ Two games running at once share the one copy, so it holds whichever changed last
 
 ## GM mode
 
-`wid --gm` is for whoever runs the game. From a release download that is `.\wid.exe --gm` on
+The GM's page is for whoever runs the game. Press **Switch to the GM** on the character sheet, or
+start wid on it with `wid --gm`. From a release download that is `.\wid.exe --gm` on
 Windows, or `./wid --gm` on Linux and macOS. A GM save opens in this mode without the flag, as
 in `wid scene.json`.
 
