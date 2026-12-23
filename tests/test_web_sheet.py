@@ -106,7 +106,7 @@ def test_bad_fields_are_refused_without_breaking_the_page_or_losing_typing():
 def test_the_gm_page_runs_a_scene_and_refuses_a_player_save():
     game = GmGame(rng=ScriptedRandom([4, 2, 5]))
     client = browser(game)
-    page = client.get("/").text
+    page = client.get("/gm").text
     assert "Activate Danger" in page and "Start game" not in page
     act(client, "change-kit", genre="heckboy")
     sheet = act(

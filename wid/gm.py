@@ -81,6 +81,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         return PROFILES[self.genre]
 
     @property
+    def role(self) -> Role:
+        return Role.GM
+
+    @property
     def scene_from_scenario(self) -> ScenarioDanger | None:
         """The scenario Danger the scene was started from, unless the GM has since removed it."""
         danger_id = self.scene.scenario_danger_id if self.scene.dangers else None

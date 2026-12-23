@@ -194,7 +194,10 @@ front end only needs the same two steps; the browser version does them per reque
 posts the whole sheet, `collect` copies it in, the action runs, the sheet comes back). The GM
 page is a second `Mode` in `wid/web/app.py` (its template, action table, `collect` and context),
 and `gm.html` shares the band, the session block, the history and the question dialog with
-`sheet.html` through includes. Every web
+`sheet.html` through includes. One run serves both games: `serve` builds the two and
+`create_app` gives each its page (`PAGES`: the player's at `/`, the GM's at `/gm`). Each page
+sends its `role` in a hidden field, and the two download links carry it as `?role=`, so a
+request reaches its own game with both pages open in two tabs. Every web
 request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
 address is first opened (the address works once), and, for actions, the `HX-Request` header
 that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named

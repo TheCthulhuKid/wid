@@ -1,5 +1,6 @@
 import socket
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -34,6 +35,14 @@ def test_serves_on_the_loopback_address_and_opens_the_browser(capsys):
     assert host == "127.0.0.1"
     assert url.startswith(f"http://127.0.0.1:{port}/?token=")
     assert f"wid is running at {url}" in capsys.readouterr().out
+
+
+def test_the_printed_address_opens_the_role_wid_started_on(capsys):
+    _, _, browser = run_serve(port=0, gm=True)
+
+    (url,) = browser.call_args.args
+    assert urlsplit(url).path == "/gm"
+    assert url in capsys.readouterr().out
 
 
 def test_a_taken_default_port_falls_back_to_a_free_one(monkeypatch):

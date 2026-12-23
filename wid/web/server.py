@@ -5,13 +5,16 @@ import secrets
 import socket
 import sys
 import webbrowser
+from typing import Any
 
 import uvicorn
 
+from wid.base_game import BaseGame
 from wid.game import Game
 from wid.gm import GmGame
+from wid.sessions import Role
 from wid.settings import gm_recovery_path, recovery_path
-from wid.web.app import create_app
+from wid.web.app import PAGES, create_app
 
 # The loopback address only, so nothing outside this machine can reach the game.
 HOST = "127.0.0.1"
@@ -50,23 +53,30 @@ def serve(
     open_path: str | None = None,
     gm: bool = False,
 ) -> int:
-    """Run until Ctrl+C and return the process exit code; ``open_path`` is a save to open, and
-    ``gm`` serves the GM's page instead of the character sheet."""
+    """Serve the player's page and the GM's until Ctrl+C, and return the process exit code.
+
+    ``gm`` starts on the GM's page: the address printed and opened is that one, and
+    ``open_path``, a save to open, goes into that game.
+    """
+    role = Role.GM if gm else Role.PLAYER
     try:
         sock = open_socket(port)
     except OSError as error:
         print(f"Could not listen on {HOST}: {error}", file=sys.stderr)
         return 1
-    # A new token each launch: only the browser that opens this address can use the game.
     token = secrets.token_urlsafe(16)
-    url = f"http://{HOST}:{sock.getsockname()[1]}/?token={token}"
+    url = f"http://{HOST}:{sock.getsockname()[1]}{PAGES[role]}?token={token}"
     print(f"wid is running at {url} (press Ctrl+C to stop)", flush=True)
-    # The socket already listens, so a browser that is quicker than the server just waits.
     if open_browser:
         webbrowser.open(url)
-    game = GmGame(recovery_path=gm_recovery_path()) if gm else Game(recovery_path=recovery_path())
+    games: dict[Role, BaseGame[Any, Any]] = {
+        Role.GM: GmGame(recovery_path=gm_recovery_path()),
+        Role.PLAYER: Game(recovery_path=recovery_path()),
+    }
+    game = games[role]
+    other = games[role.other]
     greeting = game.open_file(open_path) if open_path else ""
-    app = create_app(game, token, greeting=greeting)
+    app = create_app(game, token, greeting=greeting, other=other)
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     with sock:
         try:

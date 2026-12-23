@@ -102,6 +102,10 @@ class Game(BaseGame[RollSession, SavedSession]):
     def profile(self) -> WiDProfile:
         return PROFILES[self.session.profile_id]
 
+    @property
+    def role(self) -> Role:
+        return Role.PLAYER
+
     def log_result(self, result: RollResult, action: str, *, charged: bool = True) -> None:
         session = self.session
         self.record(

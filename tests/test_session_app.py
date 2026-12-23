@@ -173,7 +173,7 @@ def test_new_character_and_a_new_kit_clear_the_screen(tmp_path):
     asyncio.run(scenario())
 
 
-def test_quit_asks_when_the_other_side_has_unsaved_changes():
+def test_quit_asks_when_the_other_role_has_unsaved_changes():
     async def scenario(app, pilot):
         app.other_game = GmGame()
         app.other_game.notes = "The ferry leaves at nine."
