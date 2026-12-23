@@ -85,6 +85,16 @@ def test_the_first_page_offers_back_a_game_left_unsaved(tmp_path):
     assert "Keep the map." in recovery.read_text(encoding="utf-8")
 
 
+def test_a_game_left_unsaved_is_offered_back_once_not_on_every_visit(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    left = started()
+    left.write_recovery(recovery)
+
+    client = browser(Game(recovery_path=recovery))
+    assert "data-ask" in client.get("/").text
+    assert "data-ask" not in client.get("/").text
+
+
 def test_a_save_downloads_and_uploads_into_another_game():
     game = started()
     game.name = "Friday"

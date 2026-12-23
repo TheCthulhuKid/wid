@@ -4,8 +4,9 @@
     <h1>We're in Danger</h1>
     <div class="band-tools">
       {% if other_page -%}
-      <a class="button switch-page" href="{{ other_page }}" data-switch>
-        {%- if game.role == "player" %}GM's page{% else %}Player's page{% endif -%}
+      <a class="button switch-page" href="{{ other_page }}" data-switch
+         title="Your game here stays open while you are on the other page">
+        {%- if game.role == "player" %}Switch to the GM{% else %}Switch to the player{% endif -%}
       </a>
       {%- endif %}
       <button type="button" class="theme-toggle" data-theme-toggle

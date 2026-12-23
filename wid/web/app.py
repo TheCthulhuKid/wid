@@ -191,18 +191,22 @@ def create_app(
 
     def page_for(shown: BaseGame[Any, Any]) -> Callable[[Request], Awaitable[Response]]:
         mode = MODES[type(shown)]
+        asked = False
 
         async def page(request: Request) -> Response:
             nonlocal greeting
+            nonlocal asked
             async with lock:
                 message, greeting = greeting, ""
+                ask = recovery_question(shown) if not asked else None
+                asked = True
                 return render(
                     request,
                     "page.html",
                     mode,
                     shown,
                     message,
-                    ask=recovery_question(shown),
+                    ask=ask,
                     other_page=other_page(shown),
                 )
 
