@@ -46,7 +46,7 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import chosen_sheet, write_sheet
-from wid.sessions import GmSave, parse_save, session_file_path
+from wid.sessions import GmSave, Role, parse_save, session_file_path
 from wid.storage import write_text
 
 
@@ -142,7 +142,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         )
 
     def parse_save(self, text: str) -> GmSave:
-        return parse_save(text, "gm")
+        return parse_save(text, Role.GM)
 
     def take_over(self, saved: GmSave) -> None:
         super().take_over(saved)

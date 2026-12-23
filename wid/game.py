@@ -33,7 +33,7 @@ from wid.rolls import (
     Standing,
     StrainTracker,
 )
-from wid.sessions import CharacterDetails, SavedSession, parse_save
+from wid.sessions import CharacterDetails, Role, SavedSession, parse_save
 
 type NameField = Literal["bonus", "power", "manifestation", "tech", "strain"]
 
@@ -428,7 +428,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         )
 
     def parse_save(self, text: str) -> SavedSession:
-        return parse_save(text, "player")
+        return parse_save(text, Role.PLAYER)
 
     def take_over(self, saved: SavedSession) -> None:
         """Replace this game with ``saved``: the sheet, history, name, notes and options."""

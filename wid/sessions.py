@@ -2,6 +2,7 @@ import os
 import re
 import sys
 from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self, overload
 
@@ -304,37 +305,50 @@ class SaveHeader(BaseModel):
     kind: str = "player"
 
 
-SAVE_MODELS: dict[str, type[SavedSession] | type[GmSave]] = {"player": SavedSession, "gm": GmSave}
-# What a file of the other mode says: the flag that opens it.
-OTHER_MODE = {
-    "player": "This file holds a player's game; start wid without --gm to open it.",
-    "gm": "This file holds a GM's game; start wid with --gm to open it.",
+class Role(StrEnum):
+    """Who a game belongs to. The values are what a save file's ``kind`` holds."""
+
+    PLAYER = "player"
+    GM = "gm"
+
+    @property
+    def other(self) -> Self:
+        return Role.GM if self is Role.PLAYER else Role.PLAYER
+
+
+SAVE_MODELS: dict[Role, type[SavedSession] | type[GmSave]] = {
+    Role.PLAYER: SavedSession,
+    Role.GM: GmSave,
+}
+# What a file of the other role says: the flag that opens it.
+OTHER_ROLE = {
+    Role.PLAYER: "This file holds a player's game; start wid without --gm to open it.",
+    Role.GM: "This file holds a GM's game; start wid with --gm to open it.",
 }
 
 
-def file_kind(path: str) -> str | None:
-    """The kind of the save at ``path``, or None when it cannot be read: the mode started then
-    reports why."""
+def file_role(path: str) -> Role | None:
+    """The role the save at ``path`` belongs to, or None when it cannot be read or names no
+    role: the app started then reports why."""
     try:
-        return SaveHeader.model_validate_json(
-            session_file_path(path).read_text(encoding="utf-8")
-        ).kind
+        text = session_file_path(path).read_text(encoding="utf-8")
+        return Role(SaveHeader.model_validate_json(text).kind)
     except (OSError, ValueError):
         return None
 
 
 @overload
-def parse_save(text: str, kind: Literal["player"]) -> SavedSession: ...
+def parse_save(text: str, role: Literal[Role.PLAYER]) -> SavedSession: ...
 @overload
-def parse_save(text: str, kind: Literal["gm"]) -> GmSave: ...
-def parse_save(text: str, kind: str) -> SavedSession | GmSave:
-    """A save of ``kind`` from its JSON; a file of the other mode says which flag opens it."""
+def parse_save(text: str, role: Literal[Role.GM]) -> GmSave: ...
+def parse_save(text: str, role: Role) -> SavedSession | GmSave:
+    """A save for ``role`` from its JSON; a file of the other role says which flag opens it."""
     found = SaveHeader.model_validate_json(text).kind
     if found not in SAVE_MODELS:
         raise ValueError(f"This file has an unknown save kind ({found!r}).")
-    if found != kind:
-        raise ValueError(OTHER_MODE[found])
-    return SAVE_MODELS[kind].model_validate_json(text, context=FROM_FILE)
+    if found != role:
+        raise ValueError(OTHER_ROLE[Role(found)])
+    return SAVE_MODELS[role].model_validate_json(text, context=FROM_FILE)
 
 
 class Recovery(FrozenModel):

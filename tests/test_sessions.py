@@ -9,7 +9,7 @@ from wid import sessions
 from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.rolls import RollRequest
-from wid.sessions import SavedSession, file_kind, parse_save, session_file_path
+from wid.sessions import Role, SavedSession, file_role, parse_save, session_file_path
 
 
 @pytest.mark.parametrize("genre", list(Genre))
@@ -40,10 +40,10 @@ def test_invalid_or_corrupt_files_are_rejected(tmp_path, saved_session_factory):
     with pytest.raises(ValueError, match="saved by a newer wid"):
         SavedSession.model_validate(data)
     with pytest.raises(ValueError, match="unknown save kind"):
-        parse_save('{"kind": "referee"}', "player")
+        parse_save('{"kind": "referee"}', Role.PLAYER)
     del data["version"]
     with pytest.raises(ValueError, match="has no version"):
-        parse_save(json.dumps(data), "player")
+        parse_save(json.dumps(data), Role.PLAYER)
 
 
 def test_an_older_save_loads_without_notes(tmp_path, saved_session_factory):
@@ -60,7 +60,7 @@ def test_a_save_named_from_the_home_folder_opens_in_its_mode(tmp_path, monkeypat
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     GmGame().saved_session("GM").save(tmp_path / "gm.json")
-    assert file_kind("~/gm.json") == "gm"
+    assert file_role("~/gm.json") is Role.GM
 
 
 def test_a_windows_path_opens_from_its_drive_in_wsl(monkeypatch):
