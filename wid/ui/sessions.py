@@ -6,15 +6,15 @@ from textual.widgets import Input
 
 from wid.base_game import BaseGame, player_message
 from wid.formatting import (
-    QUIT_QUESTION,
     RECOVERY_QUESTION,
     load_question,
+    quit_question,
     recovery_decline,
     replace_question,
 )
 from wid.sessions import SaveFile
 from wid.ui.base import BaseApp
-from wid.ui.dialogs import ConfirmSessionAction, ExportHistory, LoadGame
+from wid.ui.dialogs import ConfirmQuit, ConfirmSessionAction, ExportHistory, LoadGame
 
 
 class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
@@ -78,20 +78,23 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
     async def action_quit(self) -> None:
         """Ctrl+Q, which asks first when quitting would lose unsaved changes."""
         # Pressed again while the question is open, it would stack a second copy.
-        if isinstance(self.screen, ConfirmSessionAction) and self.screen.message == QUIT_QUESTION:
+        if isinstance(self.screen, ConfirmQuit):
             return
         # An open dialog covers the fields, and the action that opened it took them already.
         if self.screen is self.screen_stack[0]:
             self.collect()
-        if self.game.has_unsaved_state():
-            self.push_screen(ConfirmSessionAction(QUIT_QUESTION, "Quit"), self.finish_quit)
-        else:
+        here = self.game.has_unsaved_state()
+        there = self.other_game is not None and self.other_game.has_unsaved_state()
+        if not here and not there:
             self.exit()
+            return
+        question = quit_question(here, self.OTHER_SCREEN if there else "")
+        self.push_screen(ConfirmQuit(question, "Quit"), self.finish_quit)
 
     def finish_quit(self, confirmed: bool | None) -> None:
         if confirmed:
-            # The player chose to lose the changes, so their recovery copy goes too.
-            self.game.discard_recovery()
+            for game in self.open_games():
+                game.discard_recovery()
             self.exit()
         else:
             self.feedback("Quit cancelled; the game is still open.")
@@ -143,3 +146,10 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
         message = self.game.load(saved, path)
         self.show_game()
         self.feedback(message)
+
+    def open_games(self) -> list[BaseGame[Any, Any]]:
+        """This app's game, and the one waiting on the other screen, if any."""
+        games: list[BaseGame[Any, Any]] = [self.game]
+        if self.other_game is not None:
+            games.append(self.other_game)
+        return games

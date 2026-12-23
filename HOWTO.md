@@ -419,8 +419,8 @@ The controls are the ones described above. These things differ:
 - **G** switches between the player's screen and the GM's. Both games stay open until you quit,
   so you come back to what you left. Ranks picked before **Start game** are not kept, and folded
   sections open again.
-- **Ctrl+Q** quits. If anything is unsaved it asks first, and quitting anyway removes the
-  recovery copy.
+- **Ctrl+Q** quits. If anything is unsaved on either screen it asks first and says where.
+  Quitting anyway removes the recovery copies of both.
 
 ### Keys
 

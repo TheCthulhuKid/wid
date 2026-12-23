@@ -39,6 +39,7 @@ def run_roles(
     games: dict[Role, BaseGame[Any, Any]] = {}
     while True:
         app = make(role, open_path=open_path, game=games.get(role))
+        app.other_game = games.get(role.other)
         result = app.run()
         games[role] = app.game
         if result != SWITCH:

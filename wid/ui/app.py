@@ -106,6 +106,7 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
 class RollerApp(SessionActions[Game]):
     """The player's terminal screen: the character sheet, with the rolls on the right."""
 
+    OTHER_SCREEN = "the GM's screen"
     KIT_QUESTION = NEW_GAME_QUESTION
     KIT_ANSWERS = (
         Answer(CONFIRM, "Start new game", "warning"),

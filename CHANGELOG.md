@@ -8,7 +8,8 @@ What changed in each release of wid, newest first. The format follows
 ### Added
 
 - In the terminal, **G** switches between the player's screen and the GM's, and so does a command
-  under **Ctrl+P**. Both games stay open until you quit.
+  under **Ctrl+P**. Both games stay open until you quit. **Ctrl+Q** asks first when either has
+  unsaved changes, and says which screen they are on.
 
 ### Changed
 

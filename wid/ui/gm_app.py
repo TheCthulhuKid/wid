@@ -90,6 +90,7 @@ GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
 
 
 class GmApp(SessionActions[GmGame]):
+    OTHER_SCREEN = "the player's screen"
     KIT_QUESTION = GM_KIT_QUESTION
     KIT_ANSWERS = (
         Answer(KEEP_SCENE, "Keep scene", "warning"),

@@ -64,6 +64,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
 
     CSS_PATH = "roller.tcss"
     TITLE = "We're in Danger"
+    OTHER_SCREEN: ClassVar[str]
     KIT_QUESTION: ClassVar[str]
     TYPING_PAUSE: ClassVar[float] = 3.0
     KIT_ANSWERS: ClassVar[tuple[Answer, ...]]
@@ -91,6 +92,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.logged = 0
         self.pending_genre: Genre | None = None
         self.typing: Timer | None = None
+        self.other_game: BaseGame[Any, Any] | None = None
 
     @abstractmethod
     def make_game(self, rng: Random | None, recovery_path: Path | None) -> G: ...

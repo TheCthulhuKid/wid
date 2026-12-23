@@ -258,6 +258,16 @@ def replace_question(kind: Literal["save", "file"], path: object) -> str:
     return f"Replace the existing {kind} at {path}?"
 
 
+def quit_question(here: bool, other_screen: str = "") -> str:
+    """What quitting asks. ``other_screen`` names the screen waiting behind this one when it has
+    unsaved changes, and ``here`` says whether this one has them too."""
+    if not other_screen:
+        return QUIT_QUESTION
+    if here:
+        return f"Quit? Unsaved changes here and on {other_screen} will be lost."
+    return f"Quit? Unsaved changes on {other_screen} will be lost. Cancel and press G to go there."
+
+
 def load_question(name: str) -> str:
     return f"Load {name}? This replaces the current game and history. Unsaved changes will be lost."
 
