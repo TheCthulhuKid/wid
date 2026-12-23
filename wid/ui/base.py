@@ -42,11 +42,11 @@ SMALL_WIDTH = 100
 COMPACT_WIDTH = 112
 COMPACT_FOOTER_WIDTH = 90
 
-# A command in the palette: its title, its help text and the app method it runs.
+# What an app exits with to ask for the other side
+SWITCH = "switch"
+
 type PaletteCommand[A] = tuple[str, str, Callable[[A], object]]
-# The three button tables of a screen: by widget type, by id for one game action, and by id
-# for the handlers that open a dialog or need more than one game call. A handler by type takes
-# that type's button, which a dict's type cannot say, hence the Any.
+# Any: a handler takes its own button type, which a dict's type can't say
 type ButtonTables[A, G] = tuple[
     dict[type[Button], Callable[[A, Any], object]],
     dict[str, Callable[[G], str]],
@@ -209,6 +209,25 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         except OSError as error:
             self.feedback(f"Could not save settings: {player_message(error)}")
 
+    def collect_typed(self) -> bool:
+        """Copy what was typed into the game and the recovery copy, without redrawing.
+
+        False when the text was refused."""
+        try:
+            self.collect()
+        except ValueError as error:
+            self.feedback(player_message(error))
+            return False
+        if warning := self.game.keep_recovery():
+            self.feedback(warning)
+        return True
+
+    def action_switch_role(self) -> None:
+        if self.pending_genre is not None or len(self.screen_stack) > 1:
+            return
+        if self.collect_typed():
+            self.exit(SWITCH)
+
     def feedback(self, message: str) -> None:
         self.query_one("#feedback", Static).update(message)
 
@@ -242,7 +261,6 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.typing = self.set_timer(self.TYPING_PAUSE, self.keep_typed)
 
     def keep_typed(self) -> None:
-        """Copy what was typed into the game and the recovery copy, without redrawing."""
         self.typing = None
         if not self.is_running:
             return
@@ -250,13 +268,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         if self.pending_genre is not None or len(self.screen_stack) > 1:
             self.wait_for_a_pause()
             return
-        try:
-            self.collect()
-        except ValueError as error:
-            self.feedback(player_message(error))
-            return
-        if warning := self.game.keep_recovery():
-            self.feedback(warning)
+        self.collect_typed()
 
     def finish_refresh(self) -> None:
         """The end of every ``refresh_sheet``: the kit's colours, the log, Undo and the recovery

@@ -60,10 +60,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from wid.selftest import run_self_test
 
         raise SystemExit(run_self_test())
-    from wid.sessions import file_kind
+    from wid.sessions import Role, file_role
 
     # A save opens in the mode it was saved in; --gm on a player's file is refused on screen.
-    gm = arguments.gm or (arguments.session is not None and file_kind(arguments.session) == "gm")
+    gm = arguments.gm or (arguments.session is not None and file_role(arguments.session) == Role.GM)
     if arguments.web:
         from wid.web.server import serve
 
@@ -76,13 +76,6 @@ def main(argv: Sequence[str] | None = None) -> None:
             )
         )
     # Imported here so the browser and --self-test do not load the terminal interface first.
-    from wid.settings import gm_recovery_path, recovery_path
+    from wid.ui.switch import run_roles
 
-    if gm:
-        from wid.ui.gm_app import GmApp
-
-        GmApp(recovery_path=gm_recovery_path(), open_path=arguments.session).run()
-        return
-    from wid.ui.app import RollerApp
-
-    RollerApp(recovery_path=recovery_path(), open_path=arguments.session).run()
+    run_roles(Role.GM if gm else Role.PLAYER, arguments.session)

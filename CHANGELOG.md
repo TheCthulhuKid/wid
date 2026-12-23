@@ -5,6 +5,11 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- In the terminal, **G** switches between the player's screen and the GM's, and so does a command
+  under **Ctrl+P**. Both games stay open until you quit.
+
 ### Changed
 
 - wid opens in your browser. Start it with `wid --no-web` to play in the terminal. `--web` still

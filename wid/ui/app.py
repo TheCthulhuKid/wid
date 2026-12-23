@@ -117,6 +117,7 @@ class RollerApp(SessionActions[Game]):
         ("s", "show_tab('session')", "Session"),
         ("t", "toggle_section('strain')", "Strain"),
         ("i", "toggle_section('items')", "Items"),
+        ("g", "switch_role", "GM"),
         ("ctrl+r", "roll", "Repeat"),
         ("ctrl+l", "toggle_history", "Log"),
     ]
@@ -630,6 +631,11 @@ PALETTE_COMMANDS: tuple[PaletteCommand[RollerApp], ...] = (
     ("New character", "Start a new character in the same kit", RollerApp.action_new_character),
     ("Undo", "Take back the last change to the sheet", lambda app: app.act(app.game.undo)),
     ("Copy result", "Copy the dice as text", RollerApp.copy_result),
+    (
+        "Switch to the GM",
+        "Show the GM's screen; the character stays as it is",
+        RollerApp.action_switch_role,
+    ),
 )
 
 # The other buttons, by id, that open a dialog or need more than one game call.

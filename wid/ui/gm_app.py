@@ -101,6 +101,7 @@ class GmApp(SessionActions[GmGame]):
         ("a", "show_tab('scenario')", "Scenario"),
         ("e", "show_tab('scene')", "Scene"),
         ("s", "show_tab('session')", "Session"),
+        ("g", "switch_role", "Player"),
         ("ctrl+r", "activate", "Activate"),
         ("ctrl+l", "toggle_history", "Log"),
     ]
@@ -486,6 +487,11 @@ PALETTE_COMMANDS: tuple[PaletteCommand[GmApp], ...] = (
     ),
     ("Activate Danger", "Roll the Danger's ability, target and attribute", GmApp.action_activate),
     ("Undo", "Take back the last change to the scene", lambda app: app.act(app.game.undo)),
+    (
+        "Switch to player",
+        "Show the player's screen; the scene stays as it is",
+        GmApp.action_switch_role,
+    ),
 )
 
 APP_BUTTONS: dict[str, Callable[[GmApp], object]] = {

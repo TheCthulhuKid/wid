@@ -416,6 +416,9 @@ The controls are the ones described above. These things differ:
 - Hover over a greyed-out strain box to see why it cannot change.
 - **Copy result** goes through the terminal's clipboard. Most terminals pass it on, but macOS
   Terminal does not.
+- **G** switches between the player's screen and the GM's. Both games stay open until you quit,
+  so you come back to what you left. Ranks picked before **Start game** are not kept, and folded
+  sections open again.
 - **Ctrl+Q** quits. If anything is unsaved it asks first, and quitting anyway removes the
   recovery copy.
 
@@ -427,6 +430,7 @@ The controls are the ones described above. These things differ:
 | **C** / **S** | Open the Character / Session tab, then Tab or the arrow keys to move in |
 | **A** / **E** | In the GM mode, open the Scenario / Scene tab |
 | **T** / **I** | Fold or unfold the strain tracker / the items (Tech in Second Contact) |
+| **G** | Switch between the player's screen and the GM's |
 | **D** | Pick a colour theme, which is remembered. The default, "danger", takes the kit's colour |
 | **Ctrl+L** | Show or hide the history log |
 | **Ctrl+P** | Search the commands: Save session, Load session, Undo and more |

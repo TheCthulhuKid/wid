@@ -12,7 +12,8 @@ wid opens in your browser, and nothing leaves your computer. `wid --no-web` runs
 terminal instead.
 
 For the Game Master, `wid --gm` works out a Danger's threshold and loadout from its class and
-difficulty. `wid --no-web --gm` does the same in a terminal.
+difficulty. `wid --no-web --gm` does the same in a terminal, where **G** switches between the player's
+screen and the GM's.
 
 ## Get it (Windows)
 
