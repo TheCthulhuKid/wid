@@ -163,10 +163,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         if self.scenario != Scenario():
             lines.append(scenario_line(self.scenario))
         lines.append(f"PCs: {scene.pc_count}")
-        lines += [
-            danger_summary(danger, index, scene.pc_count)
-            for index, danger in enumerate(scene.dangers)
-        ]
+        lines += [danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)]
         if scene.dangers:
             lines.append(scene_summary(scene))
         if self.profile.has_revelations:
@@ -188,9 +185,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         standing: Standing | None = None,
     ) -> str:
         """Add a Danger; ``standing`` is Ball Season's, and refused elsewhere."""
-        danger = Danger(
-            name=name, danger_class=danger_class, difficulty=difficulty, standing=standing
-        )
+        danger = Danger(name=name, danger_class=danger_class, difficulty=difficulty, standing=standing)
         with self.undoable("Danger added"):
             self.scene = self.scene.with_danger(danger, self.genre)
         index = len(self.scene.dangers) - 1
@@ -345,9 +340,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         difficulty: Difficulty,
         standing: Standing | None = None,
     ) -> str:
-        changed = self.scenario.changed_danger(
-            index, danger_class, difficulty, standing, self.genre
-        )
+        changed = self.scenario.changed_danger(index, danger_class, difficulty, standing, self.genre)
         if changed == self.scenario:
             return ""
         with self.undoable("scenario Danger change"):

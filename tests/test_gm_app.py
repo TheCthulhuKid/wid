@@ -126,9 +126,7 @@ def test_a_scenario_danger_without_a_standing_keeps_none():
         async with app.run_test(size=(120, 50)) as pilot:
             app.query_one("#genre", Select).value = Genre.BALL_SEASON
             await pilot.pause()
-            app.act(
-                lambda: app.game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
-            )
+            app.act(lambda: app.game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY))
             app.query_one("#scenario-danger-difficulty-0", Select).value = Difficulty.MEGA
             await pilot.pause()
             assert app.game.scenario.dangers[0].standing is None

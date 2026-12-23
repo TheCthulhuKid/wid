@@ -122,9 +122,7 @@ class TechName(Input):
     """Text box naming the Tech piece at ``index``."""
 
     def __init__(self, index: int, **kwargs):
-        super().__init__(
-            placeholder="Empty: name it when you use it", id=f"tech-name-{index}", **kwargs
-        )
+        super().__init__(placeholder="Empty: name it when you use it", id=f"tech-name-{index}", **kwargs)
         self.index = index
 
 
@@ -348,9 +346,7 @@ class RollOptions(Horizontal):
     def compose(self) -> ComposeResult:
         with Vertical(id="fear-field", classes="field"):
             yield Label("Scared")
-            yield Select(
-                [(str(n), n) for n in range(SCARED_MAX + 1)], value=0, allow_blank=False, id="fear"
-            )
+            yield Select([(str(n), n) for n in range(SCARED_MAX + 1)], value=0, allow_blank=False, id="fear")
         with Vertical(classes="field", id="assisted-field"):
             yield Label("Assisted")
             yield Checkbox(id="assisted", tooltip="Assisted: +1 die; hits on 4+")
@@ -417,9 +413,7 @@ class KitControls(Vertical):
                 yield Button("−", id="resources-down", tooltip="Take 1 from Resources")
                 yield Static(id="resource-count")
                 yield Button("+", id="resources-up", tooltip="Add 1 to Resources")
-                yield Button(
-                    f"Spend {RESOURCES_MAX} Resources", id="spend-resources", variant="primary"
-                )
+                yield Button(f"Spend {RESOURCES_MAX} Resources", id="spend-resources", variant="primary")
             yield Label("Resources to spend")
             with Horizontal(id="barricade-spend-row"):
                 yield Select(
@@ -510,9 +504,7 @@ class ItemsGroup(Vertical):
                         placeholder=f"Spend {RESOURCES_MAX} Resources to craft",
                         disabled=True,
                     )
-                yield BonusButton(
-                    "+1 value", BonusKind.CRAFTED_ITEM, variant="primary", disabled=True
-                )
+                yield BonusButton("+1 value", BonusKind.CRAFTED_ITEM, variant="primary", disabled=True)
                 yield SacrificeItemButton(BonusKind.CRAFTED_ITEM)
                 yield Button("Lose", id="lose-crafted-item", disabled=True)
         with Vertical(id="tech-controls"):
@@ -563,9 +555,7 @@ class RollerGroup(VerticalScroll):
         yield Static(id="resources")
         with Horizontal(classes="button-row"):
             yield Button("Undo", id="undo", disabled=True, tooltip="Take back the last change")
-            yield Button(
-                "Copy result", id="copy-result", disabled=True, tooltip="Copy the dice as text"
-            )
+            yield Button("Copy result", id="copy-result", disabled=True, tooltip="Copy the dice as text")
         with Vertical(id="reroll-controls"):
             yield Label("Oldheart: select dice from the current test")
             for index in range(OLDHEART_MAX_POOL):
@@ -649,9 +639,7 @@ class SceneGroup(Vertical):
                         yield RemoveDangerButton(index)
         with Horizontal(id="acting-row"):
             yield Label("Acting Danger")
-            yield Select(
-                [("Strongest", STRONGEST)], value=STRONGEST, allow_blank=False, id="acting"
-            )
+            yield Select([("Strongest", STRONGEST)], value=STRONGEST, allow_blank=False, id="acting")
         yield Static(NO_DANGER_HINT, id="scene-summary", markup=False)
         with Horizontal(id="scene-end-row"):
             yield Button("End scene", id="end-scene", tooltip="Once the scene is overcome")
@@ -705,9 +693,7 @@ class SceneGroup(Vertical):
                         id="revelation-count",
                     )
                 yield Button("Hits spent", id="hits-spent", tooltip="Advance by the Amount")
-                yield Button(
-                    "Task done", id="task-done", tooltip="Advance by the Task's complexity"
-                )
+                yield Button("Task done", id="task-done", tooltip="Advance by the Task's complexity")
         with Horizontal(id="roll-on-row"):
             yield Label("Roll on")
             yield Select(
@@ -725,9 +711,7 @@ class SceneGroup(Vertical):
 
     def on_mount(self) -> None:
         self.query_one("#class-reference", DataTable).add_columns(*CLASS_REFERENCE_COLUMNS)
-        self.query_one("#difficulty-reference", DataTable).add_columns(
-            *DIFFICULTY_REFERENCE_COLUMNS
-        )
+        self.query_one("#difficulty-reference", DataTable).add_columns(*DIFFICULTY_REFERENCE_COLUMNS)
 
 
 class ScenarioDangerSelect(Select):
@@ -766,9 +750,7 @@ def kind_selects(index: int | None = None) -> ComposeResult:
         with Vertical(classes=f"field {part}-field"):
             yield Label(label)
             if index is None:
-                yield Select(
-                    options, value=value, allow_blank=False, id=f"new-scenario-danger-{part}"
-                )
+                yield Select(options, value=value, allow_blank=False, id=f"new-scenario-danger-{part}")
             else:
                 yield ScenarioDangerSelect(index, part, options, value)
 
@@ -801,9 +783,7 @@ class ScenarioGroup(Vertical):
                 with Vertical(classes="danger-row", id=f"scenario-danger-row-{index}"):
                     yield Static(id=f"scenario-danger-summary-{index}", markup=False)
                     with Horizontal(classes="danger-controls"):
-                        yield Input(
-                            placeholder=f"Danger {index + 1}", id=f"scenario-danger-name-{index}"
-                        )
+                        yield Input(placeholder=f"Danger {index + 1}", id=f"scenario-danger-name-{index}")
                         yield RemoveScenarioDangerButton(index)
                     with Horizontal(classes="scenario-danger-kind"):
                         yield from kind_selects(index)

@@ -64,9 +64,7 @@ class NextTest(Replaceable):
 
     def after_roll(self) -> Self:
         """Clear the options that last one test; Scared and the attribute stay."""
-        return self.replace(
-            assisted=False, expertise=False, power=PowerMode.NONE, target_standing=None
-        )
+        return self.replace(assisted=False, expertise=False, power=PowerMode.NONE, target_standing=None)
 
 
 class Game(BaseGame[RollSession, SavedSession]):
@@ -283,9 +281,7 @@ class Game(BaseGame[RollSession, SavedSession]):
     def second_wind(self) -> str:
         with self.undoable("Second Wind"):
             cleared = self.session.second_wind()
-        return self.notice(
-            strain_notice(f"Second Wind: cleared {cleared} strain", self.session.strain)
-        )
+        return self.notice(strain_notice(f"Second Wind: cleared {cleared} strain", self.session.strain))
 
     def start_scenario(self) -> str:
         with self.undoable("new scenario"):

@@ -107,9 +107,7 @@ class SheetForm:
         return "sheet" in self.fields
 
 
-def take_numbered(
-    form: SheetForm, prefix: str, count: int, apply: Callable[[int, str], object]
-) -> None:
+def take_numbered(form: SheetForm, prefix: str, count: int, apply: Callable[[int, str], object]) -> None:
     """Pass the fields ``prefix-0``, ``prefix-1``... to ``apply``, one per numbered slot."""
     for index in range(count):
         if (value := form.get(f"{prefix}-{index}")) is not None:
@@ -193,9 +191,7 @@ def chosen_kit(form: SheetForm, answers: dict[str, str]) -> tuple[Genre, str | N
     return Genre(form.text("genre")), None
 
 
-def kit_question(
-    question: str, genre: Genre, answers: dict[str, str], cancel: str
-) -> NeedsConfirmation:
+def kit_question(question: str, genre: Genre, answers: dict[str, str], cancel: str) -> NeedsConfirmation:
     buttons = [Answer("Save first", SAVE_FIRST, genre)]
     buttons += [Answer(label, name, genre) for name, label in answers.items()]
     return NeedsConfirmation(question, "change-kit", answers=buttons, cancel=cancel)
@@ -244,9 +240,7 @@ def recovery_question(game: BaseGame) -> NeedsConfirmation | None:
     if not game.recovery_available():
         return None
     decline = recovery_decline(opened=bool(game.path))
-    return NeedsConfirmation(
-        RECOVERY_QUESTION, "restore", "confirm", confirm="Restore", cancel=decline
-    )
+    return NeedsConfirmation(RECOVERY_QUESTION, "restore", "confirm", confirm="Restore", cancel=decline)
 
 
 def new_character(game: Game, form: SheetForm) -> str:
@@ -306,13 +300,9 @@ ACTIONS: dict[str, Callable[[Game, SheetForm], str]] = {
     "start-game": lambda game, form: game.start_game(tuple(form.numbers("rank"))),
     "roll": lambda game, form: game.roll(form.get("attribute")),
     "reroll": lambda game, form: game.reroll(set(form.numbers("reroll"))),
-    "apply-bonus": lambda game, form: game.apply_bonus(
-        BonusKind(form.text("kind")), form.number("die")
-    ),
+    "apply-bonus": lambda game, form: game.apply_bonus(BonusKind(form.text("kind")), form.number("die")),
     "apply-tech": lambda game, form: game.apply_tech(form.number("index"), form.number("die")),
-    "strain-box": lambda game, form: game.set_strain_box(
-        form.number("index"), form.ticked("marked")
-    ),
+    "strain-box": lambda game, form: game.set_strain_box(form.number("index"), form.ticked("marked")),
     "take-strain": lambda game, form: game.take_strain(),
     "take-wound": lambda game, form: game.take_wound(),
     "second-wind": lambda game, form: game.second_wind(),
@@ -322,9 +312,7 @@ ACTIONS: dict[str, Callable[[Game, SheetForm], str]] = {
     "spend-resources": lambda game, form: game.spend_resources(ResourceEffect(form.text("effect"))),
     "lose-crafted-item": lambda game, form: game.lose_crafted_item(),
     "sacrifice-item": lambda game, form: game.sacrifice_item(BonusKind(form.text("kind"))),
-    "build-barricade": lambda game, form: game.spend_on_barricade(
-        form.number("barricade-spend"), build=True
-    ),
+    "build-barricade": lambda game, form: game.spend_on_barricade(form.number("barricade-spend"), build=True),
     "strengthen-barricade": lambda game, form: game.spend_on_barricade(
         form.number("barricade-spend"), build=False
     ),
@@ -346,9 +334,7 @@ def slot_field(slot: TypedSlot) -> str:
     return "-".join(("scenario", *map(str, slot)))
 
 
-def scenario_danger_kind(
-    form: SheetForm, prefix: str
-) -> tuple[DangerClass, Difficulty, Standing | None]:
+def scenario_danger_kind(form: SheetForm, prefix: str) -> tuple[DangerClass, Difficulty, Standing | None]:
     standing = form.get(f"{prefix}-standing")
     return (
         DangerClass(form.text(f"{prefix}-class")),
@@ -375,9 +361,7 @@ def upload_scenario(game: GmGame, form: SheetForm) -> str:
     try:
         return game.import_scenario(text, choice)
     except ChooseScenario as asked:
-        answers = [
-            Answer(title, "scenario-choice", str(index)) for index, title in enumerate(asked.titles)
-        ]
+        answers = [Answer(title, "scenario-choice", str(index)) for index, title in enumerate(asked.titles)]
         raise NeedsConfirmation(
             SCENARIO_CHOICE_QUESTION,
             "upload-scenario",
@@ -422,9 +406,7 @@ GM_ACTIONS: dict[str, Callable[[GmGame, SheetForm], str]] = {
     "upload-scenario": upload_scenario,
     "commit-hits": lambda game, form: game.commit_hits(form.number("amount")),
     "raise-threshold": lambda game, form: game.raise_threshold(form.number("amount")),
-    "acting": lambda game, form: game.choose_acting(
-        form.number("acting") if form.get("acting") else None
-    ),
+    "acting": lambda game, form: game.choose_acting(form.number("acting") if form.get("acting") else None),
     "hostile": lambda game, form: game.set_hostile(form.ticked("hostile")),
     "activate": lambda game, form: game.activate(),
     "clash": lambda game, form: game.clash(),

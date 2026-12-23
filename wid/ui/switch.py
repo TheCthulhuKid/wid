@@ -29,9 +29,7 @@ def make_app(
     return app_class(recovery_path=recovery(), open_path=open_path)
 
 
-def run_roles(
-    role: Role, open_path: str | None = None, make: Callable[..., BaseApp[Any]] = make_app
-) -> None:
+def run_roles(role: Role, open_path: str | None = None, make: Callable[..., BaseApp[Any]] = make_app) -> None:
     """Run the terminal apps one after the other, starting with ``role``, until one quits.
 
     An app that exits with ``SWITCH`` hands over to the other role, which carries on with the

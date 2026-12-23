@@ -38,9 +38,7 @@ def version_file_text(text: str) -> str:
         "ProductName": PRODUCT,
         "ProductVersion": text,
     }
-    pairs = ",\n        ".join(
-        f"StringStruct({key!r}, {value!r})" for key, value in strings.items()
-    )
+    pairs = ",\n        ".join(f"StringStruct({key!r}, {value!r})" for key, value in strings.items())
     return f"""VSVersionInfo(
   ffi=FixedFileInfo(
     filevers={numbers!r},

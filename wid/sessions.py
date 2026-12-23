@@ -110,9 +110,7 @@ def upgrade_step(step: Callable[[SaveData], SaveData], data: SaveData, version: 
 
 
 NAME_MAX = 100
-SessionName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX)
-]
+SessionName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX)]
 
 
 class SaveFile(FrozenModel):
@@ -163,16 +161,12 @@ SAVED_FEATURES: tuple[tuple[Feature, Callable[[RollSession], object]], ...] = (
     (Feature.SECOND_WIND, lambda session: session.second_wind_used),
     (
         Feature.CORRUPTION,
-        lambda session: (
-            session.total_corruption or session.manifestations or session.wound_recovered
-        ),
+        lambda session: session.total_corruption or session.manifestations or session.wound_recovered,
     ),
     (Feature.STANDING, lambda session: session.standing != STANDING_START),
     (
         Feature.RESOURCES,
-        lambda session: (
-            session.resources is not None or session.resource_die or session.item_crafted
-        ),
+        lambda session: session.resources is not None or session.resource_die or session.item_crafted,
     ),
     (Feature.TECH, lambda session: session.tech is not None or applied_tech(session)),
 )

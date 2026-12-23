@@ -29,8 +29,7 @@ def test_a_scene_commits_activates_and_clashes():
     assert game.set_pc_count(3) == "PCs: 3."
     assert game.commit_hits(5) == "Committed 5 hits. Threshold 18, progress 5 — 2 hits to pass"
     assert game.activate() == (
-        "Zeus (Mega Titan) activates (4, 2, 5): Dominate — PC who acted most recently, "
-        "defending with Savvy"
+        "Zeus (Mega Titan) activates (4, 2, 5): Dominate — PC who acted most recently, defending with Savvy"
     )
     assert game.choose_acting(0) == "Acting Danger: Danger 1 (Heavy Brute)."
     assert game.choose_acting(0) == ""

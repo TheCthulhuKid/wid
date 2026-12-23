@@ -83,10 +83,7 @@ def run(exe: str) -> int:
     failures: list[str] = []
 
     def step(name: str, passed: bool, detail: str = "") -> None:
-        print(
-            f"{'ok  ' if passed else 'FAIL'} {name}"
-            + (f" - {detail}" if detail and not passed else "")
-        )
+        print(f"{'ok  ' if passed else 'FAIL'} {name}" + (f" - {detail}" if detail and not passed else ""))
         if not passed:
             failures.append(name)
 

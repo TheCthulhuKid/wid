@@ -21,9 +21,7 @@ def test_an_entry_is_either_a_notice_or_an_action_with_its_result(saved_session_
 def test_entries_render_their_notice_or_their_result_with_snapshot_totals(saved_session_factory):
     assert str(HistoryEntry(notice="Switched kit")) == "Switched kit"
     session = saved_session_factory(Genre.HECKBOY).session
-    entry = HistoryEntry(
-        action="Roll", result=session.current_result, total_strain=session.total_strain
-    )
+    entry = HistoryEntry(action="Roll", result=session.current_result, total_strain=session.total_strain)
 
     text = str(entry)
 

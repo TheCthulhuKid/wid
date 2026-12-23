@@ -192,9 +192,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         """Apply the remembered layout, where a mode has one."""
 
     def restore_theme(self) -> None:
-        self.theme = (
-            self.settings.theme if self.settings.theme in self.available_themes else DANGER_THEME
-        )
+        self.theme = self.settings.theme if self.settings.theme in self.available_themes else DANGER_THEME
         self.watch(self, "theme", self.remember_theme, init=False)
         self.watch(self, "theme", self.redraw_for_theme, init=False)
 

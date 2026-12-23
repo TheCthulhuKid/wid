@@ -52,9 +52,7 @@ def outcome_styles(variables: dict[str, str]) -> dict[Outcome, Style]:
     # The result panel is drawn on the theme's surface colour.
     background = Color.parse(variables["surface"])
     return {
-        outcome: Style(
-            foreground=readable(opaque(variables[name], background), background), bold=True
-        )
+        outcome: Style(foreground=readable(opaque(variables[name], background), background), bold=True)
         for outcome, name in OUTCOME_VARIABLES.items()
     }
 

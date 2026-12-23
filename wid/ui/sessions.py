@@ -23,9 +23,7 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
     The game does the work; these methods only ask the player to confirm and show the outcome.
     """
 
-    def action_save_session(
-        self, overwrite: bool = False, then: Callable[[], None] | None = None
-    ) -> None:
+    def action_save_session(self, overwrite: bool = False, then: Callable[[], None] | None = None) -> None:
         """Save; ``then`` runs once the save is done, after any question about replacing."""
         try:
             done = self.act(lambda: self.game.save(overwrite=overwrite))

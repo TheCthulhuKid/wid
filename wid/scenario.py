@@ -159,13 +159,10 @@ class Scenario(Replaceable):
 
     def with_typed(self, typed: dict[TypedSlot, str]) -> Self:
         """The scenario with ``typed`` written into its slots; slots it lacks are ignored."""
-        texts = {
-            field: typed.get((Slot.TEXT, field), getattr(self, field)) for field in SCENARIO_TEXTS
-        }
+        texts = {field: typed.get((Slot.TEXT, field), getattr(self, field)) for field in SCENARIO_TEXTS}
         lists = {
             kind.value: tuple(
-                typed.get((kind.value, index), entry)
-                for index, entry in enumerate(getattr(self, kind))
+                typed.get((kind.value, index), entry) for index, entry in enumerate(getattr(self, kind))
             )
             for kind in ScenarioList
         }

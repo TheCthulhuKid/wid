@@ -128,11 +128,7 @@ def test_each_kits_scene_tracker_counts_and_is_refused_elsewhere():
     with pytest.raises(ValueError, match="Core WiD has no Schemers"):
         Scene().with_danger(schemer, Genre.CORE)
 
-    walled = (
-        Scene()
-        .move_barricade(1, Genre.THIS_ISNT_HAPPENING)
-        .move_barricade(1, Genre.THIS_ISNT_HAPPENING)
-    )
+    walled = Scene().move_barricade(1, Genre.THIS_ISNT_HAPPENING).move_barricade(1, Genre.THIS_ISNT_HAPPENING)
     assert walled.barricade == 2
     assert scene_summary(walled.with_danger(BRUTE, Genre.CORE)).endswith("Barricade 2 of 6")
     with pytest.raises(ValueError, match="no barricade"):
@@ -170,8 +166,7 @@ def test_activation_uses_the_kits_attributes():
     assert activation.target == "PC who acted most recently"
     assert activation.attribute == "Savvy"
     assert activation_line(activation) == (
-        "Zeus (Mega Titan) activates (4, 2, 5): Dominate — PC who acted most recently, "
-        "defending with Savvy"
+        "Zeus (Mega Titan) activates (4, 2, 5): Dominate — PC who acted most recently, defending with Savvy"
     )
     with pytest.raises(ValueError):
         activate(Scene(), Genre.HECKBOY, ScriptedRandom([1, 1, 1]))

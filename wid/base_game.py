@@ -314,9 +314,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     def recovery_available(self) -> bool:
         """Whether a copy from an earlier run waits, and taking it would lose nothing here."""
         return (
-            self.recovery_path is not None
-            and self.recovery_path.is_file()
-            and not self.has_unsaved_state()
+            self.recovery_path is not None and self.recovery_path.is_file() and not self.has_unsaved_state()
         )
 
     def restore_recovery(self) -> str:

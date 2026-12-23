@@ -115,7 +115,9 @@ def render(
     other_page: str = "",
 ) -> Response:
     context = mode.context(game, message, preview=preview, ask=ask, export_path=export_path)
-    return TEMPLATES.TemplateResponse(request, template, context | COLOUR_VARIABLES | {"other_page": other_page})
+    return TEMPLATES.TemplateResponse(
+        request, template, context | COLOUR_VARIABLES | {"other_page": other_page}
+    )
 
 
 def create_app(

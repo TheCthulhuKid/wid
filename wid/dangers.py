@@ -101,9 +101,7 @@ def renamed(difficulty: str) -> str:
 
 
 DIFFICULTY_RULES = {
-    Difficulty.PETTY: DifficultyRule(
-        ability=Ability.HARASS, hits_to_pass=1, multiplier=1, addend=1
-    ),
+    Difficulty.PETTY: DifficultyRule(ability=Ability.HARASS, hits_to_pass=1, multiplier=1, addend=1),
     Difficulty.HEAVY: DifficultyRule(ability=Ability.HARASS, hits_to_pass=1, multiplier=2),
     Difficulty.BOSS: DifficultyRule(ability=Ability.SCARE, hits_to_pass=2, multiplier=3),
     Difficulty.MEGA: DifficultyRule(ability=Ability.KILL, hits_to_pass=2, multiplier=4),
@@ -205,9 +203,7 @@ def require_own_ids(dangers: tuple[Danger, ...], next_id: int) -> None:
         raise ValueError("Each Danger needs its own id, below the next id.")
 
 
-def dangers_in_kit[D: Danger](
-    dangers: tuple[D, ...], genre: Genre
-) -> tuple[tuple[D, ...], list[str]]:
+def dangers_in_kit[D: Danger](dangers: tuple[D, ...], genre: Genre) -> tuple[tuple[D, ...], list[str]]:
     """The Dangers ``genre`` has a class for, without a standing it lacks, and the labels of
     the ones dropped."""
     allowed = classes_for(genre)
@@ -218,9 +214,7 @@ def dangers_in_kit[D: Danger](
         if danger.danger_class in allowed
     )
     dropped = [
-        danger.label(index)
-        for index, danger in enumerate(dangers)
-        if danger.danger_class not in allowed
+        danger.label(index) for index, danger in enumerate(dangers) if danger.danger_class not in allowed
     ]
     return kept, dropped
 

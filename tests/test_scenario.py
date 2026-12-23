@@ -4,9 +4,7 @@ from wid.dangers import DangerClass, Difficulty
 from wid.profiles import Genre
 from wid.scenario import Scenario, ScenarioDanger, ScenarioList, Slot
 
-LANTERN = ScenarioDanger(
-    name="The Lantern Man", danger_class=DangerClass.BRUTE, difficulty=Difficulty.HEAVY
-)
+LANTERN = ScenarioDanger(name="The Lantern Man", danger_class=DangerClass.BRUTE, difficulty=Difficulty.HEAVY)
 CHOIR = ScenarioDanger(
     name="Moth Choir", danger_class=DangerClass.SWARM, difficulty=Difficulty.BOSS, notes="Hums."
 )
@@ -41,9 +39,7 @@ def test_a_scenario_holds_the_sheet_and_numbers_its_dangers():
 
 
 def test_a_scenario_refuses_what_the_kit_lacks():
-    titan = ScenarioDanger(
-        name="Colossus", danger_class=DangerClass.TITAN, difficulty=Difficulty.MEGA
-    )
+    titan = ScenarioDanger(name="Colossus", danger_class=DangerClass.TITAN, difficulty=Difficulty.MEGA)
     with pytest.raises(ValueError, match="has no Titans"):
         Scenario().with_danger(titan, Genre.CORE)
     full = Scenario()

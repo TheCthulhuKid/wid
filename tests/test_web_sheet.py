@@ -78,10 +78,7 @@ def test_outcome_and_button_colours_stay_readable_in_light_and_dark():
 
 def test_the_notes_preview_renders_markdown_without_raw_html():
     client = browser(Game())
-    notes = (
-        "# Plan <b>x</b>\n\n[Map](https://example.com) "
-        "![The <b>old</b> mill](https://example.com/m.png)"
-    )
+    notes = "# Plan <b>x</b>\n\n[Map](https://example.com) ![The <b>old</b> mill](https://example.com/m.png)"
     sheet = act(client, "update", notes=notes, **{"notes-preview": "on"}).text
     assert "<h1>Plan &lt;b&gt;x&lt;/b&gt;</h1>" in sheet
     assert 'href="https://example.com" target="_blank"' in sheet
@@ -178,9 +175,7 @@ def test_the_gm_page_starts_a_scenario_scene():
 def test_the_gm_page_uploads_a_scenario_after_asking_which():
     game = GmGame()
     client = browser(game)
-    sheets = {
-        "scenario-file": "# One\n\n### Bear\n*Heavy Brute*\n\n# Two\n\n### Wolf\n*Boss Swarm*\n"
-    }
+    sheets = {"scenario-file": "# One\n\n### Bear\n*Heavy Brute*\n\n# Two\n\n### Wolf\n*Boss Swarm*\n"}
     asked = act(client, "upload-scenario", **sheets).text
     assert 'name="scenario-choice" value="1">Two</button>' in asked
     sheet = act(client, "upload-scenario", **{"scenario-choice": "1", **sheets}).text
