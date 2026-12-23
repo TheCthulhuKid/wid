@@ -64,6 +64,10 @@ class ConfirmSessionAction(Question[bool]):
         return answer == CONFIRM
 
 
+class ConfirmQuit(ConfirmSessionAction):
+    """The quit question, with a type of its own so Ctrl+Q can tell it is already open."""
+
+
 class SpendResources(ModalScreen[ResourceEffect | None]):
     """Choose what a full pool of Resources buys; dismisses with ``None`` when cancelled."""
 

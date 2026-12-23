@@ -160,9 +160,7 @@ def roll_line(result: RollResult) -> str:
 
 def tech_strengths(pieces: tuple[TechPiece, ...]) -> str:
     """Each piece with its strength, such as ``Tech 1 at 3, Drone at 0``."""
-    return ", ".join(
-        f"{piece.label(index)} at {piece.strength}" for index, piece in enumerate(pieces)
-    )
+    return ", ".join(f"{piece.label(index)} at {piece.strength}" for index, piece in enumerate(pieces))
 
 
 def check_summary(check: ManifestationCheck) -> str:
@@ -172,9 +170,7 @@ def check_summary(check: ManifestationCheck) -> str:
     else:
         outcome = "a manifestation!" if check.triggered else "no manifestation"
     dice = " + ".join(str(die) for die in check.dice)
-    return (
-        f"Manifestation check: {dice} = {check.total} against Corruption {check.score}, {outcome}"
-    )
+    return f"Manifestation check: {dice} = {check.total} against Corruption {check.score}, {outcome}"
 
 
 def manifestation_note(attributes: tuple[str, ...], manifestations: int) -> str:
@@ -256,6 +252,16 @@ def recovery_decline(opened: bool) -> str:
 
 def replace_question(kind: Literal["save", "file"], path: object) -> str:
     return f"Replace the existing {kind} at {path}?"
+
+
+def quit_question(here: bool, other_screen: str = "") -> str:
+    """What quitting asks. ``other_screen`` names the screen waiting behind this one when it has
+    unsaved changes, and ``here`` says whether this one has them too."""
+    if not other_screen:
+        return QUIT_QUESTION
+    if here:
+        return f"Quit? Unsaved changes here and on {other_screen} will be lost."
+    return f"Quit? Unsaved changes on {other_screen} will be lost. Cancel and press G to go there."
 
 
 def load_question(name: str) -> str:
@@ -344,9 +350,7 @@ def corruption_status(session: RollSession, names: str = "") -> str:
 def pool_line(request: RollRequest) -> str:
     """The dice the next test rolls and why, such as ``Pool: 4d6 — hits on 5+``."""
     text = f"Pool: {request.pool_size}d6 — hits on {request.hit_threshold}+"
-    manifestations = manifestation_note(
-        PROFILES[request.profile_id].attributes, request.manifestations
-    )
+    manifestations = manifestation_note(PROFILES[request.profile_id].attributes, request.manifestations)
     notes = (
         "includes the Resources die" if request.resource_die else "",
         f"{manifestations}; never below 1d6" if manifestations else "",
@@ -358,10 +362,7 @@ def pool_line(request: RollRequest) -> str:
 def tech_starting_line(tech: TechState | None) -> str:
     if tech is None:
         return "Start the game to get your Tech slots."
-    return (
-        f"Each piece starts at Science {tech.science} + Culture {tech.culture} = "
-        f"{tech.starting_strength}."
-    )
+    return f"Each piece starts at Science {tech.science} + Culture {tech.culture} = {tech.starting_strength}."
 
 
 def one_line(text: str) -> str:
@@ -451,9 +452,9 @@ SCENARIO_LIST_LABELS = {
     ScenarioList.OBSTACLES: "Obstacles",
 }
 # What **Roll on** offers: the four lists, then the incitement table.
-ROLL_ON_LABELS: dict[RollOn, str] = {
-    kind: label for kind, label in SCENARIO_LIST_LABELS.items()
-} | {Slot.INCITEMENT: "Incitement"}
+ROLL_ON_LABELS: dict[RollOn, str] = {kind: label for kind, label in SCENARIO_LIST_LABELS.items()} | {
+    Slot.INCITEMENT: "Incitement"
+}
 INCITEMENT_ROLLS = ("1–2", "3–4", "5–6")
 LOADOUT_COLUMNS = ("Die", "Ability", "Target", "Attribute")
 CLASS_REFERENCE_COLUMNS = ("Class", "Die 4", "Die 5")
@@ -590,10 +591,7 @@ def activation_line(activation: Activation) -> str:
 
 def class_reference_rows(genre: Genre) -> list[tuple[str, str, str]]:
     """Each class the kit offers, with the abilities it puts on dice 4 and 5."""
-    return [
-        (kind.label, kind.abilities[0].label, kind.abilities[1].label)
-        for kind in classes_for(genre)
-    ]
+    return [(kind.label, kind.abilities[0].label, kind.abilities[1].label) for kind in classes_for(genre)]
 
 
 def difficulty_reference_rows(pc_count: int) -> list[tuple[str, str, str, str]]:

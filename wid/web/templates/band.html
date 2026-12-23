@@ -1,7 +1,14 @@
-{#- The title band: the colours switch and the kit picker, on both pages. -#}
+{#- The title band: the link to the other page, the colours switch and the kit picker, on both
+    pages. -#}
   <header class="band">
     <h1>We're in Danger</h1>
     <div class="band-tools">
+      {% if other_page -%}
+      <a class="button switch-page" href="{{ other_page }}" data-switch
+         title="Your game here stays open while you are on the other page">
+        {%- if game.role == "player" %}Switch to the GM{% else %}Switch to the player{% endif -%}
+      </a>
+      {%- endif %}
       <button type="button" class="theme-toggle" data-theme-toggle
               title="Switch between your browser's colours (Auto), light and dark">
         Colours: <span class="theme-auto">Auto</span><span class="theme-light">Light</span><span class="theme-dark">Dark</span>

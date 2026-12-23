@@ -1,5 +1,6 @@
 import socket
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -36,6 +37,14 @@ def test_serves_on_the_loopback_address_and_opens_the_browser(capsys):
     assert f"wid is running at {url}" in capsys.readouterr().out
 
 
+def test_the_printed_address_opens_the_role_wid_started_on(capsys):
+    _, _, browser = run_serve(port=0, gm=True)
+
+    (url,) = browser.call_args.args
+    assert urlsplit(url).path == "/gm"
+    assert url in capsys.readouterr().out
+
+
 def test_a_taken_default_port_falls_back_to_a_free_one(monkeypatch):
     with socket.socket() as taken:
         taken.bind(("127.0.0.1", 0))
@@ -48,6 +57,27 @@ def test_a_taken_default_port_falls_back_to_a_free_one(monkeypatch):
         assert code == 0
         assert port != taken.getsockname()[1]
         browser.assert_not_called()
+
+
+def test_wid_opens_the_browser_by_default():
+    with (
+        patch("wid.ui.app.RollerApp") as app,
+        patch.object(server, "serve", return_value=0) as serve,
+        pytest.raises(SystemExit) as stop,
+    ):
+        main([])
+
+    assert stop.value.code == 0
+    serve.assert_called_once_with(port=None, open_browser=True, open_path=None, gm=False)
+    app.assert_not_called()
+
+
+def test_a_port_is_refused_with_no_web():
+    with patch("wid.ui.app.RollerApp") as app, pytest.raises(SystemExit) as refused:
+        main(["--no-web", "--port", "9000"])
+
+    assert refused.value.code == 2
+    app.assert_not_called()
 
 
 def test_the_command_line_flags_start_the_server_instead_of_the_terminal():

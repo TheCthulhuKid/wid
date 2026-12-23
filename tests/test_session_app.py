@@ -2,14 +2,16 @@ import asyncio
 from random import Random
 
 import pytest
-from helpers import click, load_game, read_saved, start_game, text
+from helpers import click, load_game, read_saved, run_app, start_game, text
 from textual.widgets import Button, Input, Select, TextArea
 
 from wid.formatting import QUIT_QUESTION
 from wid.game import Game
+from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.sessions import CharacterDetails
 from wid.ui.app import RollerApp
+from wid.ui.dialogs import ConfirmSessionAction
 
 pytestmark = pytest.mark.ui
 
@@ -62,6 +64,24 @@ def test_a_game_left_unsaved_is_offered_back_on_start(tmp_path):
             await pilot.pause()
             assert app.session.model_dump() == left.session.model_dump()
             assert text(app, "#feedback").startswith("Restored the game")
+
+    asyncio.run(scenario())
+
+
+def test_an_app_given_a_game_shows_it_and_offers_no_recovery(tmp_path):
+    game = Game(recovery_path=tmp_path / "recovery.json")
+    game.start_game((1, 2, 3))
+    game.name = "Friday"
+    game.path = str(tmp_path / "game.json")
+    game.save()
+    game.recovery_path.write_text("{}", encoding="utf-8")
+
+    async def scenario():
+        app = RollerApp(game=game)
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.pause()
+            assert app.query_one("#session-name", Input).value == "Friday"
+            assert len(app.screen_stack) == 1
 
     asyncio.run(scenario())
 
@@ -151,3 +171,32 @@ def test_new_character_and_a_new_kit_clear_the_screen(tmp_path):
             assert text(app, "#feedback") == "New Heckboy game started."
 
     asyncio.run(scenario())
+
+
+def test_quit_asks_when_the_other_role_has_unsaved_changes():
+    async def scenario(app, pilot):
+        app.other_game = GmGame()
+        app.other_game.notes = "The ferry leaves at nine."
+        await pilot.press("ctrl+q")
+        await pilot.press("ctrl+q")
+        assert isinstance(app.screen, ConfirmSessionAction)
+        assert len(app.screen_stack) == 2
+        await pilot.click("#cancel-session")
+        assert app.is_running
+
+    run_app(scenario)
+
+
+def test_quitting_without_saving_drops_both_recovery_copies(tmp_path):
+    other = GmGame(recovery_path=tmp_path / "gm.json")
+    other.notes = "The ferry leaves at nine."
+    other.keep_recovery()
+
+    async def scenario(app, pilot):
+        app.other_game = other
+        await start_game(app, pilot)
+        await pilot.press("ctrl+q")
+        await pilot.click("#confirm-session")
+        assert not list(tmp_path.iterdir())
+
+    run_app(scenario, recovery_path=tmp_path / "player.json")

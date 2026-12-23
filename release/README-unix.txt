@@ -1,8 +1,10 @@
-wid - a dice roller for We're in Danger, in the terminal or a browser
+wid - a dice roller for We're in Danger, in a browser or the terminal
 
 HOW TO RUN
   1. Unpack the download anywhere you like:   tar -xzf wid-VERSION-SYSTEM-ARCH.tar.gz
   2. Open a terminal, go to the unpacked folder and run:   ./wid
+     Your browser opens the character sheet. Keep the terminal open while you play,
+     and press Ctrl+C in it to stop. Only this computer can reach the game.
      To open a saved session straight away:   ./wid game.json
   Starting takes a second or two while the program unpacks itself.
 
@@ -16,13 +18,11 @@ LINUX
   The program needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
 
 RUNNING THE GAME
-  The Game Master's screen, with the Dangers instead of a character:   ./wid --gm
-  The same in your browser:   ./wid --web --gm
+  The Game Master's page, with the Dangers instead of a character:   ./wid --gm
 
-PLAY IN YOUR BROWSER
-  In the folder, run:   ./wid --web
-  Your browser opens the character sheet. Keep the terminal open while you play;
-  press Ctrl+C in it to stop. Only this computer can reach the game.
+PLAY IN THE TERMINAL
+  In the folder, run:   ./wid --no-web
+  The Game Master's screen:   ./wid --no-web --gm
 
 HOW TO USE IT
   HOWTO.md in this folder explains the screen, the genre kits, saving and the keys.

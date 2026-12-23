@@ -33,7 +33,7 @@ from wid.rolls import (
     Standing,
     StrainTracker,
 )
-from wid.sessions import CharacterDetails, SavedSession, parse_save
+from wid.sessions import CharacterDetails, Role, SavedSession, parse_save
 
 type NameField = Literal["bonus", "power", "manifestation", "tech", "strain"]
 
@@ -64,9 +64,7 @@ class NextTest(Replaceable):
 
     def after_roll(self) -> Self:
         """Clear the options that last one test; Scared and the attribute stay."""
-        return self.replace(
-            assisted=False, expertise=False, power=PowerMode.NONE, target_standing=None
-        )
+        return self.replace(assisted=False, expertise=False, power=PowerMode.NONE, target_standing=None)
 
 
 class Game(BaseGame[RollSession, SavedSession]):
@@ -101,6 +99,10 @@ class Game(BaseGame[RollSession, SavedSession]):
     @property
     def profile(self) -> WiDProfile:
         return PROFILES[self.session.profile_id]
+
+    @property
+    def role(self) -> Role:
+        return Role.PLAYER
 
     def log_result(self, result: RollResult, action: str, *, charged: bool = True) -> None:
         session = self.session
@@ -279,9 +281,7 @@ class Game(BaseGame[RollSession, SavedSession]):
     def second_wind(self) -> str:
         with self.undoable("Second Wind"):
             cleared = self.session.second_wind()
-        return self.notice(
-            strain_notice(f"Second Wind: cleared {cleared} strain", self.session.strain)
-        )
+        return self.notice(strain_notice(f"Second Wind: cleared {cleared} strain", self.session.strain))
 
     def start_scenario(self) -> str:
         with self.undoable("new scenario"):
@@ -428,7 +428,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         )
 
     def parse_save(self, text: str) -> SavedSession:
-        return parse_save(text, "player")
+        return parse_save(text, Role.PLAYER)
 
     def take_over(self, saved: SavedSession) -> None:
         """Replace this game with ``saved``: the sheet, history, name, notes and options."""

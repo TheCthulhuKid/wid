@@ -24,8 +24,8 @@ when everything is cached).
 
 ```sh
 uv sync --locked --group dev
-uv run wid                 # or .venv/bin/python -m wid
-uv run wid --web           # the browser version: 127.0.0.1:8765 or a free port
+uv run wid                 # the browser version: 127.0.0.1:8765 or a free port
+uv run wid --no-web        # the terminal version; or .venv/bin/python -m wid --no-web
 uv run pytest              # a worker per core: about 60 s on 16 cores, 5 s with -m "not ui"
 uv run pytest --cov        # as CI runs it: fails below 80% coverage of wid/
 uv run ruff check .
@@ -95,8 +95,8 @@ It installs the pinned environment, builds, runs `wid.exe --self-test` (which al
 character sheet and the GM page once each through uvicorn, proving its by-name imports,
 templates and static files were bundled, and activates a Danger on the GM screen), and (with
 `-Smoke`) presses real keys in a Windows pseudo console, then writes the zip and its checksum
-to `dist\`. The smoke test drives the player's screen only; the GM mode is covered by the
-self-test.
+to `dist\`. The smoke test starts `wid.exe --no-web` and drives the player's screen only; the
+GM mode is covered by the self-test.
 Add `-Python 3.13` to choose the interpreter.
 
 On Linux or macOS:
@@ -139,7 +139,7 @@ history (`fetch-depth: 0`) so the tag is visible to `hatch-vcs`.
 wid/
 ├── __init__.py         # Lightweight package marker
 ├── __main__.py         # python -m wid
-├── cli.py              # wid command: a save, --gm, --web, --port, --no-browser, --self-test, --version
+├── cli.py              # wid command: a save, --gm, --no-web, --port, --no-browser, --self-test, --version
 ├── profiles.py         # Genre metadata and attributes
 ├── rolls.py            # Validated rules, scoring, and resource transitions
 ├── dangers.py          # The GM's Dangers: loadouts, a scene's threshold and activation
@@ -160,13 +160,14 @@ wid/
 │   ├── app.py          # The player's screen: shows the sheet, passes actions to the game
 │   ├── gm_app.py       # The GM's screen: the scene and the activations
 │   ├── sessions.py     # Save, load, export, quit and recovery dialogs, which both apps build on
+│   ├── switch.py       # One run, both screens: starts an app and hands over when it asks to switch
 │   ├── widgets.py      # Character, options, session, result and scene widgets
 │   ├── dialogs.py      # Questions with any number of answers, and the path prompts
 │   ├── outcomes.py     # Hit, miss, and fumble colours that stay readable in any theme
 │   ├── themes.py       # The default danger theme: cream paper, lavender fields, kit highlights
 │   └── roller.tcss     # Bundled interface styles
 └── web/
-    ├── server.py       # `wid --web`: listens on 127.0.0.1 only, opens the browser with a token
+    ├── server.py       # The browser version: listens on 127.0.0.1 only, opens the browser with a token
     ├── app.py          # FastAPI app: the page, POST /actions/<name>, downloads, safety checks
     ├── forms.py        # The posted fields copied into the game, and each page's action table
     ├── view.py         # Colours (light, dark, per kit), notes preview, each page's template context
@@ -187,17 +188,22 @@ session name, notes and file path, Undo, saving, loading, exporting and the reco
 `BaseGame` (`wid/base_game.py`), so another mode of play only supplies its own state and save model. The terminal
 screens split the same way: `BaseApp` (`wid/ui/base.py`) holds the theme and settings, the
 feedback line, `act`, the history log, the kit question and the command palette, and
-`RollerApp` and `GmApp` (`wid/ui/gm_app.py`) compose their panels and name their buttons. The terminal app copies what the player typed into
+`RollerApp` and `GmApp` (`wid/ui/gm_app.py`) compose their panels and name their buttons. Textual runs one app at a time, so `run_roles` (`wid/ui/switch.py`) starts one, and when it exits with `SWITCH` (the **G** key) starts the other with the game that role had before (`Role` in `wid/sessions.py` names the two). It also hands each app the game waiting on the other screen (`other_game`), so quitting asks about both and drops both recovery copies. The terminal app copies what the player typed into
 the game before each action (`collect`), then redraws from it (`refresh_sheet`), so a second
 front end only needs the same two steps; the browser version does them per request (each action
 posts the whole sheet, `collect` copies it in, the action runs, the sheet comes back). The GM
 page is a second `Mode` in `wid/web/app.py` (its template, action table, `collect` and context),
 and `gm.html` shares the band, the session block, the history and the question dialog with
-`sheet.html` through includes. Every web
+`sheet.html` through includes. One run serves both games: `serve` builds the two and
+`create_app` gives each its page (`PAGES`: the player's at `/`, the GM's at `/gm`). Each page
+sends its `role` in a hidden field, and the two download links carry it as `?role=`, so a
+request reaches its own game with both pages open in two tabs. The band links to the other page
+(`other_page`); `sheet.js` sends what was typed before following it and skips the leave warning,
+as the game stays in wid. Each page offers its recovery copy on its first load only. Every web
 request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
 address is first opened (the address works once), and, for actions, the `HX-Request` header
 that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named
-after the launch token, so two `wid --web` games can run at once in one browser. Every reply
+after the launch token, so two wid games can run at once in one browser. Every reply
 sends a Content-Security-Policy that lets the page run only scripts from `/static`, so the
 templates hold no inline script.
 Persistence depends on the models, not the interface.

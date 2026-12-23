@@ -55,10 +55,7 @@ def test_the_history_exports_to_a_file_and_downloads(tmp_path):
     game.path = str(tmp_path / "kämpaign.json")
     client = browser(game)
     target = str(tmp_path / "notes.md")
-    assert (
-        f"Exported 1 history entries to {target}."
-        in act(client, "export", **{"export-path": target}).text
-    )
+    assert f"Exported 1 history entries to {target}." in act(client, "export", **{"export-path": target}).text
     asked = act(client, "export", **{"export-path": target}).text
     assert "Replace the existing file at" in asked
     # Replace must write the file the question names.
@@ -86,6 +83,16 @@ def test_the_first_page_offers_back_a_game_left_unsaved(tmp_path):
     typed = client.post("/typed", data={"sheet": "1", "notes": "Keep the map."}, headers=PAGE)
     assert (typed.status_code, typed.text) == (200, "")
     assert "Keep the map." in recovery.read_text(encoding="utf-8")
+
+
+def test_a_game_left_unsaved_is_offered_back_once_not_on_every_visit(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    left = started()
+    left.write_recovery(recovery)
+
+    client = browser(Game(recovery_path=recovery))
+    assert "data-ask" in client.get("/").text
+    assert "data-ask" not in client.get("/").text
 
 
 def test_a_save_downloads_and_uploads_into_another_game():

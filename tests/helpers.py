@@ -109,10 +109,7 @@ async def start_game(app, pilot, ranks=None):
 async def load_game(app, pilot):
     """Open Load session, check it offers the session path, and load that file."""
     await click(app, pilot, "#load-session")
-    assert (
-        app.screen.query_one("#load-path", Input).value
-        == app.query_one("#session-path", Input).value
-    )
+    assert app.screen.query_one("#load-path", Input).value == app.query_one("#session-path", Input).value
     await pilot.click("#submit-load")
     await pilot.pause()
 
@@ -129,7 +126,8 @@ async def change_genre(app, pilot, genre) -> None:
 def browser(game):
     """A browser signed in to the game, as if it opened the address ``wid --web`` printed."""
     client = TestClient(create_app(game, "token"), base_url="http://127.0.0.1")
-    client.get("/?token=token")
+    # The redirect is not followed, so the first page a test asks for is the first one served.
+    client.get("/?token=token", follow_redirects=False)
     return client
 
 

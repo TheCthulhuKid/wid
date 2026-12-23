@@ -83,17 +83,15 @@ def run(exe: str) -> int:
     failures: list[str] = []
 
     def step(name: str, passed: bool, detail: str = "") -> None:
-        print(
-            f"{'ok  ' if passed else 'FAIL'} {name}"
-            + (f" - {detail}" if detail and not passed else "")
-        )
+        print(f"{'ok  ' if passed else 'FAIL'} {name}" + (f" - {detail}" if detail and not passed else ""))
         if not passed:
             failures.append(name)
 
     with tempfile.TemporaryDirectory(prefix="wid-smoke-") as appdata:
         env = {key: value for key, value in os.environ.items() if key != "XDG_CONFIG_HOME"}
         env["APPDATA"] = appdata
-        terminal = Terminal([exe], env)
+        # The keys below are for the terminal, and wid opens the browser unless told otherwise.
+        terminal = Terminal([exe, "--no-web"], env)
 
         step("the start screen appears", terminal.wait_for("Start game"), terminal.text()[-300:])
 

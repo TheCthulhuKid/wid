@@ -143,8 +143,7 @@ def css_variables(scheme: str) -> str:
 # for another kit recolours without reloading the page. The selectors go unquoted: the page's
 # templates escape quotes, and a kit's id is a plain CSS name.
 KIT_RULES = " ".join(
-    f"#sheet[data-kit={genre}] {{ --danger: var(--danger-{genre}); "
-    f"--on-danger: var(--on-danger-{genre}); }}"
+    f"#sheet[data-kit={genre}] {{ --danger: var(--danger-{genre}); --on-danger: var(--on-danger-{genre}); }}"
     for genre in Genre
 )
 
@@ -292,8 +291,7 @@ def gm_context(
         "scene": scene,
         "barricade": barricade_text(scene.barricade),
         "dangers": [
-            danger_summary(danger, index, scene.pc_count)
-            for index, danger in enumerate(scene.dangers)
+            danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)
         ],
         "scene_summary": scene_summary(scene),
         "activation": activation_line(activation) if activation else NO_ACTIVATION_HINT,
@@ -305,9 +303,7 @@ def gm_context(
             (DIFFICULTY_REFERENCE_COLUMNS, difficulty_reference_rows(scene.pc_count)),
         ),
         "loadout_rows": loadout_rows(scene.loadout, game.genre),
-        "danger_titles": [
-            danger_title(danger, index) for index, danger in enumerate(scene.dangers)
-        ],
+        "danger_titles": [danger_title(danger, index) for index, danger in enumerate(scene.dangers)],
         "classes": classes_for(game.genre),
         "difficulties": tuple(Difficulty),
         "complexities": tuple(Complexity),

@@ -90,6 +90,7 @@ GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
 
 
 class GmApp(SessionActions[GmGame]):
+    OTHER_SCREEN = "the player's screen"
     KIT_QUESTION = GM_KIT_QUESTION
     KIT_ANSWERS = (
         Answer(KEEP_SCENE, "Keep scene", "warning"),
@@ -101,6 +102,7 @@ class GmApp(SessionActions[GmGame]):
         ("a", "show_tab('scenario')", "Scenario"),
         ("e", "show_tab('scene')", "Scene"),
         ("s", "show_tab('session')", "Session"),
+        ("g", "switch_role", "Player"),
         ("ctrl+r", "activate", "Activate"),
         ("ctrl+l", "toggle_history", "Log"),
     ]
@@ -212,9 +214,7 @@ class GmApp(SessionActions[GmGame]):
         scene = self.game.scene
         self.query_one("#acting-row").display = len(scene.dangers) > 1
         selector = self.query_one("#acting", Select)
-        titles = [
-            (danger_title(danger, index), index) for index, danger in enumerate(scene.dangers)
-        ]
+        titles = [(danger_title(danger, index), index) for index, danger in enumerate(scene.dangers)]
         selector.set_options([("Strongest", STRONGEST), *titles])
         selector.value = STRONGEST if scene.acting is None else scene.acting_index
 
@@ -362,9 +362,7 @@ class GmApp(SessionActions[GmGame]):
         try:
             self.act(lambda: self.game.import_scenario_file(path, choice))
         except ChooseScenario as asked:
-            answers = [
-                Answer(f"scenario-{index}", title) for index, title in enumerate(asked.titles)
-            ]
+            answers = [Answer(f"scenario-{index}", title) for index, title in enumerate(asked.titles)]
             self.push_screen(
                 Choice(SCENARIO_CHOICE_QUESTION, [*answers, Answer(CANCEL, "Cancel")]),
                 self.finish_import,
@@ -461,9 +459,7 @@ class GmApp(SessionActions[GmGame]):
 # Selects by id, or else by type, and what changing one does.
 SELECTS: dict[str | type[Select], Callable[[GmApp, Any], object]] = {
     "pc-count": lambda app, select: app.act(partial(app.game.set_pc_count, select.selection)),
-    "revelation-count": lambda app, select: app.act(
-        partial(app.game.set_revelations, select.selection)
-    ),
+    "revelation-count": lambda app, select: app.act(partial(app.game.set_revelations, select.selection)),
     "scenario-scene": lambda app, select: app.show_scene_start(),
     "acting": GmApp.choose_acting,
     ScenarioDangerSelect: GmApp.change_scenario_danger,
@@ -486,6 +482,11 @@ PALETTE_COMMANDS: tuple[PaletteCommand[GmApp], ...] = (
     ),
     ("Activate Danger", "Roll the Danger's ability, target and attribute", GmApp.action_activate),
     ("Undo", "Take back the last change to the scene", lambda app: app.act(app.game.undo)),
+    (
+        "Switch to player",
+        "Show the player's screen; the scene stays as it is",
+        GmApp.action_switch_role,
+    ),
 )
 
 APP_BUTTONS: dict[str, Callable[[GmApp], object]] = {

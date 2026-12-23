@@ -215,8 +215,7 @@ def built(draft: ScenarioDraft) -> Scenario:
     if len(draft.dangers) > SCENARIO_DANGERS_MAX:
         raise ValueError(f"{title}: a scenario holds up to {SCENARIO_DANGERS_MAX} Dangers.")
     dangers = tuple(
-        built_danger(danger, index, f"{title}, {danger.name}")
-        for index, danger in enumerate(draft.dangers)
+        built_danger(danger, index, f"{title}, {danger.name}") for index, danger in enumerate(draft.dangers)
     )
     return Scenario(
         title=title,

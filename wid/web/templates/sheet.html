@@ -4,6 +4,7 @@
       data-kit="{{ game.profile.genre }}"
       {%- if game.has_unsaved_state() %} data-unsaved{% endif %}>
   <input type="hidden" name="sheet" value="1">
+  <input type="hidden" name="role" value="{{ game.role }}">
 
   {% include "band.html" %}
 

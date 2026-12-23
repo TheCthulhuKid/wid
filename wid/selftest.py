@@ -23,7 +23,7 @@ from wid.settings import load_settings
 from wid.ui.app import RollerApp
 from wid.ui.base import BaseApp
 from wid.ui.gm_app import GmApp
-from wid.web.app import create_app, token_cookie
+from wid.web.app import PAGES, create_app, token_cookie
 from wid.web.server import HOST, listening_socket
 
 type Check[A] = Callable[[A, Pilot, Path], Awaitable[None]]
@@ -124,10 +124,11 @@ async def served_page(game: BaseGame) -> str:
         if serving.done():
             serving.result()
         require(server.started, "the web server did not start")
-        opened = await http_get(port, f"/?token={token}")
+        address = PAGES[game.role]
+        opened = await http_get(port, f"{address}?token={token}")
         require(opened.startswith("HTTP/1.1 303"), "the address with the token was not accepted")
         cookie = set_cookie(opened, token_cookie(token))
-        page = await http_get(port, "/", cookie)
+        page = await http_get(port, address, cookie)
         require(page.startswith("HTTP/1.1 200"), "the page was not served")
         style = await http_get(port, "/static/sheet.css", cookie)
         require(style.startswith("HTTP/1.1 200"), "the page's stylesheet was not served")

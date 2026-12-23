@@ -46,7 +46,7 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import chosen_sheet, write_sheet
-from wid.sessions import GmSave, parse_save, session_file_path
+from wid.sessions import GmSave, Role, parse_save, session_file_path
 from wid.storage import write_text
 
 
@@ -79,6 +79,10 @@ class GmGame(BaseGame[GmState, GmSave]):
     @property
     def profile(self) -> WiDProfile:
         return PROFILES[self.genre]
+
+    @property
+    def role(self) -> Role:
+        return Role.GM
 
     @property
     def scene_from_scenario(self) -> ScenarioDanger | None:
@@ -142,7 +146,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         )
 
     def parse_save(self, text: str) -> GmSave:
-        return parse_save(text, "gm")
+        return parse_save(text, Role.GM)
 
     def take_over(self, saved: GmSave) -> None:
         super().take_over(saved)
@@ -159,10 +163,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         if self.scenario != Scenario():
             lines.append(scenario_line(self.scenario))
         lines.append(f"PCs: {scene.pc_count}")
-        lines += [
-            danger_summary(danger, index, scene.pc_count)
-            for index, danger in enumerate(scene.dangers)
-        ]
+        lines += [danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)]
         if scene.dangers:
             lines.append(scene_summary(scene))
         if self.profile.has_revelations:
@@ -184,9 +185,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         standing: Standing | None = None,
     ) -> str:
         """Add a Danger; ``standing`` is Ball Season's, and refused elsewhere."""
-        danger = Danger(
-            name=name, danger_class=danger_class, difficulty=difficulty, standing=standing
-        )
+        danger = Danger(name=name, danger_class=danger_class, difficulty=difficulty, standing=standing)
         with self.undoable("Danger added"):
             self.scene = self.scene.with_danger(danger, self.genre)
         index = len(self.scene.dangers) - 1
@@ -341,9 +340,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         difficulty: Difficulty,
         standing: Standing | None = None,
     ) -> str:
-        changed = self.scenario.changed_danger(
-            index, danger_class, difficulty, standing, self.genre
-        )
+        changed = self.scenario.changed_danger(index, danger_class, difficulty, standing, self.genre)
         if changed == self.scenario:
             return ""
         with self.undoable("scenario Danger change"):

@@ -8,18 +8,22 @@ session.
 
 Start with the [how-to](HOWTO.md). It covers everything from your first roll to saving a game.
 
-wid runs in a terminal. `wid --web` opens it in your browser instead, and nothing leaves your
-computer.
+wid opens in your browser, and nothing leaves your computer. `wid --no-web` runs it in a
+terminal instead.
 
-For the Game Master, `wid --gm` works out a Danger's threshold and loadout from its class and
-difficulty. `wid --web --gm` does the same in the browser.
+For the Game Master, the GM's page works out a Danger's threshold and loadout from its class and
+difficulty. **Switch to the GM** on the character sheet opens it, and `wid --gm` starts there.
+`wid --no-web --gm` does the same in a terminal, where **G** switches between the player's
+screen and the GM's.
 
 ## Get it (Windows)
 
 1. Download `wid-<version>-windows-x86_64.zip` from the Releases page.
 2. Unzip it anywhere.
-3. Open the folder and run `wid.exe`, best in **Windows Terminal** (double-clicking works too).
-   To play in your browser instead, run `.\wid.exe --web` in that folder.
+3. Open the folder and double-click `wid.exe`. Your browser opens the character sheet. A console
+   window opens too. That window is the game, so leave it open while you play and close it to
+   stop. To play in a terminal instead, run `.\wid.exe --no-web` in that folder, best in
+   **Windows Terminal**.
 4. To open a saved session straight away, run `.\wid.exe game.json`, or right-click the save,
    choose **Open with** and pick `wid.exe`.
 
@@ -35,8 +39,10 @@ beside the settings, and offers it back if wid closed without a save.
 
 1. Download `wid-<version>-linux-x86_64.tar.gz` or `wid-<version>-macos-arm64.tar.gz` (Apple
    silicon) from the Releases page.
-2. Unpack it with `tar -xzf <file>` and run `./wid` in the new folder from a terminal, or
-   `./wid --web` for the browser. `./wid game.json` opens a saved session straight away.
+2. Unpack it with `tar -xzf <file>` and run `./wid` in the new folder from a terminal. Your
+   browser opens the character sheet. Keep the terminal open while you play, and press Ctrl+C
+   in it to stop. `./wid --no-web` plays in the terminal instead. `./wid game.json` opens a
+   saved session straight away.
 
 macOS blocks the program the first time because it is not signed by Apple: run
 `xattr -d com.apple.quarantine wid` in the folder, or choose **Open Anyway** under System

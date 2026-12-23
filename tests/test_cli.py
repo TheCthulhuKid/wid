@@ -15,7 +15,7 @@ ENTRY_SCRIPT = Path(__file__).resolve().parents[1] / "release" / "wid_entry.py"
 
 def test_main_launches_roller_app():
     with patch("wid.ui.app.RollerApp") as app:
-        main(["game.json"])
+        main(["--no-web", "game.json"])
 
     app.assert_called_once_with(recovery_path=recovery_path(), open_path="game.json")
     app.return_value.run.assert_called_once_with()
@@ -25,8 +25,8 @@ def test_gm_flag_and_a_gm_file_launch_the_gm_app(tmp_path):
     gm_file = tmp_path / "gm.json"
     GmGame().saved_session("GM").save(gm_file)
     with patch("wid.ui.gm_app.GmApp") as app, patch("wid.ui.app.RollerApp") as roller:
-        main(["--gm"])
-        main([str(gm_file)])
+        main(["--no-web", "--gm"])
+        main(["--no-web", str(gm_file)])
 
     assert app.call_args_list == [
         call(recovery_path=gm_recovery_path(), open_path=None),
@@ -57,6 +57,6 @@ def test_the_entry_script_for_release_builds_runs_the_same_main():
     entry = runpy.run_path(str(ENTRY_SCRIPT), run_name="not_main")
 
     assert entry["main"] is main
-    with patch("wid.ui.app.RollerApp") as app, patch.object(sys, "argv", ["wid"]):
+    with patch("wid.ui.app.RollerApp") as app, patch.object(sys, "argv", ["wid", "--no-web"]):
         runpy.run_path(str(ENTRY_SCRIPT), run_name="__main__")
     app.return_value.run.assert_called_once_with()

@@ -40,9 +40,7 @@ def test_new_file_follows_umask_and_overwrite_keeps_mode(tmp_path):
     assert path.stat().st_mode & 0o777 == 0o664
 
 
-def test_works_without_hard_links_or_chmod_and_a_failed_fallback_leaves_no_file(
-    tmp_path, monkeypatch
-):
+def test_works_without_hard_links_or_chmod_and_a_failed_fallback_leaves_no_file(tmp_path, monkeypatch):
     def refuse(*args):
         raise PermissionError("unsupported")
 

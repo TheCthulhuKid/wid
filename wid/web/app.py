@@ -18,7 +18,7 @@ import asyncio
 import hashlib
 import re
 import secrets
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -32,6 +32,7 @@ from starlette.templating import Jinja2Templates
 from wid.base_game import BaseGame, player_message
 from wid.game import Game
 from wid.gm import GmGame
+from wid.sessions import Role
 from wid.web.forms import (
     ACTIONS,
     GM_ACTIONS,
@@ -63,6 +64,7 @@ MODES: dict[type[BaseGame[Any, Any]], Mode[Any]] = {
     Game: Mode("sheet.html", ACTIONS, collect, sheet_context),
     GmGame: Mode("gm.html", GM_ACTIONS, collect_gm, gm_context),
 }
+PAGES: dict[Role, str] = {Role.PLAYER: "/", Role.GM: "/gm"}
 
 
 def token_cookie(token: str) -> str:
@@ -110,36 +112,59 @@ def render(
     preview: bool = False,
     ask: NeedsConfirmation | None = None,
     export_path: str = "",
+    other_page: str = "",
 ) -> Response:
     context = mode.context(game, message, preview=preview, ask=ask, export_path=export_path)
-    return TEMPLATES.TemplateResponse(request, template, context | COLOUR_VARIABLES)
+    return TEMPLATES.TemplateResponse(
+        request, template, context | COLOUR_VARIABLES | {"other_page": other_page}
+    )
 
 
-def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
-    """The app for ``game``, a player's or a GM's; ``greeting`` is shown once, on the first page
-    (a file opened, say)."""
-    mode = MODES[type(game)]
+def create_app(
+    game: BaseGame, token: str, *, greeting: str = "", other: BaseGame[Any, Any] | None = None
+) -> FastAPI:
+    """The app for ``game``, a player's or a GM's, and for ``other``, the other role's game, when
+    given. Each game has its own page (see ``PAGES``), and a request names its game in ``role``.
+
+    ``greeting`` is shown once, on the first page opened (a file opened, say).
+    """
     # No interactive API docs: this app serves one local player, not API clients.
     app = FastAPI(title="wid", docs_url=None, redoc_url=None, openapi_url=None)
-    # No handler awaits while holding it yet, so today it changes nothing. It keeps each action
-    # whole if one ever does.
     lock = asyncio.Lock()
     cookie = token_cookie(token)
     session = secrets.token_urlsafe(16)
     opened = False
+    games = {game.role: game}
+    if other is not None:
+        games[other.role] = other
+
+    def chosen(role: str | None) -> tuple[BaseGame[Any, Any], Mode[Any]]:
+        if not role and len(games) == 1:
+            picked = game
+        else:
+            try:
+                picked = games[Role(role or "")]
+            except (ValueError, KeyError):
+                raise HTTPException(400, "Unknown role.") from None
+        return picked, MODES[type(picked)]
+
+    def other_page(shown: BaseGame[Any, Any]) -> str:
+        if shown.role.other not in games:
+            return ""
+        return PAGES[shown.role.other]
 
     def refused() -> Response:
         return PlainTextResponse(ADDRESS_USED if opened else OPEN_FROM_ADDRESS, 403)
 
-    def open_address(offered: str, signed_in: bool) -> Response:
+    def open_address(offered: str, signed_in: bool, path: str) -> Response:
         """Swap the address's token for the cookie, the first time only."""
         nonlocal opened
         if signed_in:
-            return RedirectResponse("/", status_code=303)
+            return RedirectResponse(path, status_code=303)
         if opened or not matches(offered, token):
             return refused()
         opened = True
-        response = RedirectResponse("/", status_code=303)
+        response = RedirectResponse(path, status_code=303)
         response.set_cookie(cookie, session, httponly=True, samesite="strict")
         return response
 
@@ -147,7 +172,7 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
     async def require_token(request: Request, call_next: RequestResponseEndpoint) -> Response:
         signed_in = matches(request.cookies.get(cookie, ""), session)
         if (offered := request.query_params.get("token")) is not None:
-            return open_address(offered, signed_in)
+            return open_address(offered, signed_in, request.url.path)
         if not signed_in:
             return refused()
         if request.method != "GET" and request.headers.get("HX-Request") != "true":
@@ -164,85 +189,111 @@ def create_app(game: BaseGame, token: str, *, greeting: str = "") -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-    @app.get("/", response_class=HTMLResponse)
-    async def page(request: Request) -> Response:
-        nonlocal greeting
-        async with lock:
-            message, greeting = greeting, ""
-            return render(request, "page.html", mode, game, message, ask=recovery_question(game))
+    def page_for(shown: BaseGame[Any, Any]) -> Callable[[Request], Awaitable[Response]]:
+        mode = MODES[type(shown)]
+        asked = False
+
+        async def page(request: Request) -> Response:
+            nonlocal greeting
+            nonlocal asked
+            async with lock:
+                message, greeting = greeting, ""
+                ask = recovery_question(shown) if not asked else None
+                asked = True
+                return render(
+                    request,
+                    "page.html",
+                    mode,
+                    shown,
+                    message,
+                    ask=ask,
+                    other_page=other_page(shown),
+                )
+
+        return page
+
+    for role, shown in games.items():
+        app.add_api_route(PAGES[role], page_for(shown), response_class=HTMLResponse)
 
     @app.post("/typed", response_class=PlainTextResponse)
     async def typed(request: Request) -> str:
         """Keep typed text without redrawing the page, which would move the cursor."""
         body = await request.body()
+        form = SheetForm(body)
+        shown, mode = chosen(form.get("role"))
         async with lock:
             try:
-                mode.collect(game, SheetForm(body))
+                mode.collect(shown, form)
             except ValueError as error:
                 return player_message(error)
-            return game.keep_recovery()
+            return shown.keep_recovery()
 
     @app.post("/actions/{name}", response_class=HTMLResponse)
     async def act(name: str, request: Request) -> Response:
+        body = await request.body()
+        form = SheetForm(body)
+        shown, mode = chosen(form.get("role"))
         action = mode.actions.get(name)
         if action is None:
             raise HTTPException(404, "No such action")
-        body = await request.body()
         async with lock:
             preview, ask, export_path = False, None, ""
             try:
-                form = SheetForm(body)
                 preview = form.ticked("notes-preview")
                 export_path = form.text("export-path")
-                mode.collect(game, form)
-                message = action(game, form)
+                mode.collect(shown, form)
+                message = action(shown, form)
             except NeedsConfirmation as question:
                 message, ask = "", question
             except ValueError as error:
                 message = player_message(error)
-            if warning := game.keep_recovery():
+            if warning := shown.keep_recovery():
                 message = f"{message} {warning}".strip()
             return render(
                 request,
                 mode.template,
                 mode,
-                game,
+                shown,
                 message,
                 preview=preview,
                 ask=ask,
                 export_path=export_path,
+                other_page=other_page(shown),
             )
 
     @app.get("/history.md")
-    async def download_history() -> Response:
+    async def download_history(role: str | None = None) -> Response:
+        shown, _ = chosen(role)
         async with lock:
             try:
-                text = game.history_text()
+                text = shown.history_text()
             except ValueError as error:
                 return PlainTextResponse(player_message(error), 404)
-            name = Path(game.default_export_path()).name
+            name = Path(shown.default_export_path()).name
         return attachment(text, "text/markdown; charset=utf-8", name)
 
     @app.get("/session.json")
-    async def download_save() -> Response:
+    async def download_save(role: str | None = None) -> Response:
+        shown, _ = chosen(role)
         async with lock:
             try:
-                text = game.save_text()
+                text = shown.save_text()
             except ValueError as error:
                 return PlainTextResponse(player_message(error), 404)
-            name = game.save_file_name()
+            name = shown.save_file_name()
         return attachment(text, "application/json", name)
 
-    if isinstance(game, GmGame):
+    gm = games.get(Role.GM)
+    if isinstance(gm, GmGame):
 
         @app.get("/scenario.md")
         async def download_scenario() -> Response:
             async with lock:
                 try:
-                    text = game.scenario_text()
+                    text = gm.scenario_text()
                 except ValueError as error:
                     return PlainTextResponse(player_message(error), 404)
-                name = game.scenario_file_name()
+                name = gm.scenario_file_name()
             return attachment(text, "text/markdown; charset=utf-8", name)
 
     return app

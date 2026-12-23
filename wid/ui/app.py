@@ -106,6 +106,7 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
 class RollerApp(SessionActions[Game]):
     """The player's terminal screen: the character sheet, with the rolls on the right."""
 
+    OTHER_SCREEN = "the GM's screen"
     KIT_QUESTION = NEW_GAME_QUESTION
     KIT_ANSWERS = (
         Answer(CONFIRM, "Start new game", "warning"),
@@ -117,6 +118,7 @@ class RollerApp(SessionActions[Game]):
         ("s", "show_tab('session')", "Session"),
         ("t", "toggle_section('strain')", "Strain"),
         ("i", "toggle_section('items')", "Items"),
+        ("g", "switch_role", "GM"),
         ("ctrl+r", "roll", "Repeat"),
         ("ctrl+l", "toggle_history", "Log"),
     ]
@@ -146,9 +148,7 @@ class RollerApp(SessionActions[Game]):
         yield KitControls()
         with Collapsible(title="Items", collapsed=False, id="items-section"):
             yield ItemsGroup(id="items")
-        with Collapsible(
-            title=strain_summary(StrainTracker()), collapsed=False, id="strain-section"
-        ):
+        with Collapsible(title=strain_summary(StrainTracker()), collapsed=False, id="strain-section"):
             yield StrainGroup()
 
     def compose_output(self) -> ComposeResult:
@@ -213,10 +213,7 @@ class RollerApp(SessionActions[Game]):
     def collect(self) -> None:
         game = self.game
         game.character = CharacterDetails.model_validate(
-            {
-                field: self.query_one(f"#character-{field}", Input).value
-                for field in CHARACTER_LABELS
-            }
+            {field: self.query_one(f"#character-{field}", Input).value for field in CHARACTER_LABELS}
         )
         self.collect_session()
         game.set_test_options(
@@ -286,9 +283,7 @@ class RollerApp(SessionActions[Game]):
             self.query_one("#expertise", Checkbox).value = options.expertise
             self.set_power(options.power)
             target = options.target_standing
-            self.query_one("#target-standing", Select).value = (
-                Select.NULL if target is None else target
-            )
+            self.query_one("#target-standing", Select).value = Select.NULL if target is None else target
 
     def update_strain_controls(self) -> None:
         tracker = self.session.strain
@@ -422,9 +417,7 @@ class RollerApp(SessionActions[Game]):
             if index >= len(owned):
                 continue
             piece = owned[index]
-            self.query_one(f"#tech-label-{index}", Label).update(
-                tech_slot_label(index, piece.strength)
-            )
+            self.query_one(f"#tech-label-{index}", Label).update(tech_slot_label(index, piece.strength))
             with self.prevent(Input.Changed):
                 self.query_one(f"#tech-name-{index}", Input).value = piece.name
             self.query_one(f"#use-tech-{index}", Button).disabled = not self.game.tech_usable(index)
@@ -460,9 +453,7 @@ class RollerApp(SessionActions[Game]):
         self.query_one("#resources", Static).update("")
 
     def chosen_power(self) -> PowerMode:
-        return next(
-            (toggle.mode for toggle in self.query(PowerToggle) if toggle.value), PowerMode.NONE
-        )
+        return next((toggle.mode for toggle in self.query(PowerToggle) if toggle.value), PowerMode.NONE)
 
     def set_power(self, mode: PowerMode) -> None:
         """Tick the toggle for ``mode`` and untick the other, since one power is used per roll."""
@@ -591,9 +582,7 @@ CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Any], object]] = {
     StrainBox: RollerApp.mark_strain_box,
     PowerToggle: RollerApp.use_power,
     "assisted": lambda app, checkbox: app.options_changed(),
-    "wound-recovered": lambda app, checkbox: app.act(
-        lambda: app.game.set_wound_recovered(checkbox.value)
-    ),
+    "wound-recovered": lambda app, checkbox: app.act(lambda: app.game.set_wound_recovered(checkbox.value)),
     RerollDie: lambda app, checkbox: app.update_reroll_controls(),
 }
 
@@ -630,6 +619,11 @@ PALETTE_COMMANDS: tuple[PaletteCommand[RollerApp], ...] = (
     ("New character", "Start a new character in the same kit", RollerApp.action_new_character),
     ("Undo", "Take back the last change to the sheet", lambda app: app.act(app.game.undo)),
     ("Copy result", "Copy the dice as text", RollerApp.copy_result),
+    (
+        "Switch to the GM",
+        "Show the GM's screen; the character stays as it is",
+        RollerApp.action_switch_role,
+    ),
 )
 
 # The other buttons, by id, that open a dialog or need more than one game call.

@@ -42,11 +42,11 @@ SMALL_WIDTH = 100
 COMPACT_WIDTH = 112
 COMPACT_FOOTER_WIDTH = 90
 
-# A command in the palette: its title, its help text and the app method it runs.
+# What an app exits with to ask for the other side
+SWITCH = "switch"
+
 type PaletteCommand[A] = tuple[str, str, Callable[[A], object]]
-# The three button tables of a screen: by widget type, by id for one game action, and by id
-# for the handlers that open a dialog or need more than one game call. A handler by type takes
-# that type's button, which a dict's type cannot say, hence the Any.
+# Any: a handler takes its own button type, which a dict's type can't say
 type ButtonTables[A, G] = tuple[
     dict[type[Button], Callable[[A, Any], object]],
     dict[str, Callable[[G], str]],
@@ -64,6 +64,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
 
     CSS_PATH = "roller.tcss"
     TITLE = "We're in Danger"
+    OTHER_SCREEN: ClassVar[str]
     KIT_QUESTION: ClassVar[str]
     TYPING_PAUSE: ClassVar[float] = 3.0
     KIT_ANSWERS: ClassVar[tuple[Answer, ...]]
@@ -75,18 +76,23 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         settings_path: Path | None = None,
         recovery_path: Path | None = None,
         open_path: str | None = None,
+        game: G | None = None,
     ):
+        if open_path is not None and game is not None:
+            raise ValueError("A path or a game may be given, not both")
         super().__init__()
         self.settings_path = settings_path
         self.settings = load_settings(settings_path)
         self.coloured_genre = Genre.CORE
         self.register_theme(danger_theme(self.coloured_genre))
         self.layout: dict[str, object] = {}
-        self.game = self.make_game(rng, recovery_path)
+        self.resumed = game is not None
+        self.game = game if game is not None else self.make_game(rng, recovery_path)
         self.open_path = open_path
         self.logged = 0
         self.pending_genre: Genre | None = None
         self.typing: Timer | None = None
+        self.other_game: BaseGame[Any, Any] | None = None
 
     @abstractmethod
     def make_game(self, rng: Random | None, recovery_path: Path | None) -> G: ...
@@ -159,6 +165,9 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.restore_theme()
         self.set_short_mode(self.size.height < SHORT_HEIGHT)
         self.restore_layout()
+        if self.resumed:
+            self.show_game()
+            return
         self.refresh_sheet()
         if self.open_path:
             message = self.game.open_file(self.open_path)
@@ -183,9 +192,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         """Apply the remembered layout, where a mode has one."""
 
     def restore_theme(self) -> None:
-        self.theme = (
-            self.settings.theme if self.settings.theme in self.available_themes else DANGER_THEME
-        )
+        self.theme = self.settings.theme if self.settings.theme in self.available_themes else DANGER_THEME
         self.watch(self, "theme", self.remember_theme, init=False)
         self.watch(self, "theme", self.redraw_for_theme, init=False)
 
@@ -201,6 +208,25 @@ class BaseApp[G: BaseGame[Any, Any]](App):
             save_settings(self.settings, self.settings_path)
         except OSError as error:
             self.feedback(f"Could not save settings: {player_message(error)}")
+
+    def collect_typed(self) -> bool:
+        """Copy what was typed into the game and the recovery copy, without redrawing.
+
+        False when the text was refused."""
+        try:
+            self.collect()
+        except ValueError as error:
+            self.feedback(player_message(error))
+            return False
+        if warning := self.game.keep_recovery():
+            self.feedback(warning)
+        return True
+
+    def action_switch_role(self) -> None:
+        if self.pending_genre is not None or len(self.screen_stack) > 1:
+            return
+        if self.collect_typed():
+            self.exit(SWITCH)
 
     def feedback(self, message: str) -> None:
         self.query_one("#feedback", Static).update(message)
@@ -235,7 +261,6 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.typing = self.set_timer(self.TYPING_PAUSE, self.keep_typed)
 
     def keep_typed(self) -> None:
-        """Copy what was typed into the game and the recovery copy, without redrawing."""
         self.typing = None
         if not self.is_running:
             return
@@ -243,13 +268,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         if self.pending_genre is not None or len(self.screen_stack) > 1:
             self.wait_for_a_pause()
             return
-        try:
-            self.collect()
-        except ValueError as error:
-            self.feedback(player_message(error))
-            return
-        if warning := self.game.keep_recovery():
-            self.feedback(warning)
+        self.collect_typed()
 
     def finish_refresh(self) -> None:
         """The end of every ``refresh_sheet``: the kit's colours, the log, Undo and the recovery

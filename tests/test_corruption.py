@@ -59,9 +59,7 @@ def test_gaining_corruption_by_hand_checks_and_shows_manifestations():
             assert text(app, "#corruption-status") == "Corruption 2 — 1 of 3 manifestations"
             assert str(app.history[-1]).startswith("Gained 2 Corruption. Manifestation check")
             await click(app, pilot, "#avoid-strain")
-            assert str(app.history[-1]).startswith(
-                "Avoided 2 strain on a task: gained 2 Corruption."
-            )
+            assert str(app.history[-1]).startswith("Avoided 2 strain on a task: gained 2 Corruption.")
             assert text(app, "#corruption-status") == "Corruption 4 — 1 of 3 manifestations"
             assert not app.query_one("#manifestation-name-0", Input).disabled
             app.query_one("#manifestation-name-0", Input).value = "Scaly arm"

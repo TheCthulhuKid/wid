@@ -21,7 +21,7 @@ from wid.export import history_markdown
 from wid.history import HistoryEntry, history_statistics
 from wid.profiles import WiDProfile
 from wid.rolls import roll_d6
-from wid.sessions import NAME_MAX, CharacterDetails, Recovery, SaveFile, session_file_path
+from wid.sessions import NAME_MAX, CharacterDetails, Recovery, Role, SaveFile, session_file_path
 from wid.storage import write_text
 
 
@@ -80,9 +80,8 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
         self.path = ""
         self.notes = ""
         self.undo_stack: list[Before[State]] = []
-        # What the last save or load held, to tell whether anything has changed since.
         self.saved_snapshot: dict[str, object] | None = None
-        # Where unsaved changes are kept in case wid closes; None keeps no copy (as in tests).
+        # Where unsaved changes are kept in case wid closes; None keeps no copy.
         self.recovery_path = recovery_path
         # What this run last wrote there, so an unchanged game is not written again.
         self.recovery_snapshot: dict[str, object] | None = None
@@ -107,6 +106,11 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     @abstractmethod
     def in_play(self) -> bool:
         """Whether the state has anything to lose, apart from the history and typed text."""
+
+    @property
+    @abstractmethod
+    def role(self) -> Role:
+        """Whose game this is: the player's or the GM's."""
 
     @property
     def savable(self) -> bool:
@@ -310,9 +314,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     def recovery_available(self) -> bool:
         """Whether a copy from an earlier run waits, and taking it would lose nothing here."""
         return (
-            self.recovery_path is not None
-            and self.recovery_path.is_file()
-            and not self.has_unsaved_state()
+            self.recovery_path is not None and self.recovery_path.is_file() and not self.has_unsaved_state()
         )
 
     def restore_recovery(self) -> str:

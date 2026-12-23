@@ -142,9 +142,7 @@ def test_every_shortcut_in_the_how_to_is_a_real_binding():
     from wid.ui.gm_app import GmApp
 
     keys = {binding[0] for binding in RollerApp.BINDINGS + GmApp.BINDINGS}
-    documented = re.findall(
-        r"^\| \*\*(?:Ctrl\+)?([A-Z])\*\*(?: / \*\*([A-Z])\*\*)? \|", HOWTO, re.M
-    )
+    documented = re.findall(r"^\| \*\*(?:Ctrl\+)?([A-Z])\*\*(?: / \*\*([A-Z])\*\*)? \|", HOWTO, re.M)
     letters = {letter.lower() for pair in documented for letter in pair if letter}
 
     # Ctrl+R and Ctrl+L are the app's; Ctrl+Q and Ctrl+P (the command palette) are Textual's.
