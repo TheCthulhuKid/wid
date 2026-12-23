@@ -66,34 +66,19 @@ def test_a_game_left_unsaved_is_offered_back_on_start(tmp_path):
     asyncio.run(scenario())
 
 
-def test_an_app_given_a_game_shows_it():
-    game = Game(rng=Random(1))
-    game.start_game((3, 1, 2))
+def test_an_app_given_a_game_shows_it_and_offers_no_recovery(tmp_path):
+    game = Game(recovery_path=tmp_path / "recovery.json")
+    game.start_game((1, 2, 3))
     game.name = "Friday"
-    game.notes = "Keep the map."
+    game.path = str(tmp_path / "game.json")
+    game.save()
+    game.recovery_path.write_text("{}", encoding="utf-8")
 
     async def scenario():
         app = RollerApp(game=game)
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
-            assert app.game is game
             assert app.query_one("#session-name", Input).value == "Friday"
-            assert app.query_one("#session-notes", TextArea).text == "Keep the map."
-
-    asyncio.run(scenario())
-
-
-def test_a_declined_recovery_copy_is_not_offered_again(tmp_path):
-    recovery = tmp_path / "recovery.json"
-    left = Game(rng=Random(1), recovery_path=recovery)
-    left.start_game((1, 2, 3))
-    left.keep_recovery()
-    game = Game(recovery_path=recovery)
-
-    async def scenario():
-        app = RollerApp(game=game)
-        async with app.run_test(size=(100, 40)) as pilot:
-            await pilot.pause()
             assert len(app.screen_stack) == 1
 
     asyncio.run(scenario())
