@@ -182,35 +182,63 @@ class GmApp(SessionActions[GmGame]):
         return box
 
     def refresh_sheet(self) -> None:
-        scene = self.game.scene
         # Undo can bring the kit back with the scene.
         if self.chosen("#genre") != self.genre:
             self.show_genre()
             self.show_classes()
+        self.show_scene()
+        self.show_acting()
+        self.show_scenario()
+        self.show_scene_start()
+        self.show_scene_buttons()
+        self.update_trackers()
+        self.show_activation()
+        self.show_reference()
+        self.finish_refresh()
+
+    def show_scene(self) -> None:
+        """The PCs, a row for each Danger, the summary and the scene notes."""
+        scene = self.game.scene
         with self.prevent(Select.Changed, Checkbox.Changed, Input.Changed):
             self.query_one("#pc-count", Select).value = scene.pc_count
             self.query_one("#hostile", Checkbox).value = scene.hostile
             for index in range(DANGERS_MAX):
-                self.query_one(f"#danger-row-{index}").display = index < len(scene.dangers)
-                if index < len(scene.dangers):
-                    danger = scene.dangers[index]
-                    summary = danger_summary(danger, index, scene.pc_count)
-                    self.query_one(f"#danger-summary-{index}", Static).update(summary)
-                    self.query_one(f"#danger-name-{index}", Input).value = danger.name
-            self.show_acting()
+                shown = index < len(scene.dangers)
+                self.query_one(f"#danger-row-{index}").display = shown
+                if not shown:
+                    continue
+                danger = scene.dangers[index]
+                summary = danger_summary(danger, index, scene.pc_count)
+                self.query_one(f"#danger-summary-{index}", Static).update(summary)
+                self.query_one(f"#danger-name-{index}", Input).value = danger.name
         self.query_one("#scene-summary", Static).update(scene_summary(scene))
-        self.show_scenario()
-        self.show_scene_start()
-        self.query_one("#end-scene", Button).disabled = not scene.overcome
-        self.query_one("#lose-scene", Button).disabled = not scene.dangers or scene.overcome
         notes = self.query_one("#scene-notes", TextArea)
         if notes.text != scene.notes:
             notes.load_text(scene.notes)
+
+    def show_acting(self) -> None:
+        """Offer the strongest or one of the Dangers, once there is more than one to choose."""
+        scene = self.game.scene
+        self.query_one("#acting-row").display = len(scene.dangers) > 1
+        selector = self.query_one("#acting", Select)
+        titles = [(danger_title(danger, index), index) for index, danger in enumerate(scene.dangers)]
+        with self.prevent(Select.Changed):
+            selector.set_options([("Strongest", STRONGEST), *titles])
+            selector.value = STRONGEST if scene.acting is None else scene.acting_index
+
+    def show_scene_buttons(self) -> None:
+        """Enable the scene's buttons that have something to act on."""
+        scene = self.game.scene
+        self.query_one("#end-scene", Button).disabled = not scene.overcome
+        self.query_one("#lose-scene", Button).disabled = not scene.dangers or scene.overcome
         self.query_one("#add-danger", Button).disabled = len(scene.dangers) >= DANGERS_MAX
         for button_id in ("commit-hits", "raise-threshold", "activate"):
             self.query_one(f"#{button_id}", Button).disabled = not scene.dangers
         self.query_one("#clash", Button).disabled = not (scene.dangers and scene.hostile)
-        self.update_trackers()
+
+    def show_activation(self) -> None:
+        """The last activation, and the loadout and text of the Danger that acts."""
+        scene = self.game.scene
         activation = self.game.last_activation
         self.query_one("#activation", Static).update(
             activation_line(activation) if activation else NO_ACTIVATION_HINT
@@ -221,17 +249,6 @@ class GmApp(SessionActions[GmGame]):
         table.add_rows(loadout_rows(scene.loadout, self.genre))
         danger_text = scenario_danger_text(self.game.scene_from_scenario)
         self.query_one("#scene-danger-text", Static).update(danger_text)
-        self.show_reference()
-        self.finish_refresh()
-
-    def show_acting(self) -> None:
-        """Offer the strongest or one of the Dangers, once there is more than one to choose."""
-        scene = self.game.scene
-        self.query_one("#acting-row").display = len(scene.dangers) > 1
-        selector = self.query_one("#acting", Select)
-        titles = [(danger_title(danger, index), index) for index, danger in enumerate(scene.dangers)]
-        selector.set_options([("Strongest", STRONGEST), *titles])
-        selector.value = STRONGEST if scene.acting is None else scene.acting_index
 
     def show_scene_start(self) -> None:
         """Offer the scenario's Dangers to start a scene with, once the last scene has ended.
