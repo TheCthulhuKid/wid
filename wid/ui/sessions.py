@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from textual.widgets import Input
 
@@ -23,27 +23,42 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
     The game does the work; these methods only ask the player to confirm and show the outcome.
     """
 
-    def action_save_session(self, overwrite: bool = False, then: Callable[[], None] | None = None) -> None:
-        """Save; ``then`` runs once the save is done, after any question about replacing."""
+    def write_asking_first(
+        self,
+        write: Callable[[bool], str],
+        kind: Literal["save", "file"],
+        what: str,
+        then: Callable[[], None] | None = None,
+        *,
+        overwrite: bool = False,
+    ) -> None:
+        """Write a file with ``write(overwrite)``. One that would replace a file is asked about
+        first, and written again on a yes. ``then`` runs once the file is written."""
         try:
-            done = self.act(lambda: self.game.save(overwrite=overwrite))
+            done = self.act(lambda: write(overwrite))
         except FileExistsError as error:
-            self.push_screen(
-                ConfirmSessionAction(replace_question("save", error.filename)),
-                lambda confirmed: self.finish_save(confirmed, then),
-            )
+
+            def answered(confirmed: bool | None) -> None:
+                if confirmed:
+                    self.write_asking_first(write, kind, what, then, overwrite=True)
+                else:
+                    self.feedback(f"{what} cancelled; existing file unchanged.")
+
+            self.push_screen(ConfirmSessionAction(replace_question(kind, error.filename)), answered)
             return
-        if done:
+        if done and then is not None:
+            then()
+
+    def action_save_session(self, then: Callable[[], None] | None = None) -> None:
+        """Save; ``then`` runs once the save is done, after any question about replacing."""
+
+        def saved() -> None:
             self.query_one("#session-name", Input).value = self.game.name
             self.sub_title = self.game.name
             if then is not None:
                 then()
 
-    def finish_save(self, confirmed: bool, then: Callable[[], None] | None = None) -> None:
-        if confirmed:
-            self.action_save_session(overwrite=True, then=then)
-        else:
-            self.feedback("Save cancelled; existing file unchanged.")
+        self.write_asking_first(lambda overwrite: self.game.save(overwrite=overwrite), "save", "Save", saved)
 
     def action_export_history(self) -> None:
         if self.pending_genre is not None:
@@ -56,22 +71,12 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
             return
         self.push_screen(ExportHistory(self.game.default_export_path()), self.export_history_path)
 
-    def export_history_path(self, value: str | None, overwrite: bool = False) -> None:
+    def export_history_path(self, value: str | None) -> None:
         if value is None:
             return
-        try:
-            self.act(lambda: self.game.export_history(value, overwrite=overwrite))
-        except FileExistsError as error:
-            self.push_screen(
-                ConfirmSessionAction(replace_question("file", error.filename)),
-                lambda confirmed: self.finish_export(value, confirmed),
-            )
-
-    def finish_export(self, value: str, confirmed: bool) -> None:
-        if confirmed:
-            self.export_history_path(value, overwrite=True)
-        else:
-            self.feedback("Export cancelled; existing file unchanged.")
+        self.write_asking_first(
+            lambda overwrite: self.game.export_history(value, overwrite=overwrite), "file", "Export"
+        )
 
     async def action_quit(self) -> None:
         """Ctrl+Q, which asks first when quitting would lose unsaved changes."""

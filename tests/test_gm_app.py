@@ -185,3 +185,25 @@ def test_importing_a_file_of_two_scenarios_asks_which(tmp_path):
             assert text(app, "#scenario-danger-summary-0").startswith("Wolf: Boss Swarm")
 
     asyncio.run(scenario())
+
+
+def test_exporting_the_scenario_asks_before_replacing_a_file(tmp_path):
+    path = tmp_path / "sheet.md"
+    path.write_text("keep me", encoding="utf-8")
+
+    async def scenario():
+        app = GmApp()
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            app.query_one("#scenario-title", Input).value = "The Ferry"
+            app.query_one("#scenario-path", Input).value = str(path)
+            await click(app, pilot, "#export-scenario")
+            await pilot.click("#cancel-session")
+            await pilot.pause()
+            assert path.read_text(encoding="utf-8") == "keep me"
+            await click(app, pilot, "#export-scenario")
+            await pilot.click("#confirm-session")
+            await pilot.pause()
+            assert path.read_text(encoding="utf-8") != "keep me"
+
+    asyncio.run(scenario())

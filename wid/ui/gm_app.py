@@ -30,7 +30,6 @@ from wid.formatting import (
     difficulty_reference_rows,
     loadout_heading,
     loadout_rows,
-    replace_question,
     revelations_line,
     scenario_danger_text,
     scene_summary,
@@ -51,7 +50,7 @@ from wid.scenario import (
 )
 from wid.scenario_sheet import ChooseScenario
 from wid.ui.base import ButtonTables, PaletteCommand
-from wid.ui.dialogs import CANCEL, Answer, Choice, ConfirmSessionAction
+from wid.ui.dialogs import CANCEL, Answer, Choice
 from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
     STRONGEST,
@@ -394,21 +393,11 @@ class GmApp(SessionActions[GmGame]):
             return
         self.import_scenario(int(answer.removeprefix("scenario-")))
 
-    def export_scenario(self, overwrite: bool = False) -> None:
+    def export_scenario(self) -> None:
         path = self.query_one("#scenario-path", Input).value
-        try:
-            self.act(lambda: self.game.export_scenario(path, overwrite=overwrite))
-        except FileExistsError as error:
-            self.push_screen(
-                ConfirmSessionAction(replace_question("file", error.filename)),
-                self.finish_export_scenario,
-            )
-
-    def finish_export_scenario(self, confirmed: bool | None) -> None:
-        if confirmed:
-            self.export_scenario(overwrite=True)
-        else:
-            self.feedback("Export cancelled; existing file unchanged.")
+        self.write_asking_first(
+            lambda overwrite: self.game.export_scenario(path, overwrite=overwrite), "file", "Export"
+        )
 
     def act_on_chosen(self, selector: str, action: Callable[[GmGame, Any], str]) -> None:
         """Run a game action with what the select ``selector`` holds."""

@@ -147,9 +147,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
     def offer_recovery(self) -> None: ...
 
     @abstractmethod
-    def action_save_session(
-        self, overwrite: bool = False, then: Callable[[], None] | None = None
-    ) -> None: ...
+    def action_save_session(self, then: Callable[[], None] | None = None) -> None: ...
 
     @property
     def history(self) -> list[HistoryEntry]:
