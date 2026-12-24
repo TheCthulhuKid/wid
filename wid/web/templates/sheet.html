@@ -284,7 +284,7 @@
     </ol>
     <p class="totals">{% for text, outcome in totals %}<span class="{{ outcome }}">{{ text }}</span>{% endfor %}</p>
     {% if extra_hits %}<p class="hint">{{ extra_hits }}</p>{% endif %}
-    <p class="resources">{{ resources }}</p>
+    <p class="costs">{{ resources }}</p>
     {% if reminder %}<p class="hint">{{ reminder }}</p>{% endif %}
     {% if kit.has_corruption %}<button formaction="/actions/reroll">Reroll selected</button>{% endif %}
     {% else %}

@@ -50,7 +50,8 @@ body {
   align-items: center;
 }
 
-.theme-toggle, .switch-page {
+/* Under .band, so the link's colour wins over a.button's. */
+.band .theme-toggle, .band .switch-page {
   color: var(--band-ink);
   border-color: var(--band-ink);
 }
@@ -175,7 +176,7 @@ button:disabled, input:disabled, select:disabled {
 
 .tick input { width: 1.15rem; height: 1.15rem; accent-color: var(--danger); }
 
-.hint, .status, .empty, .pool, .resources {
+.hint, .status, .empty, .pool, .costs {
   margin: 0.5rem 0;
   color: color-mix(in srgb, var(--ink) 72%, var(--paper));
 }
@@ -382,7 +383,7 @@ button:disabled, input:disabled, select:disabled {
   .character, .scene { order: 1; }
   .options { order: 2; }
   .table { order: 3; position: static; max-height: none; border-bottom: 1px solid var(--rule); }
-  .items { order: 4; }
+  .items, .scenario { order: 4; }
   .strain { order: 5; }
   .session-notes { order: 6; }
   .attribute { grid-template-columns: minmax(0, 1fr) 4rem auto; }
