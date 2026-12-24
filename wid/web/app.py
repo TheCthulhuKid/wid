@@ -25,6 +25,8 @@ from typing import Any, NamedTuple
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import URL
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.templating import Jinja2Templates
@@ -172,7 +174,8 @@ def create_app(
     async def require_token(request: Request, call_next: RequestResponseEndpoint) -> Response:
         signed_in = matches(request.cookies.get(cookie, ""), session)
         if (offered := request.query_params.get("token")) is not None:
-            return open_address(offered, signed_in, request.url.path)
+            rest = request.url.remove_query_params("token")
+            return open_address(offered, signed_in, str(URL(path=rest.path, query=rest.query)))
         if not signed_in:
             return refused()
         if request.method != "GET" and request.headers.get("HX-Request") != "true":
@@ -184,6 +187,11 @@ def create_app(
         response = await call_next(request)
         response.headers.update(REPLY_HEADERS)
         return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def refusal(_request: Request, error: StarletteHTTPException) -> Response:
+        """A refusal as plain text, which the page puts in its feedback line as it comes."""
+        return PlainTextResponse(str(error.detail), error.status_code)
 
     # Added last so it runs first: a foreign Host never reaches the token check.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)

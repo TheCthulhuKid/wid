@@ -46,3 +46,19 @@ def test_each_page_links_to_the_other_when_both_games_are_held():
     assert 'href="/"' in client.get("/gm").text
     assert 'href="/gm"' in act(client, "update", role="player").text
     assert 'href="/gm"' not in browser(Game()).get("/").text
+
+
+def test_a_refusal_is_plain_text_for_the_feedback_line():
+    client, _, _ = both_roles()
+
+    refused = act(client, "update", role="nobody")
+
+    assert (refused.status_code, refused.headers["content-type"]) == (400, "text/plain; charset=utf-8")
+
+
+def test_opening_the_address_again_keeps_the_rest_of_the_query():
+    client, _, _ = both_roles()
+
+    again = client.get("/history.md?role=gm&token=token", follow_redirects=False)
+
+    assert again.headers["location"] == "/history.md?role=gm"

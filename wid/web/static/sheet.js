@@ -86,8 +86,14 @@ document.addEventListener("submit", (event) => {
 // text in the field the box names, so the game needs no file upload handling. The box has no
 // name, so the file itself is not sent.
 async function upload(control, file) {
+  const text = await file.text();
+  // Something else may have been sent while the file was read.
+  if (pending) {
+    missed = true;
+    return;
+  }
   const data = new FormData(sheet());
-  data.set(control.dataset.field, await file.text());
+  data.set(control.dataset.field, text);
   send(`/actions/${control.dataset.upload}`, data);
 }
 
