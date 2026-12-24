@@ -14,6 +14,7 @@ from textual.widgets import (
 
 from wid.dangers import Complexity, DangerClass, Difficulty
 from wid.formatting import NO_DANGER_HINT
+from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.ui.gm_app import GmApp
 
@@ -26,6 +27,22 @@ def test_the_gm_screen_starts_without_a_message():
         async with app.run_test(size=(120, 50)) as pilot:
             await pilot.pause()
             assert text(app, "#feedback") == ""
+
+    asyncio.run(scenario())
+
+
+def test_a_file_opened_at_start_keeps_its_message(tmp_path):
+    game = GmGame()
+    game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
+    game.name = "Friday"
+    game.path = str(tmp_path / "gm.json")
+    game.save()
+
+    async def scenario():
+        app = GmApp(open_path=game.path)
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            assert text(app, "#feedback") != ""
 
     asyncio.run(scenario())
 

@@ -12,6 +12,7 @@ What changed in each release of wid, newest first. The format follows
   middle of the screen, like the other dialogs.
 - In a short terminal, **Undo** and **Copy result** show their labels again. In a narrow one,
   **Copy result** is no longer cut off.
+- In the terminal, `wid --no-web --gm` with a save file shows the "Loaded" message again.
 
 ## [0.8.0] - 2026-12-23
 

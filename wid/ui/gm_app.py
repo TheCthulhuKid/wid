@@ -69,8 +69,9 @@ from wid.ui.widgets import (
 
 KEEP_SCENE = "keep-scene"
 START_NEW = "start-new"
-# The selects that give a scenario Danger its kind, as their ids name them.
-KIND_PARTS = ("class", "difficulty", "standing")
+# The selects that give a scenario Danger its kind, as their ids name them, and the field of
+# the Danger each one sets.
+KIND_FIELDS = {"class": "danger_class", "difficulty": "difficulty", "standing": "standing"}
 
 # Buttons that run one game action and show what it says.
 GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
@@ -225,7 +226,7 @@ class GmApp(SessionActions[GmGame]):
         titles = [(danger_title(danger, index), index) for index, danger in enumerate(scene.dangers)]
         with self.prevent(Select.Changed):
             selector.set_options([("Strongest", STRONGEST), *titles])
-            selector.value = STRONGEST if scene.acting is None else scene.acting_index
+            selector.value = self.acting_choice
 
     def show_scene_buttons(self) -> None:
         """Enable the scene's buttons that have something to act on."""
@@ -284,11 +285,8 @@ class GmApp(SessionActions[GmGame]):
                 danger = scenario.dangers[index]
                 summary = danger_summary(danger, index, self.game.scene.pc_count)
                 self.query_one(f"#scenario-danger-summary-{index}", Static).update(summary)
-                for part, value in (
-                    ("class", danger.danger_class),
-                    ("difficulty", danger.difficulty),
-                    ("standing", danger.standing),
-                ):
+                for part, name in KIND_FIELDS.items():
+                    value = getattr(danger, name)
                     self.query_one(f"#scenario-danger-{part}-{index}", Select).value = (
                         Select.NULL if value is None else value
                     )
@@ -363,7 +361,7 @@ class GmApp(SessionActions[GmGame]):
     def add_scenario_danger(self) -> None:
         name_field = self.query_one("#new-scenario-danger-name", Input)
         name = name_field.value
-        kind = self.chosen_kind(*(f"#new-scenario-danger-{part}" for part in KIND_PARTS))
+        kind = self.chosen_kind(*(f"#new-scenario-danger-{part}" for part in KIND_FIELDS))
         if self.act(lambda: self.game.add_scenario_danger(name, *kind)):
             name_field.value = ""
 
@@ -415,17 +413,36 @@ class GmApp(SessionActions[GmGame]):
         if handler is not None:
             handler(self, select)
 
-    def choose_acting(self, select: Select) -> None:
+    def choose(self, select: Select, held: object, action: Callable[[GmGame, Any], str]) -> None:
+        """Run ``action`` with the select's value, unless the game already holds it.
+
+        Textual announces every select once when it mounts, and that is no choice of the GM's."""
         value = select.selection
-        self.act(lambda: self.game.choose_acting(None if value == STRONGEST else value))
+        if value != held:
+            self.act(lambda: action(self.game, value))
+
+    @property
+    def acting_choice(self) -> int:
+        """What the Acting Danger select shows for the Danger the game rolls on."""
+        scene = self.game.scene
+        index = scene.acting_index
+        return STRONGEST if scene.acting is None or index is None else index
+
+    def choose_acting(self, select: Select) -> None:
+        self.choose(
+            select,
+            self.acting_choice,
+            lambda game, value: game.choose_acting(None if value == STRONGEST else value),
+        )
 
     def change_scenario_danger(self, select: ScenarioDangerSelect) -> None:
-        index = select.index
-        # Textual announces every select once when it mounts, an empty row's too.
-        if index >= len(self.game.scenario.dangers):
+        index, dangers = select.index, self.game.scenario.dangers
+        # An empty row's select announces itself too.
+        if index >= len(dangers):
             return
-        kind = self.chosen_kind(*(f"#scenario-danger-{part}-{index}" for part in KIND_PARTS))
-        self.act(lambda: self.game.change_scenario_danger(index, *kind))
+        held = getattr(dangers[index], KIND_FIELDS[select.part])
+        kind = self.chosen_kind(*(f"#scenario-danger-{part}-{index}" for part in KIND_FIELDS))
+        self.choose(select, held, lambda game, _: game.change_scenario_danger(index, *kind))
 
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
         if event.checkbox.id == "hostile" and event.value == event.checkbox.value:
@@ -448,8 +465,10 @@ class GmApp(SessionActions[GmGame]):
 
 # Selects by id, or else by type, and what changing one does.
 SELECTS: dict[str | type[Select], Callable[[GmApp, Any], object]] = {
-    "pc-count": lambda app, select: app.act(lambda: app.game.set_pc_count(select.selection)),
-    "revelation-count": lambda app, select: app.act(lambda: app.game.set_revelations(select.selection)),
+    "pc-count": lambda app, select: app.choose(select, app.game.scene.pc_count, GmGame.set_pc_count),
+    "revelation-count": lambda app, select: app.choose(
+        select, app.game.scene.revelations, GmGame.set_revelations
+    ),
     "scenario-scene": lambda app, select: app.show_scene_start(),
     "acting": GmApp.choose_acting,
     ScenarioDangerSelect: GmApp.change_scenario_danger,
