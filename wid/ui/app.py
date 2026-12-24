@@ -37,7 +37,7 @@ from wid.formatting import (
     tech_starting_line,
 )
 from wid.game import Game, NameField
-from wid.profiles import PROFILES, Genre
+from wid.profiles import Genre
 from wid.rolls import (
     RESOURCES_MAX,
     RESOURCES_MIN,
@@ -46,15 +46,15 @@ from wid.rolls import (
     ResourceEffect,
     RollResult,
     RollSession,
-    Standing,
     StrainTracker,
 )
 from wid.sessions import CharacterDetails
-from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, ButtonTables, PaletteCommand
+from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, BaseApp, ButtonTables, PaletteCommand
 from wid.ui.dialogs import CANCEL, CONFIRM, Answer, ConfirmSessionAction, SpendResources
 from wid.ui.outcomes import dice_content, summary_content
-from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
+    NO_DIE,
+    NO_DIE_OPTION,
     TECH_SLOTS,
     AttributeRollButton,
     AttributeSetup,
@@ -71,8 +71,8 @@ from wid.ui.widgets import (
     RerollDie,
     RollerGroup,
     RollOptions,
-    SacrificeButton,
     SacrificeItemButton,
+    SacrificeTechButton,
     SessionFile,
     SessionName,
     StandingTrack,
@@ -80,7 +80,7 @@ from wid.ui.widgets import (
     StrainGroup,
     StrainName,
     TechName,
-    TechUseButton,
+    UseTechButton,
 )
 
 TAB_NAMES = ("character", "session")
@@ -103,7 +103,7 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
 }
 
 
-class RollerApp(SessionActions[Game]):
+class RollerApp(BaseApp[Game]):
     """The player's terminal screen: the character sheet, with the rolls on the right."""
 
     OTHER_SCREEN = "the GM's screen"
@@ -204,11 +204,16 @@ class RollerApp(SessionActions[Game]):
 
     def redraw_for_theme(self) -> None:
         result = self.session.current_result
-        if result is None:
-            return
+        if result is not None:
+            self.show_outcomes(result)
+
+    def show_outcomes(self, result: RollResult) -> None:
+        """The dice and the summary, coloured to be readable on what the theme draws them on."""
         variables = self.get_css_variables()
-        self.query_one("#dice", Static).update(dice_content(result, variables))
-        self.query_one("#summary", Static).update(summary_content(result, variables))
+        dice = self.query_one("#dice", Static)
+        _, background = dice.background_colors
+        dice.update(dice_content(result, variables, background))
+        self.query_one("#summary", Static).update(summary_content(result, variables, background))
 
     def collect(self) -> None:
         game = self.game
@@ -223,11 +228,8 @@ class RollerApp(SessionActions[Game]):
             power=self.chosen_power(),
             reroll=self.selected_dice(),
             item_target=self.chosen("#item-target"),
-            target_standing=self.chosen_target_standing(),
+            target_standing=self.chosen("#target-standing"),
         )
-
-    def chosen_target_standing(self) -> Standing | None:
-        return self.chosen("#target-standing")
 
     def refresh_sheet(self) -> None:
         self.show_draft()
@@ -247,7 +249,7 @@ class RollerApp(SessionActions[Game]):
         # After show_result, which ticks the dice picked for a reroll.
         self.update_reroll_controls()
         self.update_preview()
-        self.query_one("#copy-result", Button).disabled = self.session.current_result is None
+        self.query_one("#copy-result", Button).disabled = result is None
         self.finish_refresh()
 
     def show_game(self) -> None:
@@ -288,7 +290,7 @@ class RollerApp(SessionActions[Game]):
     def update_strain_controls(self) -> None:
         tracker = self.session.strain
         second_wind = self.query_one("#second-wind", Button)
-        second_wind.display = PROFILES[self.session.profile_id].has_second_wind
+        second_wind.display = self.profile.has_second_wind
         second_wind.disabled = self.session.second_wind_used
         with self.prevent(Checkbox.Changed, Input.Changed):
             for box in self.query(StrainBox):
@@ -303,7 +305,7 @@ class RollerApp(SessionActions[Game]):
         self.query_one("#strain-status", Static).update(strain_status(tracker))
 
     def update_attribute_controls(self) -> None:
-        attributes = PROFILES[self.session.profile_id].attributes
+        attributes = self.profile.attributes
         ready = self.session.attributes is not None
         self.query_one("#attribute-instructions", Label).update(
             "Roll beside an attribute to test it." if ready else RANKS_HINT
@@ -323,13 +325,12 @@ class RollerApp(SessionActions[Game]):
 
     def start_game(self) -> None:
         ranks = tuple(
-            self.chosen(f"#attribute-rank-{index}")
-            for index in range(len(PROFILES[self.session.profile_id].attributes))
+            self.chosen(f"#attribute-rank-{index}") for index in range(len(self.profile.attributes))
         )
         self.act(lambda: self.game.start_game(ranks))
 
     def update_kit_controls(self) -> None:
-        profile = PROFILES[self.session.profile_id]
+        profile = self.profile
         self.query_one("#powers").display = profile.has_powers
         self.query_one("#recovery-row").display = profile.recovers is not None
         self.query_one("#target-standing-row").display = profile.has_standing
@@ -359,9 +360,9 @@ class RollerApp(SessionActions[Game]):
         size = len(result.dice) if result is not None else 0
         options = [(f"Die {index + 1}", index) for index in range(size)]
         with self.prevent(Select.Changed):
-            selector.set_options(options or [("Roll first", -1)])
+            selector.set_options(options or [NO_DIE_OPTION])
             selector.value = (
-                previous if type(previous) is int and 0 <= previous < size else (0 if size else -1)
+                previous if type(previous) is int and 0 <= previous < size else (0 if size else NO_DIE)
             )
         selector.disabled = result is None
 
@@ -369,7 +370,7 @@ class RollerApp(SessionActions[Game]):
         return {box.index for box in self.query(RerollDie) if box.value}
 
     def update_reroll_controls(self) -> None:
-        enabled = PROFILES[self.session.profile_id].has_corruption
+        enabled = self.profile.has_corruption
         self.query_one("#reroll-controls").display = enabled
         result = self.session.current_result
         for checkbox in self.query(RerollDie):
@@ -464,7 +465,8 @@ class RollerApp(SessionActions[Game]):
         self.query_one("#pool", Static).update(pool_line(self.game.draft_request(preview=True)))
 
     def options_changed(self) -> None:
-        """Scared, Assisted or a power changed: the game takes it, and the pool line follows."""
+        """Scared, Assisted, a power or the target standing changed. The game takes it, and the
+        pool line follows."""
         self.collect()
         self.update_preview()
 
@@ -546,10 +548,8 @@ class RollerApp(SessionActions[Game]):
         self.act(lambda: self.game.apply_bonus(kind, die))
 
     def show_result(self, result: RollResult) -> None:
-        variables = self.get_css_variables()
         tech = self.session.tech
-        self.query_one("#dice", Static).update(dice_content(result, variables))
-        self.query_one("#summary", Static).update(summary_content(result, variables))
+        self.show_outcomes(result)
         self.query_one("#tested-attribute", Static).update(attribute_label(result))
         costs = costs_line(
             result,
@@ -564,7 +564,7 @@ class RollerApp(SessionActions[Game]):
                 box.value = box.index in self.game.next_test.reroll_selection
 
     def action_roll_attribute(self, index: int) -> None:
-        attribute = PROFILES[self.session.profile_id].attributes[index]
+        attribute = self.profile.attributes[index]
         self.act(lambda: self.game.roll(attribute))
 
     def action_roll(self) -> None:
@@ -581,9 +581,9 @@ class RollerApp(SessionActions[Game]):
 CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Any], object]] = {
     StrainBox: RollerApp.mark_strain_box,
     PowerToggle: RollerApp.use_power,
-    "assisted": lambda app, checkbox: app.options_changed(),
+    "assisted": lambda app, _: app.options_changed(),
     "wound-recovered": lambda app, checkbox: app.act(lambda: app.game.set_wound_recovered(checkbox.value)),
-    RerollDie: lambda app, checkbox: app.update_reroll_controls(),
+    RerollDie: lambda app, _: app.update_reroll_controls(),
 }
 
 # Each name field: the game name it changes, its slot there, and the controls that show it.
@@ -602,8 +602,8 @@ NAME_FIELDS: dict[
 TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Any], object]] = {
     AttributeRollButton: lambda app, button: app.action_roll_attribute(button.index),
     BonusButton: lambda app, button: app.apply_bonus(button.kind),
-    TechUseButton: lambda app, button: app.apply_tech(button.index),
-    SacrificeButton: lambda app, button: app.act(lambda: app.game.sacrifice_tech(button.index)),
+    UseTechButton: lambda app, button: app.apply_tech(button.index),
+    SacrificeTechButton: lambda app, button: app.act(lambda: app.game.sacrifice_tech(button.index)),
     SacrificeItemButton: lambda app, button: app.act(lambda: app.game.sacrifice_item(button.kind)),
 }
 

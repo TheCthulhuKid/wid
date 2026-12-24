@@ -5,6 +5,17 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- In the terminal, the GM's screen no longer starts with "No such Danger." on the message line.
+- In the terminal, the kit question and the question about which scenario to import open in the
+  middle of the screen, like the other dialogs.
+- In a short terminal, **Undo** and **Copy result** show their labels again. In a narrow one,
+  **Copy result** is no longer cut off.
+- In the terminal, `wid --no-web --gm` with a save file shows the "Loaded" message again.
+
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - In the browser, **Switch to the GM** and **Switch to the player** go between the character sheet

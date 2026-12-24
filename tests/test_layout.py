@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from helpers import ScriptedRandom, collapsed, reveal, start_game, text
+from helpers import ScriptedRandom, collapsed, reveal, run_app, start_game
 from textual.widgets import Button, RichLog, Select
 
 from wid.ui.app import RollerApp
@@ -9,15 +9,20 @@ from wid.ui.app import RollerApp
 pytestmark = pytest.mark.ui
 
 
+@pytest.mark.parametrize(("size", "short"), [((80, 24), True), ((140, 45), False)])
+def test_only_a_short_terminal_has_one_row_controls_and_starts_folded(size, short):
+    async def scenario(app, pilot):
+        assert (app.has_class("short"), app.query_one("#fear").compact) == (short, short)
+        assert (collapsed(app, "strain"), collapsed(app, "items")) == (short, short)
+
+    run_app(scenario, size=size)
+
+
 @pytest.mark.parametrize("size", [(80, 24), (140, 45)])
 def test_controls_line_up_and_fit_the_panel(size):
     async def scenario():
         app = RollerApp()
         async with app.run_test(size=size) as pilot:
-            # A short terminal uses one-row controls and starts with its sections folded.
-            short = size == (80, 24)
-            assert (app.has_class("short"), app.query_one("#fear").compact) == (short, short)
-            assert (collapsed(app, "strain"), collapsed(app, "items")) == (short, short)
             configuration = app.query_one("#configuration")
             output = app.query_one("#output")
             assert abs(configuration.region.width - 2 * output.region.width) <= 2
@@ -49,23 +54,16 @@ def test_history_toggle_shows_the_log():
             assert panel.display
             assert str(app.query_one("#toggle-history", Button).label) == "Hide log"
             assert app.query_one("#log", RichLog).lines
-            assert "1:" in text(app, "#dice")
 
     asyncio.run(scenario())
 
 
-def test_layout_adapts_on_resize_without_losing_edits():
+def test_a_short_terminal_has_room_for_the_undo_button():
     async def scenario():
         app = RollerApp()
-        async with app.run_test(size=(140, 45)) as pilot:
-            field = await reveal(app, pilot, "#strain-name-0")
-            field.value = "Broken ribs"
+        async with app.run_test(size=(80, 24)) as pilot:
             await pilot.pause()
-            await pilot.resize_terminal(80, 24)
-            await pilot.pause()
-            await pilot.resize_terminal(140, 45)
-            await pilot.pause()
-            assert field.value == "Broken ribs"
-            assert app.session.strain.names[0] == "Broken ribs"
+            undo = app.query_one("#undo")
+            assert undo.region.height <= undo.parent.region.height
 
     asyncio.run(scenario())

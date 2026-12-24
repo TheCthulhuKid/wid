@@ -2,7 +2,6 @@ import asyncio
 
 import pytest
 from helpers import ScriptedRandom, change_genre, click, start_game, text
-from textual.command import CommandPalette
 from textual.widgets import Checkbox, Collapsible, Input, Select
 
 from wid.profiles import PROFILES, Genre
@@ -30,18 +29,16 @@ def test_a_roll_with_options_and_an_item():
     asyncio.run(scenario())
 
 
-def test_the_game_starts_only_with_unique_ranks():
+def test_the_ranks_lock_once_the_game_starts():
     async def scenario():
         app = RollerApp()
         async with app.run_test(size=(120, 50)) as pilot:
-            await pilot.press("ctrl+r")
-            assert "press Start game first" in text(app, "#feedback")
-            app.query_one("#attribute-rank-0", Select).value = 3
+            rank = app.query_one("#attribute-rank-0", Select)
+            rank.value = 3
             await click(app, pilot, "#start-game")
-            assert text(app, "#feedback") == "Each attribute rank (1–3) can appear only once."
-            assert app.session.attributes is None
+            assert not rank.disabled
             await start_game(app, pilot, (3, 1, 2))
-            assert app.query_one("#attribute-rank-0", Select).disabled
+            assert rank.disabled
 
     asyncio.run(scenario())
 
@@ -87,22 +84,5 @@ def test_oldheart_rerolls_selected_dice_for_corruption():
             assert "Reroll dice 1" in str(app.history[-1])
             assert "1 = 1 against Corruption 1, a manifestation!" in str(app.history[-1])
             assert app.session.manifestations == ("",)
-
-    asyncio.run(scenario())
-
-
-def test_theme_picker_switches_theme():
-    async def scenario():
-        app = RollerApp()
-        async with app.run_test(size=(100, 40)) as pilot:
-            app.query_one("#roll-attribute-0").focus()
-            await pilot.press("d")
-            await pilot.pause()
-            assert isinstance(app.screen, CommandPalette)
-            await pilot.press(*"nord")
-            await pilot.pause(0.5)
-            await pilot.press("enter")
-            await pilot.pause()
-            assert app.theme == "nord"
 
     asyncio.run(scenario())

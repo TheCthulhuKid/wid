@@ -3,7 +3,8 @@ import json
 import pytest
 from helpers import ScriptedRandom
 
-from wid.dangers import DangerClass, Difficulty
+from wid.dangers import Complexity, DangerClass, Difficulty
+from wid.formatting import task_strain_line
 from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.rolls import Standing
@@ -199,3 +200,21 @@ def test_keep_scene_drops_what_the_kit_lacks_then_start_new():
         "PCs: 4",
         "Revelations: 0 of 12 advanced, 0 of 3 revealed",
     ]
+
+
+def test_task_strain_is_logged_for_the_scenes_pcs():
+    game = GmGame()
+    game.set_pc_count(3)
+    game.task_strain(Complexity.HIGH)
+    assert game.history[-1].notice == task_strain_line(Complexity.HIGH, 3)
+    with pytest.raises(ValueError):
+        game.task_strain(Complexity.HIGH, mismatched=1)
+
+
+def test_a_barricade_change_can_be_undone():
+    game = GmGame()
+    game.start_new(Genre.THIS_ISNT_HAPPENING)
+    game.move_barricade(1)
+    assert game.scene.barricade == 1
+    game.undo()
+    assert game.scene.barricade == 0

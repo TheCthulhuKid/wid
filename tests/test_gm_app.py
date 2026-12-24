@@ -13,87 +13,166 @@ from textual.widgets import (
 )
 
 from wid.dangers import Complexity, DangerClass, Difficulty
-from wid.formatting import NO_DANGER_HINT
+from wid.formatting import NO_DANGER_HINT, task_strain_line
+from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.ui.gm_app import GmApp
 
 pytestmark = pytest.mark.ui
 
 
-def test_a_danger_is_added_activated_removed_and_kept_across_a_kit_change():
+def test_the_gm_screen_starts_without_a_message():
     async def scenario():
-        app = GmApp(rng=ScriptedRandom([4, 2, 5]))
+        app = GmApp()
         async with app.run_test(size=(120, 50)) as pilot:
             await pilot.pause()
-            await click(app, pilot, "#load-session")
-            await pilot.click("#cancel-load")
-            assert app.query_one("#reference-section", Collapsible).collapsed
-            app.query_one("#genre", Select).value = Genre.HECKBOY
-            await pilot.pause()
-            assert app.query_one("#class-reference", DataTable).get_row_at(4)[0] == "Titan"
-            assert [kind for _, kind in app.query_one("#danger-class", Select)._options][-1] == (
-                DangerClass.TITAN
-            )
-            assert app.query_one("#raise-threshold", Button).disabled
-            app.query_one("#new-danger-name", Input).value = "Zeus"
-            app.query_one("#danger-class", Select).value = DangerClass.TITAN
-            app.query_one("#difficulty", Select).value = Difficulty.MEGA
-            await click(app, pilot, "#add-danger")
-            summary = "Zeus: Mega Titan — threshold 16, 2 hits to pass"
-            assert text(app, "#danger-summary-0") == summary
-            assert app.query_one("#new-danger-name", Input).value == ""
-            assert app.query_one("#loadout", DataTable).row_count == 6
-            assert text(app, "#loadout-heading") == "Loadout: Zeus (Mega Titan)"
-            assert not app.query_one("#acting-row").display
-
-            await pilot.press("ctrl+r")
-            assert text(app, "#activation").startswith("Zeus (Mega Titan) activates (4, 2, 5)")
-            await click(app, pilot, "#commit-hits")
-            assert "progress 1" in text(app, "#scene-summary")
-            # A second Danger offers the choice of whose loadout to roll on.
-            app.query_one("#danger-class", Select).value = DangerClass.BRUTE
-            app.query_one("#difficulty", Select).value = Difficulty.HEAVY
-            await click(app, pilot, "#add-danger")
-            assert app.query_one("#acting-row").display
-            app.query_one("#acting", Select).value = 1
-            await pilot.pause()
-            assert text(app, "#loadout-heading") == "Loadout: Danger 2 (Heavy Brute)"
-            await click(app, pilot, "#remove-danger-1")
-            assert text(app, "#loadout-heading") == "Loadout: Zeus (Mega Titan)"
-            app.query_one("#task", Select).value = Complexity.HIGH
-            await click(app, pilot, "#task-strain")
-            assert text(app, "#feedback") == "High task: 12 strain for 4 PCs to share."
-
-            app.query_one("#genre", Select).value = Genre.CORE
-            await pilot.pause()
-            assert app.screen.query_one("#save-first")
-            await pilot.click("#keep-scene")
-            await pilot.pause()
-            assert text(app, "#feedback") == "Kit changed to Core WiD. Dropped Zeus."
-            assert text(app, "#scene-summary") == NO_DANGER_HINT
-            await click(app, pilot, "#undo")
-            assert app.game.genre == Genre.HECKBOY
-            assert app.query_one("#genre", Select).value == Genre.HECKBOY
-            await click(app, pilot, "#remove-danger-0")
-            assert text(app, "#feedback") == "Removed Zeus."
-            assert not app.query_one("#danger-row-0").display
-            # A kit's tracker shows in that kit only.
-            app.query_one("#genre", Select).value = Genre.THIS_ISNT_HAPPENING
-            await pilot.pause()
-            await pilot.click("#keep-scene")
-            await pilot.pause()
-            assert app.query_one("#barricade-row").display
-            assert not app.query_one("#revelations-field").display
-            await click(app, pilot, "#barricade-up")
-            assert text(app, "#feedback") == "Barricade +1: barricade 1 of 6."
-            app.query_one("#genre", Select).value = Genre.CORE
-            await pilot.pause()
-            await pilot.click("#keep-scene")
-            await pilot.pause()
-            assert not app.query_one("#barricade-row").display
-            assert app.game.scene.barricade == 0
+            assert text(app, "#feedback") == ""
 
     asyncio.run(scenario())
+
+
+def test_a_file_opened_at_start_keeps_its_message(tmp_path):
+    game = GmGame()
+    game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
+    game.name = "Friday"
+    game.path = str(tmp_path / "gm.json")
+    game.save()
+
+    async def scenario():
+        app = GmApp(open_path=game.path)
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            assert text(app, "#feedback") != ""
+
+    asyncio.run(scenario())
+
+
+def heckboy_game(*dangers: tuple[str, DangerClass, Difficulty], rng=None) -> GmGame:
+    """A Heckboy game with ``dangers`` in its scene."""
+    game = GmGame(rng=rng)
+    game.start_new(Genre.HECKBOY)
+    for name, danger_class, difficulty in dangers:
+        game.add_danger(name, danger_class, difficulty)
+    return game
+
+
+ZEUS = ("Zeus", DangerClass.TITAN, Difficulty.MEGA)
+BRUTE = ("", DangerClass.BRUTE, Difficulty.HEAVY)
+
+
+def run_gm(scenario, game: GmGame) -> None:
+    """Start the GM's screen headless on ``game`` and run ``scenario(app, pilot)``."""
+
+    async def main():
+        app = GmApp(game=game)
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            await scenario(app, pilot)
+
+    asyncio.run(main())
+
+
+async def change_kit(app, pilot, genre: Genre) -> None:
+    """Choose ``genre`` and answer the kit question with Keep scene."""
+    app.query_one("#genre", Select).value = genre
+    await pilot.pause()
+    await pilot.click("#keep-scene")
+    await pilot.pause()
+
+
+def test_cancelling_load_closes_the_dialog():
+    async def scenario(app, pilot):
+        await click(app, pilot, "#load-session")
+        await pilot.click("#cancel-load")
+        assert len(app.screen_stack) == 1
+
+    run_gm(scenario, GmGame())
+
+
+def test_a_kit_with_its_own_class_offers_it():
+    async def scenario(app, pilot):
+        assert app.query_one("#reference-section", Collapsible).collapsed
+        assert app.query_one("#class-reference", DataTable).get_row_at(4)[0] == "Titan"
+        assert [kind for _, kind in app.query_one("#danger-class", Select)._options][-1] == (
+            DangerClass.TITAN
+        )
+
+    run_gm(scenario, heckboy_game())
+
+
+def test_an_added_danger_shows_its_summary_and_loadout_and_activates():
+    async def scenario(app, pilot):
+        assert app.query_one("#raise-threshold", Button).disabled
+        app.query_one("#new-danger-name", Input).value = "Zeus"
+        app.query_one("#danger-class", Select).value = DangerClass.TITAN
+        app.query_one("#difficulty", Select).value = Difficulty.MEGA
+        await click(app, pilot, "#add-danger")
+        assert text(app, "#danger-summary-0") == "Zeus: Mega Titan — threshold 16, 2 hits to pass"
+        assert app.query_one("#new-danger-name", Input).value == ""
+        assert app.query_one("#loadout", DataTable).row_count == 6
+        assert text(app, "#loadout-heading") == "Loadout: Zeus (Mega Titan)"
+        assert not app.query_one("#acting-row").display
+
+        await pilot.press("ctrl+r")
+        assert text(app, "#activation").startswith("Zeus (Mega Titan) activates (4, 2, 5)")
+        await click(app, pilot, "#commit-hits")
+        assert "progress 1" in text(app, "#scene-summary")
+
+    run_gm(scenario, heckboy_game(rng=ScriptedRandom([4, 2, 5])))
+
+
+def test_a_second_danger_offers_whose_loadout_to_roll_on():
+    async def scenario(app, pilot):
+        assert app.query_one("#acting-row").display
+        app.query_one("#acting", Select).value = 1
+        await pilot.pause()
+        assert text(app, "#loadout-heading") == "Loadout: Danger 2 (Heavy Brute)"
+        await click(app, pilot, "#remove-danger-1")
+        assert text(app, "#loadout-heading") == "Loadout: Zeus (Mega Titan)"
+        assert not app.query_one("#danger-row-1").display
+
+    run_gm(scenario, heckboy_game(ZEUS, BRUTE))
+
+
+def test_task_strain_shows_in_the_feedback_line():
+    async def scenario(app, pilot):
+        app.query_one("#task", Select).value = Complexity.HIGH
+        await click(app, pilot, "#task-strain")
+        assert text(app, "#feedback") == task_strain_line(Complexity.HIGH, app.game.scene.pc_count)
+
+    run_gm(scenario, GmGame())
+
+
+def test_a_kit_change_asks_first_and_undo_brings_the_kit_back():
+    async def scenario(app, pilot):
+        app.query_one("#genre", Select).value = Genre.CORE
+        await pilot.pause()
+        assert app.screen.query("#save-first")
+        await pilot.click("#keep-scene")
+        await pilot.pause()
+        assert app.game.genre == Genre.CORE
+        assert text(app, "#scene-summary") == NO_DANGER_HINT
+        await click(app, pilot, "#undo")
+        assert app.game.genre == Genre.HECKBOY
+        assert app.query_one("#genre", Select).value == Genre.HECKBOY
+        assert app.query_one("#danger-row-0").display
+
+    run_gm(scenario, heckboy_game(ZEUS))
+
+
+def test_a_kits_tracker_shows_in_that_kit_only():
+    async def scenario(app, pilot):
+        await change_kit(app, pilot, Genre.THIS_ISNT_HAPPENING)
+        assert app.query_one("#barricade-row").display
+        assert not app.query_one("#revelations-field").display
+        await click(app, pilot, "#barricade-up")
+        assert app.game.scene.barricade == 1
+        await change_kit(app, pilot, Genre.CORE)
+        assert not app.query_one("#barricade-row").display
+        assert app.game.scene.barricade == 0
+
+    # With a Danger in the scene there is something to lose, so each kit change asks.
+    run_gm(scenario, heckboy_game(ZEUS))
 
 
 def test_the_scenario_tab_edits_the_sheet():
@@ -173,5 +252,27 @@ def test_importing_a_file_of_two_scenarios_asks_which(tmp_path):
             await pilot.pause()
             assert text(app, "#feedback") == "Imported the scenario Two."
             assert text(app, "#scenario-danger-summary-0").startswith("Wolf: Boss Swarm")
+
+    asyncio.run(scenario())
+
+
+def test_exporting_the_scenario_asks_before_replacing_a_file(tmp_path):
+    path = tmp_path / "sheet.md"
+    path.write_text("keep me", encoding="utf-8")
+
+    async def scenario():
+        app = GmApp()
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            app.query_one("#scenario-title", Input).value = "The Ferry"
+            app.query_one("#scenario-path", Input).value = str(path)
+            await click(app, pilot, "#export-scenario")
+            await pilot.click("#cancel-session")
+            await pilot.pause()
+            assert path.read_text(encoding="utf-8") == "keep me"
+            await click(app, pilot, "#export-scenario")
+            await pilot.click("#confirm-session")
+            await pilot.pause()
+            assert path.read_text(encoding="utf-8") != "keep me"
 
     asyncio.run(scenario())

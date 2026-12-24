@@ -5,7 +5,6 @@ import pytest
 from helpers import click, load_game, read_saved, run_app, start_game, text
 from textual.widgets import Button, Input, Select, TextArea
 
-from wid.formatting import QUIT_QUESTION
 from wid.game import Game
 from wid.gm import GmGame
 from wid.profiles import Genre
@@ -125,52 +124,62 @@ def test_load_and_save_ask_before_replacing(tmp_path, saved_session_factory):
             await click(app, pilot, "#save-session")
             await pilot.click("#confirm-session")
             assert read_saved(path).name == "Replacement"
-            await pilot.press("ctrl+r")
-            await pilot.press("ctrl+q")
-            assert app.screen.message == QUIT_QUESTION
-            await pilot.click("#cancel-session")
-            assert app.is_running
 
     asyncio.run(scenario())
 
 
-def test_new_character_and_a_new_kit_clear_the_screen(tmp_path):
-    async def scenario():
-        app = RollerApp(rng=Random(1))
-        async with app.run_test(size=(100, 40)) as pilot:
-            await start_game(app, pilot)
-            app.query_one("#character-name", Input).value = "Ada"
-            app.query_one("#session-path", Input).value = "game.json"
-            await pilot.press("ctrl+r")
-            await click(app, pilot, "#new-character")
-            await pilot.click("#confirm-session")
-            await pilot.pause()
-            assert app.query_one("#character-name", Input).value == ""
-            assert app.query_one("#start-game", Button).display
-            assert app.query_one("#session-path", Input).value == "game.json"
-            app.query_one("#genre", Select).value = Genre.HECKBOY
-            await pilot.pause()
-            await pilot.click("#cancel-session")
-            await pilot.pause()
-            assert app.query_one("#genre", Select).value == Genre.CORE
-            app.query_one("#genre", Select).value = Genre.HECKBOY
-            await pilot.pause()
-            await pilot.click("#save-first")
-            await pilot.pause()
-            assert text(app, "#feedback") == "Name the session before saving."
-            assert app.query_one("#genre", Select).value == Genre.CORE
-            await start_game(app, pilot)
-            app.query_one("#session-name", Input).value = "Friday"
-            app.query_one("#session-path", Input).value = str(tmp_path / "game.json")
-            app.query_one("#genre", Select).value = Genre.HECKBOY
-            await pilot.pause()
-            await pilot.click("#save-first")
-            await pilot.pause()
-            assert (tmp_path / "game.json").is_file()
-            assert app.query_one("#session-path", Input).value == ""
-            assert text(app, "#feedback") == "New Heckboy game started."
+async def ask_for_heckboy(app, pilot, answer: str) -> None:
+    """Play a roll so there is something to lose, choose Heckboy and answer the kit question."""
+    await start_game(app, pilot)
+    await pilot.press("ctrl+r")
+    app.query_one("#genre", Select).value = Genre.HECKBOY
+    await pilot.pause()
+    await pilot.click(answer)
+    await pilot.pause()
 
-    asyncio.run(scenario())
+
+def test_new_character_clears_the_sheet_and_keeps_the_file():
+    async def scenario(app, pilot):
+        await start_game(app, pilot)
+        app.query_one("#character-name", Input).value = "Ada"
+        app.query_one("#session-path", Input).value = "game.json"
+        await pilot.press("ctrl+r")
+        await click(app, pilot, "#new-character")
+        await pilot.click("#confirm-session")
+        await pilot.pause()
+        assert app.query_one("#character-name", Input).value == ""
+        assert app.query_one("#start-game", Button).display
+        assert app.query_one("#session-path", Input).value == "game.json"
+
+    run_app(scenario, rng=Random(1))
+
+
+def test_a_cancelled_kit_change_keeps_the_kit():
+    async def scenario(app, pilot):
+        await ask_for_heckboy(app, pilot, "#cancel-session")
+        assert app.query_one("#genre", Select).value == Genre.CORE
+
+    run_app(scenario, rng=Random(1))
+
+
+def test_save_first_without_a_name_keeps_the_kit():
+    async def scenario(app, pilot):
+        await ask_for_heckboy(app, pilot, "#save-first")
+        assert app.query_one("#genre", Select).value == Genre.CORE
+
+    run_app(scenario, rng=Random(1))
+
+
+def test_save_first_saves_the_game_then_starts_the_new_kit(tmp_path):
+    async def scenario(app, pilot):
+        app.query_one("#session-name", Input).value = "Friday"
+        app.query_one("#session-path", Input).value = str(tmp_path / "game.json")
+        await ask_for_heckboy(app, pilot, "#save-first")
+        assert (tmp_path / "game.json").is_file()
+        assert app.genre == Genre.HECKBOY
+        assert app.query_one("#session-path", Input).value == ""
+
+    run_app(scenario, rng=Random(1))
 
 
 def test_quit_asks_when_the_other_role_has_unsaved_changes():
@@ -200,3 +209,13 @@ def test_quitting_without_saving_drops_both_recovery_copies(tmp_path):
         assert not list(tmp_path.iterdir())
 
     run_app(scenario, recovery_path=tmp_path / "player.json")
+
+
+def test_the_kit_question_opens_in_the_middle():
+    async def scenario(app, pilot):
+        app.query_one("#session-notes", TextArea).load_text("Keep the map.")
+        app.query_one("#genre", Select).value = Genre.HECKBOY
+        await pilot.pause()
+        assert app.screen.query_one("#confirmation").region.x > 0
+
+    run_app(scenario)

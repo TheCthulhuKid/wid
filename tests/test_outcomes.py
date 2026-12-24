@@ -2,13 +2,11 @@ import pytest
 from textual.color import Color
 
 from wid.formatting import dice_parts, summarize
-from wid.rolls import Outcome
 from wid.ui.outcomes import (
     MIN_CONTRAST,
     contrast_ratio,
     dice_content,
     opaque,
-    outcome_styles,
     readable,
     summary_content,
 )
@@ -43,26 +41,14 @@ def test_transparent_colour_is_composited_on_the_background():
     assert opaque("#112233", WHITE) == Color(17, 34, 51)
 
 
-def test_styles_cover_every_outcome():
-    variables = {
-        "surface": "#FFFFFF",
-        "text-success": "#00AA00",
-        "text-warning": "#AAAA00",
-        "text-error": "#AA0000",
-    }
-
-    assert set(outcome_styles(variables)) == set(Outcome)
-
-
 def test_coloured_text_is_the_same_text_the_log_uses(saved_session_factory):
     result = saved_session_factory().session.current_result
     variables = {
-        "surface": "#222222",
         "text-success": "#00FF00",
         "text-warning": "#FFFF00",
         "text-error": "#FF0000",
     }
 
     lines = ("".join(text for text, _ in line) for line in dice_parts(result))
-    assert dice_content(result, variables).plain == "\n".join(lines)
-    assert summary_content(result, variables).plain == summarize(result)
+    assert dice_content(result, variables, BLACK).plain == "\n".join(lines)
+    assert summary_content(result, variables, BLACK).plain == summarize(result)
