@@ -70,6 +70,8 @@ from wid.ui.widgets import (
 
 KEEP_SCENE = "keep-scene"
 START_NEW = "start-new"
+# The selects that give a scenario Danger its kind, as their ids name them.
+KIND_PARTS = ("class", "difficulty", "standing")
 
 # Buttons that run one game action and show what it says.
 GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
@@ -355,31 +357,24 @@ class GmApp(SessionActions[GmGame]):
     def add_danger(self) -> None:
         name_field = self.query_one("#new-danger-name", Input)
         name = name_field.value
-        danger_class = self.chosen("#danger-class")
-        difficulty = self.chosen("#difficulty")
-        standing = self.chosen("#danger-standing")
-        if not self.profile.has_standing:
-            standing = None
-        if self.act(lambda: self.game.add_danger(name, danger_class, difficulty, standing)):
+        kind = self.chosen_kind("#danger-class", "#difficulty", "#danger-standing")
+        if self.act(lambda: self.game.add_danger(name, *kind)):
             name_field.value = ""
 
     def add_scenario_danger(self) -> None:
         name_field = self.query_one("#new-scenario-danger-name", Input)
         name = name_field.value
-        kind = self.scenario_danger_kind("new-scenario-danger")
+        kind = self.chosen_kind(*(f"#new-scenario-danger-{part}" for part in KIND_PARTS))
         if self.act(lambda: self.game.add_scenario_danger(name, *kind)):
             name_field.value = ""
 
-    def scenario_danger_kind(
-        self, prefix: str, suffix: str = ""
+    def chosen_kind(
+        self, class_id: str, difficulty_id: str, standing_id: str
     ) -> tuple[DangerClass, Difficulty, Standing | None]:
-        """The class, difficulty and standing chosen in the selects ``prefix-part-suffix``."""
-        danger_class, difficulty, standing = (
-            self.chosen(f"#{prefix}-{part}{suffix}") for part in ("class", "difficulty", "standing")
-        )
-        if not self.profile.has_standing:
-            standing = None
-        return danger_class, difficulty, standing
+        """The class, difficulty and standing chosen in three selects. A kit without standing
+        gives none."""
+        standing = self.chosen(standing_id) if self.profile.has_standing else None
+        return self.chosen(class_id), self.chosen(difficulty_id), standing
 
     def import_scenario(self, choice: int | None = None) -> None:
         """Import from the Scenario file; a file of several asks which first."""
@@ -440,7 +435,7 @@ class GmApp(SessionActions[GmGame]):
         # Textual announces every select once when it mounts, an empty row's too.
         if index >= len(self.game.scenario.dangers):
             return
-        kind = self.scenario_danger_kind("scenario-danger", f"-{index}")
+        kind = self.chosen_kind(*(f"#scenario-danger-{part}-{index}" for part in KIND_PARTS))
         self.act(lambda: self.game.change_scenario_danger(index, *kind))
 
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
