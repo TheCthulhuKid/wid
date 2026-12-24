@@ -190,8 +190,9 @@ window.addEventListener("beforeunload", (event) => {
 document.addEventListener("keydown", (event) => {
   // Enter in a text field would press the form's first button (a Roll button once the game
   // has started). It presses the button the field names in data-enter, or only sends what was
-  // typed.
-  if (event.key === "Enter" && event.target.tagName === "INPUT" && sheet().contains(event.target)) {
+  // typed. A file box is left alone, as Enter opens its file picker.
+  const field = event.target.tagName === "INPUT" && event.target.type !== "file";
+  if (event.key === "Enter" && field && sheet().contains(event.target)) {
     event.preventDefault();
     const named = event.target.dataset.enter;
     const button = named && sheet().querySelector(`button[formaction="${named}"]`);
@@ -199,8 +200,8 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   // Ctrl+R repeats the last roll (or activates the GM's Danger), as in the terminal, instead
-  // of reloading the page.
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "r") return;
+  // of reloading the page. With Shift it is the browser's full reload, which stays.
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "r") return;
   event.preventDefault();
   // While the game asks a question, the answer comes first, as in the terminal.
   if (sheet().querySelector("dialog[open]")) return;

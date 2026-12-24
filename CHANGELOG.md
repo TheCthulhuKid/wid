@@ -16,6 +16,8 @@ What changed in each release of wid, newest first. The format follows
 - In the browser, **Switch to the GM** and **Switch to the player** are readable in light colours.
 - This Isn't Happening: the Resources controls in the browser are no longer faded.
 - On a narrow browser page, the GM's **Scenario** comes after the scene and the activation.
+- In the browser, Enter on **Upload a save** or **Upload a scenario** opens the file picker.
+- In the browser, **Ctrl+Shift+R** reloads the page as usual. Only **Ctrl+R** repeats the roll.
 
 ## [0.8.0] - 2026-12-23
 
