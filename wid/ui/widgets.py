@@ -480,13 +480,18 @@ class KitControls(Vertical):
         yield Static(id="pool")
 
 
+# The Apply to die choice before there is a roll; the others are the dice's indices.
+NO_DIE = -1
+NO_DIE_OPTION = ("Roll first", NO_DIE)
+
+
 class ItemsGroup(Vertical):
     """The target die, then the named items or, in a kit with Tech, the Tech slots."""
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="item-target-row"):
             yield Label("Apply to die")
-            yield Select([("Roll first", -1)], value=-1, allow_blank=False, id="item-target")
+            yield Select([NO_DIE_OPTION], value=NO_DIE, allow_blank=False, id="item-target")
         with Vertical(id="item-rows"):
             for kind in (BonusKind.APPROPRIATE_ITEM, BonusKind.INAPPROPRIATE_ITEM):
                 label = BONUS_LABELS[kind]

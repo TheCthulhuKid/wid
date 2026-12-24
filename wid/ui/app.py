@@ -54,6 +54,8 @@ from wid.ui.dialogs import CANCEL, CONFIRM, Answer, ConfirmSessionAction, SpendR
 from wid.ui.outcomes import dice_content, summary_content
 from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
+    NO_DIE,
+    NO_DIE_OPTION,
     TECH_SLOTS,
     AttributeRollButton,
     AttributeSetup,
@@ -359,9 +361,9 @@ class RollerApp(SessionActions[Game]):
         size = len(result.dice) if result is not None else 0
         options = [(f"Die {index + 1}", index) for index in range(size)]
         with self.prevent(Select.Changed):
-            selector.set_options(options or [("Roll first", -1)])
+            selector.set_options(options or [NO_DIE_OPTION])
             selector.value = (
-                previous if type(previous) is int and 0 <= previous < size else (0 if size else -1)
+                previous if type(previous) is int and 0 <= previous < size else (0 if size else NO_DIE)
             )
         selector.disabled = result is None
 
