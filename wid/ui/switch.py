@@ -15,8 +15,8 @@ def make_app(
     starts fresh, with that role's recovery copy and the file at ``open_path``."""
 
     # Imported here to avoid messing with test patches. Even when switching to py3.15 these stay!
-    from wid.ui.app import RollerApp
-    from wid.ui.gm_app import GmApp
+    from wid.ui.app import RollerApp  # noqa: PLC0415 (test patches need the import here)
+    from wid.ui.gm_app import GmApp  # noqa: PLC0415 (test patches need the import here)
 
     apps: dict[Role, tuple[type[BaseApp[Any]], Callable[[], Path | None]]] = {
         Role.PLAYER: (RollerApp, recovery_path),
