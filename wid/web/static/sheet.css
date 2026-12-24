@@ -183,7 +183,6 @@ button:disabled, input:disabled, select:disabled {
 
 .pool { font-weight: 600; color: var(--ink); }
 
-/* Attributes: name, rank, Roll, as one line each. */
 .attributes { display: grid; gap: 0.5rem; margin-bottom: 0.9rem; }
 
 .attribute {
@@ -218,7 +217,6 @@ button:disabled, input:disabled, select:disabled {
   text-align: center;
 }
 
-/* Standing: five dots, the current one filled. */
 .dots { display: flex; gap: 0.6rem; margin-top: 0.4rem; }
 
 .dot {

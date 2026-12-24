@@ -281,7 +281,6 @@ def export(game: BaseGame, form: SheetForm) -> str:
         raise NeedsConfirmation(question, "export", "overwrite") from error
 
 
-# The route names both pages have, as in ``POST /actions/<name>``, and the game call each makes.
 SESSION_ACTIONS: dict[str, Callable[[BaseGame, SheetForm], str]] = {
     "undo": lambda game, form: game.undo(),
     "roll-d6": lambda game, form: game.roll_one_die(),

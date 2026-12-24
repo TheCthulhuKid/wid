@@ -44,7 +44,7 @@ def test_the_token_is_swapped_for_a_cookie_and_then_required():
     assert "samesite=strict" in opened.headers["set-cookie"].lower()
     assert browser.cookies[token_cookie(TOKEN)] != TOKEN
     assert browser.get("/").status_code == 200
-    # A second wid --web in the same browser does not lock the first one out.
+    # A second wid in the same browser does not lock the first one out.
     second = TestClient(create_app(Game(), "other"), base_url="http://127.0.0.1")
     second.cookies = browser.cookies
     second.get("/?token=other")

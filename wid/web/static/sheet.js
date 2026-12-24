@@ -3,7 +3,8 @@
 
 const sheet = () => document.getElementById("sheet");
 
-// Typed since the last reply, so the game has not seen it yet.
+// Typed since the last reply. Sending it to /typed leaves this set: only a reply redraws the
+// sheet's data-unsaved, so until then this is what makes the page ask before it closes.
 let typed = false;
 // Anything sent while a request waits is dropped, so a double click rolls once.
 let pending = false;
@@ -28,7 +29,7 @@ async function send(url, data) {
     });
     text = await response.text();
   } catch {
-    // A failed fetch means nothing answered: the window running wid --web was closed.
+    // A failed fetch means nothing answered: the window running wid was closed.
     feedback(STOPPED);
     missed = false;
     return;

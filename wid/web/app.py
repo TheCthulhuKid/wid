@@ -1,13 +1,14 @@
-"""The FastAPI application the browser talks to: one game, reachable only from this machine.
+"""The FastAPI application the browser talks to. It holds the player's game and the GM's, and is
+reachable only from this machine.
 
 Three checks guard every request, because save and export can write files:
 
 - the Host header must be ``127.0.0.1`` or ``localhost``, against DNS rebinding;
-- the per-launch token in the URL ``wid --web`` opens. Other users of the computer can read
+- the per-launch token in the URL ``wid`` opens. Other users of the computer can read
   it on the browser's command line, so it works once. It is swapped for a ``SameSite=Strict``
   cookie holding a second secret, so another site cannot borrow the player's session. The
   cookie is named after the token, because browsers share cookies across ports: with one name,
-  a second ``wid --web`` would replace the first one's cookie and lock its page out;
+  a second ``wid`` would replace the first one's cookie and lock its page out;
 - actions must carry the ``HX-Request`` header that ``sheet.js`` adds. Browsers only let another
   origin add a custom header after a CORS check, which this app never grants. That matters
   because SameSite treats every ``localhost`` port as the same site, so the cookie alone would

@@ -124,7 +124,7 @@ async def change_genre(app, pilot, genre) -> None:
 
 
 def browser(game):
-    """A browser signed in to the game, as if it opened the address ``wid --web`` printed."""
+    """A browser signed in to the game, as if it opened the address ``wid`` printed."""
     client = TestClient(create_app(game, "token"), base_url="http://127.0.0.1")
     # The redirect is not followed, so the first page a test asks for is the first one served.
     client.get("/?token=token", follow_redirects=False)

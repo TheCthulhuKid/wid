@@ -1,4 +1,4 @@
-"""``wid --web``: serve the game to a browser on this machine only."""
+"""``wid``: serve the games to a browser on this machine only."""
 
 import os
 import secrets
