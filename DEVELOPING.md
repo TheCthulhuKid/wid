@@ -156,10 +156,10 @@ wid/
 ├── selftest.py         # `wid --self-test`: the app checked headless, for release builds
 ├── settings.py         # Remembered preferences in a small JSON file
 ├── ui/
-│   ├── base.py         # What both Textual screens share: theme, feedback, act, log, kit question
+│   ├── base.py         # What both Textual screens share: theme, feedback, act, log, kit question,
+│   │                   # and the save, load, export, quit and recovery dialogs
 │   ├── app.py          # The player's screen: shows the sheet, passes actions to the game
 │   ├── gm_app.py       # The GM's screen: the scene and the activations
-│   ├── sessions.py     # Save, load, export, quit and recovery dialogs, which both apps build on
 │   ├── switch.py       # One run, both screens: starts an app and hands over when it asks to switch
 │   ├── widgets.py      # Character, options, session, result and scene widgets
 │   ├── dialogs.py      # Questions with any number of answers, and the path prompts
@@ -187,7 +187,8 @@ the domain models, independent of Textual. What is not the character sheet (the 
 session name, notes and file path, Undo, saving, loading, exporting and the recovery copy) is
 `BaseGame` (`wid/base_game.py`), so another mode of play only supplies its own state and save model. The terminal
 screens split the same way: `BaseApp` (`wid/ui/base.py`) holds the theme and settings, the
-feedback line, `act`, the history log, the kit question and the command palette, and
+feedback line, `act`, the history log, the kit question, the command palette and the save,
+load, export and quit dialogs, and
 `RollerApp` and `GmApp` (`wid/ui/gm_app.py`) compose their panels and name their buttons. Textual runs one app at a time, so `run_roles` (`wid/ui/switch.py`) starts one, and when it exits with `SWITCH` (the **G** key) starts the other with the game that role had before (`Role` in `wid/sessions.py` names the two). It also hands each app the game waiting on the other screen (`other_game`), so quitting asks about both and drops both recovery copies. The terminal app copies what the player typed into
 the game before each action (`collect`), then redraws from it (`refresh_sheet`), so a second
 front end only needs the same two steps; the browser version does them per request (each action

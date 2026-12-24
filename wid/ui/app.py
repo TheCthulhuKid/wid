@@ -49,10 +49,9 @@ from wid.rolls import (
     StrainTracker,
 )
 from wid.sessions import CharacterDetails
-from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, ButtonTables, PaletteCommand
+from wid.ui.base import SHORT_HEIGHT, SMALL_WIDTH, BaseApp, ButtonTables, PaletteCommand
 from wid.ui.dialogs import CANCEL, CONFIRM, Answer, ConfirmSessionAction, SpendResources
 from wid.ui.outcomes import dice_content, summary_content
-from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
     NO_DIE,
     NO_DIE_OPTION,
@@ -104,7 +103,7 @@ GAME_BUTTONS: dict[str, Callable[[Game], str]] = {
 }
 
 
-class RollerApp(SessionActions[Game]):
+class RollerApp(BaseApp[Game]):
     """The player's terminal screen: the character sheet, with the rolls on the right."""
 
     OTHER_SCREEN = "the GM's screen"

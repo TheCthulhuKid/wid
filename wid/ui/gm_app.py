@@ -49,9 +49,8 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import ChooseScenario
-from wid.ui.base import ButtonTables, PaletteCommand
+from wid.ui.base import BaseApp, ButtonTables, PaletteCommand
 from wid.ui.dialogs import CANCEL, Answer, Choice
-from wid.ui.sessions import SessionActions
 from wid.ui.widgets import (
     STRONGEST,
     ActivationGroup,
@@ -105,7 +104,7 @@ def set_text(field: Input | TextArea, text: str) -> None:
         field.value = text
 
 
-class GmApp(SessionActions[GmGame]):
+class GmApp(BaseApp[GmGame]):
     """The GM's terminal screen: the scenario and the scene, with the activations on the right."""
 
     OTHER_SCREEN = "the player's screen"
