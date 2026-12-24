@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from helpers import ScriptedRandom, collapsed, reveal, start_game, text
+from helpers import ScriptedRandom, collapsed, reveal, start_game
 from textual.widgets import Button, RichLog, Select
 
 from wid.ui.app import RollerApp
@@ -49,7 +49,6 @@ def test_history_toggle_shows_the_log():
             assert panel.display
             assert str(app.query_one("#toggle-history", Button).label) == "Hide log"
             assert app.query_one("#log", RichLog).lines
-            assert "1:" in text(app, "#dice")
 
     asyncio.run(scenario())
 

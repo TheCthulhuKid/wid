@@ -54,6 +54,7 @@ def test_a_danger_is_added_activated_removed_and_kept_across_a_kit_change():
             await pilot.pause()
             await click(app, pilot, "#load-session")
             await pilot.click("#cancel-load")
+            assert len(app.screen_stack) == 1
             assert app.query_one("#reference-section", Collapsible).collapsed
             app.query_one("#genre", Select).value = Genre.HECKBOY
             await pilot.pause()
@@ -93,7 +94,7 @@ def test_a_danger_is_added_activated_removed_and_kept_across_a_kit_change():
 
             app.query_one("#genre", Select).value = Genre.CORE
             await pilot.pause()
-            assert app.screen.query_one("#save-first")
+            assert app.screen.query("#save-first")
             await pilot.click("#keep-scene")
             await pilot.pause()
             assert text(app, "#feedback") == "Kit changed to Core WiD. Dropped Zeus."
