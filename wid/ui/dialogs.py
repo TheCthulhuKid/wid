@@ -86,7 +86,7 @@ class SpendResources(ModalScreen[ResourceEffect | None]):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
         chosen = (event.button.id or "").removeprefix("spend-")
-        self.dismiss(ResourceEffect(chosen) if chosen in set(ResourceEffect) else None)
+        self.dismiss(ResourceEffect(chosen) if chosen in ResourceEffect else None)
 
 
 class PathPrompt(ModalScreen[str | None]):

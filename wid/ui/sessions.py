@@ -96,8 +96,9 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
 
     def finish_quit(self, confirmed: bool | None) -> None:
         if confirmed:
-            for game in self.open_games():
-                game.discard_recovery()
+            self.game.discard_recovery()
+            if self.other_game is not None:
+                self.other_game.discard_recovery()
             self.exit()
         else:
             self.feedback("Quit cancelled; the game is still open.")
@@ -149,10 +150,3 @@ class SessionActions[G: BaseGame[Any, Any]](BaseApp[G]):
         message = self.game.load(saved, path)
         self.show_game()
         self.feedback(message)
-
-    def open_games(self) -> list[BaseGame[Any, Any]]:
-        """This app's game, and the one waiting on the other screen, if any."""
-        games: list[BaseGame[Any, Any]] = [self.game]
-        if self.other_game is not None:
-            games.append(self.other_game)
-        return games

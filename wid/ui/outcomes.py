@@ -11,6 +11,10 @@ from wid.rolls import Outcome, RollResult
 # spelled out, so colour is never the only signal.
 MIN_CONTRAST = 3.0
 STEP = 0.05
+# From WCAG's relative luminance: an sRGB channel up to this share is linear.
+LINEAR_SHARE = 0.03928
+# A background brighter than this takes darker text, a dimmer one lighter text.
+LIGHT_BACKGROUND = 0.5
 
 OUTCOME_VARIABLES = {
     Outcome.HIT: "text-success",
@@ -22,7 +26,7 @@ OUTCOME_VARIABLES = {
 def luminance(color: Color) -> float:
     def channel(value: int) -> float:
         share = value / 255
-        return share / 12.92 if share <= 0.03928 else ((share + 0.055) / 1.055) ** 2.4
+        return share / 12.92 if share <= LINEAR_SHARE else ((share + 0.055) / 1.055) ** 2.4
 
     return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
 
@@ -39,7 +43,7 @@ def opaque(value: str, background: Color) -> Color:
 
 def readable(color: Color, background: Color) -> Color:
     """``color``, moved away from ``background`` only as far as needed to be readable."""
-    shift = Color.darken if luminance(background) > 0.5 else Color.lighten
+    shift = Color.darken if luminance(background) > LIGHT_BACKGROUND else Color.lighten
     amount = 0.0
     while contrast_ratio(color, background) < MIN_CONTRAST and amount < 1:
         amount += STEP
@@ -55,7 +59,7 @@ def outcome_styles(variables: dict[str, str], background: Color) -> dict[Outcome
     }
 
 
-def _content(parts: list[Part], styles: dict[Outcome, Style]) -> Content:
+def coloured(parts: list[Part], styles: dict[Outcome, Style]) -> Content:
     return Content.assemble(
         *(text if outcome is None else (text, styles[outcome]) for text, outcome in parts)
     )
@@ -63,8 +67,8 @@ def _content(parts: list[Part], styles: dict[Outcome, Style]) -> Content:
 
 def dice_content(result: RollResult, variables: dict[str, str], background: Color) -> Content:
     styles = outcome_styles(variables, background)
-    return Content("\n").join(_content(line, styles) for line in dice_parts(result))
+    return Content("\n").join(coloured(line, styles) for line in dice_parts(result))
 
 
 def summary_content(result: RollResult, variables: dict[str, str], background: Color) -> Content:
-    return _content(summary_parts(result), outcome_styles(variables, background))
+    return coloured(summary_parts(result), outcome_styles(variables, background))
