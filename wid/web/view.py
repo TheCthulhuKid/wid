@@ -1,6 +1,7 @@
 """What the browser sheet shows: its colours, the notes preview and the template context."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
 from markdown_it.common.utils import escapeHtml
@@ -184,42 +185,40 @@ def notes_html(text: str) -> str:
 HISTORY_SHOWN = 50
 
 
-def session_context(
-    game: BaseGame,
-    message: str,
-    *,
-    preview: bool,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-) -> dict[str, object]:
+@dataclass(frozen=True)
+class Reply:
+    """What one reply shows besides the game itself."""
+
+    message: str = ""
+    preview: bool = False
+    ask: NeedsConfirmation | None = None
+    export_path: str = ""
+    other_page: str = ""
+
+
+def session_context(game: BaseGame, reply: Reply) -> dict[str, object]:
     """What the session block, the history and the question dialog read, on either page."""
     return {
         "game": game,
         "kit": game.profile,
         "kits": PROFILES,
-        "message": message,
+        "message": reply.message,
         "name_max": NAME_MAX,
         "path_example": example_path(),
         "savable": game.savable,
         "history": [str(entry) for entry in reversed(game.history[-HISTORY_SHOWN:])],
         "history_count": len(game.history),
         "statistics": history_statistics(game.history),
-        "preview": preview,
-        "ask": ask,
+        "preview": reply.preview,
+        "ask": reply.ask,
         # What the player typed stays; the suggestion only fills an empty box.
-        "export_path": export_path or game.default_export_path(),
-        "notes_html": notes_html(game.notes) if preview else "",
+        "export_path": reply.export_path or game.default_export_path(),
+        "notes_html": notes_html(game.notes) if reply.preview else "",
+        "other_page": reply.other_page,
     }
 
 
-def sheet_context(
-    game: Game,
-    message: str,
-    *,
-    preview: bool,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-) -> dict[str, object]:
+def sheet_context(game: Game, reply: Reply) -> dict[str, object]:
     """Everything the sheet template reads, worded by the same functions the terminal uses."""
     session = game.session
     result = session.current_result
@@ -232,7 +231,7 @@ def sheet_context(
             tech_pieces=session.tech.pieces if session.tech else None,
         )
     return {
-        **session_context(game, message, preview=preview, ask=ask, export_path=export_path),
+        **session_context(game, reply),
         "sheet_template": "sheet.html",
         "session": session,
         "result": result,
@@ -274,19 +273,12 @@ def sheet_context(
     }
 
 
-def gm_context(
-    game: GmGame,
-    message: str,
-    *,
-    preview: bool,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-) -> dict[str, object]:
+def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
     """Everything the GM page reads: the scene, its Dangers and the last activation."""
     scene = game.scene
     activation = game.last_activation
     return {
-        **session_context(game, message, preview=preview, ask=ask, export_path=export_path),
+        **session_context(game, reply),
         "sheet_template": "gm.html",
         "scene": scene,
         "barricade": barricade_text(scene.barricade),

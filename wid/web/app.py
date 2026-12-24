@@ -45,7 +45,7 @@ from wid.web.forms import (
     collect_gm,
     recovery_question,
 )
-from wid.web.view import COLOURS, KIT_RULES, css_variables, gm_context, sheet_context
+from wid.web.view import COLOURS, KIT_RULES, Reply, css_variables, gm_context, sheet_context
 
 HOSTS = ["127.0.0.1", "localhost"]
 HERE = Path(__file__).parent
@@ -60,7 +60,7 @@ class Mode[G](NamedTuple):
     template: str
     actions: dict[str, Callable[[G, SheetForm], str]]
     collect: Callable[[G, SheetForm], None]
-    context: Callable[..., dict[str, object]]
+    context: Callable[[G, Reply], dict[str, object]]
 
 
 MODES: dict[type[BaseGame[Any, Any]], Mode[Any]] = {
@@ -105,22 +105,8 @@ def attachment(text: str, media_type: str, name: str) -> Response:
     return Response(text, media_type=media_type, headers=headers)
 
 
-def render(
-    request: Request,
-    template: str,
-    mode: Mode,
-    game: BaseGame,
-    message: str,
-    *,
-    preview: bool = False,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-    other_page: str = "",
-) -> Response:
-    context = mode.context(game, message, preview=preview, ask=ask, export_path=export_path)
-    return TEMPLATES.TemplateResponse(
-        request, template, context | COLOUR_VARIABLES | {"other_page": other_page}
-    )
+def render(request: Request, template: str, mode: Mode, game: BaseGame, reply: Reply) -> Response:
+    return TEMPLATES.TemplateResponse(request, template, mode.context(game, reply) | COLOUR_VARIABLES)
 
 
 def create_app(
@@ -209,15 +195,8 @@ def create_app(
                 message, greeting = greeting, ""
                 ask = recovery_question(shown) if not asked else None
                 asked = True
-                return render(
-                    request,
-                    "page.html",
-                    mode,
-                    shown,
-                    message,
-                    ask=ask,
-                    other_page=other_page(shown),
-                )
+                reply = Reply(message=message, ask=ask, other_page=other_page(shown))
+                return render(request, "page.html", mode, shown, reply)
 
         return page
 
@@ -247,29 +226,24 @@ def create_app(
         if action is None:
             raise HTTPException(404, "No such action")
         async with lock:
-            preview, ask, export_path = False, None, ""
+            message, ask = "", None
             try:
-                preview = form.ticked("notes-preview")
-                export_path = form.text("export-path")
                 mode.collect(shown, form)
                 message = action(shown, form)
             except NeedsConfirmation as question:
-                message, ask = "", question
+                ask = question
             except ValueError as error:
                 message = player_message(error)
             if warning := shown.keep_recovery():
                 message = f"{message} {warning}".strip()
-            return render(
-                request,
-                mode.template,
-                mode,
-                shown,
-                message,
-                preview=preview,
+            reply = Reply(
+                message=message,
+                preview=form.ticked("notes-preview"),
                 ask=ask,
-                export_path=export_path,
+                export_path=form.text("export-path"),
                 other_page=other_page(shown),
             )
+            return render(request, mode.template, mode, shown, reply)
 
     @app.get("/history.md")
     async def download_history(role: str | None = None) -> Response:
