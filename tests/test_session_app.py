@@ -200,3 +200,13 @@ def test_quitting_without_saving_drops_both_recovery_copies(tmp_path):
         assert not list(tmp_path.iterdir())
 
     run_app(scenario, recovery_path=tmp_path / "player.json")
+
+
+def test_the_kit_question_opens_in_the_middle():
+    async def scenario(app, pilot):
+        app.query_one("#session-notes", TextArea).load_text("Keep the map.")
+        app.query_one("#genre", Select).value = Genre.HECKBOY
+        await pilot.pause()
+        assert app.screen.query_one("#confirmation").region.x > 0
+
+    run_app(scenario)

@@ -69,3 +69,14 @@ def test_layout_adapts_on_resize_without_losing_edits():
             assert app.session.strain.names[0] == "Broken ribs"
 
     asyncio.run(scenario())
+
+
+def test_a_short_terminal_has_room_for_the_undo_button():
+    async def scenario():
+        app = RollerApp()
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            undo = app.query_one("#undo")
+            assert undo.region.height <= undo.parent.region.height
+
+    asyncio.run(scenario())

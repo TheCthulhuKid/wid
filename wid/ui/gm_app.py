@@ -88,6 +88,12 @@ GAME_BUTTONS: dict[str, Callable[[GmGame], str]] = {
     "barricade-down": lambda game: game.move_barricade(-1),
 }
 
+# The answers to the kit question that change the kit.
+KIT_CHANGES: dict[str, Callable[[GmGame, Genre], str]] = {
+    KEEP_SCENE: GmGame.keep_scene,
+    START_NEW: GmGame.start_new,
+}
+
 
 class GmApp(SessionActions[GmGame]):
     OTHER_SCREEN = "the player's screen"
@@ -321,11 +327,8 @@ class GmApp(SessionActions[GmGame]):
                     selector.set_options(options)
 
     def change_kit(self, genre: Genre, answer: str) -> str | None:
-        if answer == KEEP_SCENE:
-            return self.game.keep_scene(genre)
-        if answer == START_NEW:
-            return self.game.start_new(genre)
-        return None
+        change = KIT_CHANGES.get(answer)
+        return None if change is None else change(self.game, genre)
 
     def add_danger(self) -> None:
         name_field = self.query_one("#new-danger-name", Input)
@@ -434,6 +437,9 @@ class GmApp(SessionActions[GmGame]):
 
     def change_scenario_danger(self, select: ScenarioDangerSelect) -> None:
         index = select.index
+        # Textual announces every select once when it mounts, an empty row's too.
+        if index >= len(self.game.scenario.dangers):
+            return
         kind = self.scenario_danger_kind("scenario-danger", f"-{index}")
         self.act(lambda: self.game.change_scenario_danger(index, *kind))
 

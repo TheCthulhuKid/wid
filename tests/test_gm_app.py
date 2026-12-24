@@ -20,6 +20,16 @@ from wid.ui.gm_app import GmApp
 pytestmark = pytest.mark.ui
 
 
+def test_the_gm_screen_starts_without_a_message():
+    async def scenario():
+        app = GmApp()
+        async with app.run_test(size=(120, 50)) as pilot:
+            await pilot.pause()
+            assert text(app, "#feedback") == ""
+
+    asyncio.run(scenario())
+
+
 def test_a_danger_is_added_activated_removed_and_kept_across_a_kit_change():
     async def scenario():
         app = GmApp(rng=ScriptedRandom([4, 2, 5]))
