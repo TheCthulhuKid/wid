@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from itertools import pairwise
 from typing import ClassVar
 
@@ -76,6 +76,11 @@ from wid.rolls import (
 )
 from wid.scenario import ENTRIES, SCENARIO_DANGERS_MAX
 from wid.sessions import NAME_MAX
+
+
+def labelled[W: Word](words: Iterable[W]) -> list[tuple[str, W]]:
+    """The options of a select that offers ``words``, each under its label."""
+    return [(word.label, word) for word in words]
 
 
 class AttributeRollButton(Button):
@@ -402,7 +407,7 @@ class KitControls(Vertical):
         with Horizontal(id="target-standing-row"):
             yield Label("Target standing")
             yield Select(
-                [(standing.label, standing) for standing in Standing],
+                labelled(Standing),
                 prompt="No standing",
                 id="target-standing",
                 tooltip="The tier the test is made against: each tier apart is 1 more hit to pass",
@@ -470,7 +475,7 @@ class KitControls(Vertical):
             with Vertical(classes="field", id="recovery-field"):
                 yield Label("Danger")
                 yield Select(
-                    [(difficulty.label, difficulty) for difficulty in Difficulty],
+                    labelled(Difficulty),
                     value=Difficulty.HEAVY,
                     allow_blank=False,
                     id="recovery-difficulty",
@@ -598,7 +603,7 @@ def new_danger_fields() -> ComposeResult:
         with Vertical(classes="field", id="class-field"):
             yield Label("Class")
             yield Select(
-                [(kind.label, kind) for kind in DangerClass],
+                labelled(DangerClass),
                 value=DangerClass.BRUTE,
                 allow_blank=False,
                 id="danger-class",
@@ -606,7 +611,7 @@ def new_danger_fields() -> ComposeResult:
         with Vertical(classes="field", id="difficulty-field"):
             yield Label("Difficulty")
             yield Select(
-                [(difficulty.label, difficulty) for difficulty in Difficulty],
+                labelled(Difficulty),
                 value=Difficulty.HEAVY,
                 allow_blank=False,
                 id="difficulty",
@@ -617,7 +622,7 @@ def new_danger_fields() -> ComposeResult:
     with Horizontal(id="standing-row"):
         yield Label("Standing")
         yield Select(
-            [(standing.label, standing) for standing in Standing],
+            labelled(Standing),
             value=Standing.REPUTABLE,
             allow_blank=False,
             id="danger-standing",
@@ -658,7 +663,7 @@ def threshold_and_task_rows() -> ComposeResult:
         with Vertical(classes="field", id="task-field"):
             yield Label("Task")
             yield Select(
-                [(complexity.label, complexity) for complexity in Complexity],
+                labelled(Complexity),
                 value=Complexity.LOW,
                 allow_blank=False,
                 id="task",
@@ -768,9 +773,9 @@ class RemoveScenarioDangerButton(Button):
 def kind_selects(index: int | None = None) -> ComposeResult:
     """Class, Difficulty and Standing for the scenario Danger at ``index``, or a new one."""
     parts = (
-        ("Class", "class", [(kind.label, kind) for kind in DangerClass], DangerClass.BRUTE),
-        ("Difficulty", "difficulty", [(each.label, each) for each in Difficulty], Difficulty.HEAVY),
-        ("Standing", "standing", [(each.label, each) for each in Standing], Standing.REPUTABLE),
+        ("Class", "class", labelled(DangerClass), DangerClass.BRUTE),
+        ("Difficulty", "difficulty", labelled(Difficulty), Difficulty.HEAVY),
+        ("Standing", "standing", labelled(Standing), Standing.REPUTABLE),
     )
     for label, part, options, value in parts:
         with Vertical(classes=f"field {part}-field"):

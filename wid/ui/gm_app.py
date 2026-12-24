@@ -65,6 +65,7 @@ from wid.ui.widgets import (
     SceneGroup,
     SessionFile,
     SessionName,
+    labelled,
 )
 
 KEEP_SCENE = "keep-scene"
@@ -338,7 +339,7 @@ class GmApp(SessionActions[GmGame]):
     def show_classes(self) -> None:
         """Offer the base classes and the kit's; a new Danger's choice starts over at the first."""
         classes = classes_for(self.genre)
-        options = [(kind.label, kind) for kind in classes]
+        options = labelled(classes)
         with self.prevent(Select.Changed):
             for selector in self.query("#danger-class, #new-scenario-danger-class").results(Select):
                 selector.set_options(options)
@@ -469,7 +470,7 @@ SELECTS: dict[str | type[Select], Callable[[GmApp, Any], object]] = {
     "revelation-count": lambda app, select: app.choose(
         select, app.game.scene.revelations, GmGame.set_revelations
     ),
-    "scenario-scene": lambda app, select: app.show_scene_start(),
+    "scenario-scene": lambda app, _: app.show_scene_start(),
     "acting": GmApp.choose_acting,
     ScenarioDangerSelect: GmApp.change_scenario_danger,
 }
