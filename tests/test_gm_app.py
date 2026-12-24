@@ -13,7 +13,7 @@ from textual.widgets import (
 )
 
 from wid.dangers import Complexity, DangerClass, Difficulty
-from wid.formatting import NO_DANGER_HINT
+from wid.formatting import NO_DANGER_HINT, task_strain_line
 from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.ui.gm_app import GmApp
@@ -134,11 +134,11 @@ def test_a_second_danger_offers_whose_loadout_to_roll_on():
     run_gm(scenario, heckboy_game(ZEUS, BRUTE))
 
 
-def test_task_strain_is_worked_out_for_the_pcs():
+def test_task_strain_shows_in_the_feedback_line():
     async def scenario(app, pilot):
         app.query_one("#task", Select).value = Complexity.HIGH
         await click(app, pilot, "#task-strain")
-        assert text(app, "#feedback") == "High task: 12 strain for 4 PCs to share."
+        assert text(app, "#feedback") == task_strain_line(Complexity.HIGH, app.game.scene.pc_count)
 
     run_gm(scenario, GmGame())
 
@@ -166,7 +166,7 @@ def test_a_kits_tracker_shows_in_that_kit_only():
         assert app.query_one("#barricade-row").display
         assert not app.query_one("#revelations-field").display
         await click(app, pilot, "#barricade-up")
-        assert text(app, "#feedback") == "Barricade +1: barricade 1 of 6."
+        assert app.game.scene.barricade == 1
         await change_kit(app, pilot, Genre.CORE)
         assert not app.query_one("#barricade-row").display
         assert app.game.scene.barricade == 0

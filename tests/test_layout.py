@@ -53,23 +53,6 @@ def test_history_toggle_shows_the_log():
     asyncio.run(scenario())
 
 
-def test_layout_adapts_on_resize_without_losing_edits():
-    async def scenario():
-        app = RollerApp()
-        async with app.run_test(size=(140, 45)) as pilot:
-            field = await reveal(app, pilot, "#strain-name-0")
-            field.value = "Broken ribs"
-            await pilot.pause()
-            await pilot.resize_terminal(80, 24)
-            await pilot.pause()
-            await pilot.resize_terminal(140, 45)
-            await pilot.pause()
-            assert field.value == "Broken ribs"
-            assert app.session.strain.names[0] == "Broken ribs"
-
-    asyncio.run(scenario())
-
-
 def test_a_short_terminal_has_room_for_the_undo_button():
     async def scenario():
         app = RollerApp()

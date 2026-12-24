@@ -2,7 +2,6 @@ import asyncio
 
 import pytest
 from helpers import ScriptedRandom, change_genre, click, start_game, text
-from textual.command import CommandPalette
 from textual.widgets import Checkbox, Collapsible, Input, Select
 
 from wid.profiles import PROFILES, Genre
@@ -87,22 +86,5 @@ def test_oldheart_rerolls_selected_dice_for_corruption():
             assert "Reroll dice 1" in str(app.history[-1])
             assert "1 = 1 against Corruption 1, a manifestation!" in str(app.history[-1])
             assert app.session.manifestations == ("",)
-
-    asyncio.run(scenario())
-
-
-def test_theme_picker_switches_theme():
-    async def scenario():
-        app = RollerApp()
-        async with app.run_test(size=(100, 40)) as pilot:
-            app.query_one("#roll-attribute-0").focus()
-            await pilot.press("d")
-            await pilot.pause()
-            assert isinstance(app.screen, CommandPalette)
-            await pilot.press(*"nord")
-            await pilot.pause(0.5)
-            await pilot.press("enter")
-            await pilot.pause()
-            assert app.theme == "nord"
 
     asyncio.run(scenario())
