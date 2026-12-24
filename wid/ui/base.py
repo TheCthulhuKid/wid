@@ -29,7 +29,7 @@ from textual.widgets.tabbed_content import ContentTabs
 
 from wid.base_game import BaseGame, player_message
 from wid.history import HistoryEntry, history_statistics
-from wid.profiles import Genre
+from wid.profiles import Genre, WiDProfile
 from wid.settings import load_settings, save_settings
 from wid.ui.dialogs import SAVE_FIRST, Answer, Choice
 from wid.ui.themes import DANGER_THEME, danger_theme
@@ -101,6 +101,10 @@ class BaseApp[G: BaseGame[Any, Any]](App):
     @abstractmethod
     def genre(self) -> Genre:
         """The game's current kit."""
+
+    @property
+    def profile(self) -> WiDProfile:
+        return self.game.profile
 
     @abstractmethod
     def compose_configuration(self) -> ComposeResult:

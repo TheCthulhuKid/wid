@@ -1,6 +1,3 @@
-"""The GM's terminal screen: the scenario and the scene on the left, the activations on the
-right."""
-
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from random import Random
@@ -39,7 +36,7 @@ from wid.formatting import (
     scene_summary,
 )
 from wid.gm import GmGame
-from wid.profiles import Genre, WiDProfile
+from wid.profiles import Genre
 from wid.rolls import Standing
 from wid.scenario import (
     DANGER_TEXTS,
@@ -106,6 +103,8 @@ def set_text(field: Input | TextArea, text: str) -> None:
 
 
 class GmApp(SessionActions[GmGame]):
+    """The GM's terminal screen: the scenario and the scene, with the activations on the right."""
+
     OTHER_SCREEN = "the player's screen"
     KIT_QUESTION = GM_KIT_QUESTION
     KIT_ANSWERS = (
@@ -307,10 +306,6 @@ class GmApp(SessionActions[GmGame]):
         done = scene.revelation_progress >= scene.revelation_total
         for button_id in ("hits-spent", "task-done"):
             self.query_one(f"#{button_id}", Button).disabled = done
-
-    @property
-    def profile(self) -> WiDProfile:
-        return self.game.profile
 
     def show_game(self) -> None:
         game = self.game
