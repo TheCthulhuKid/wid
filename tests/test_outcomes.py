@@ -45,24 +45,22 @@ def test_transparent_colour_is_composited_on_the_background():
 
 def test_styles_cover_every_outcome():
     variables = {
-        "surface": "#FFFFFF",
         "text-success": "#00AA00",
         "text-warning": "#AAAA00",
         "text-error": "#AA0000",
     }
 
-    assert set(outcome_styles(variables)) == set(Outcome)
+    assert set(outcome_styles(variables, WHITE)) == set(Outcome)
 
 
 def test_coloured_text_is_the_same_text_the_log_uses(saved_session_factory):
     result = saved_session_factory().session.current_result
     variables = {
-        "surface": "#222222",
         "text-success": "#00FF00",
         "text-warning": "#FFFF00",
         "text-error": "#FF0000",
     }
 
     lines = ("".join(text for text, _ in line) for line in dice_parts(result))
-    assert dice_content(result, variables).plain == "\n".join(lines)
-    assert summary_content(result, variables).plain == summarize(result)
+    assert dice_content(result, variables, BLACK).plain == "\n".join(lines)
+    assert summary_content(result, variables, BLACK).plain == summarize(result)
