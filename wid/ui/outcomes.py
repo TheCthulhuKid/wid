@@ -47,10 +47,12 @@ def readable(color: Color, background: Color) -> Color:
     return color
 
 
-def outcome_styles(variables: dict[str, str]) -> dict[Outcome, Style]:
-    """Bold styles per outcome from the active theme's CSS variables."""
-    # The result panel is drawn on the theme's surface colour.
-    background = Color.parse(variables["surface"])
+def outcome_styles(variables: dict[str, str], background: Color | None = None) -> dict[Outcome, Style]:
+    """Bold styles per outcome from the active theme's CSS variables, readable on ``background``.
+
+    Without one, the theme's surface is taken, which most themes draw on."""
+    if background is None:
+        background = Color.parse(variables["surface"])
     return {
         outcome: Style(foreground=readable(opaque(variables[name], background), background), bold=True)
         for outcome, name in OUTCOME_VARIABLES.items()
@@ -63,10 +65,12 @@ def _content(parts: list[Part], styles: dict[Outcome, Style]) -> Content:
     )
 
 
-def dice_content(result: RollResult, variables: dict[str, str]) -> Content:
-    styles = outcome_styles(variables)
+def dice_content(result: RollResult, variables: dict[str, str], background: Color | None = None) -> Content:
+    styles = outcome_styles(variables, background)
     return Content("\n").join(_content(line, styles) for line in dice_parts(result))
 
 
-def summary_content(result: RollResult, variables: dict[str, str]) -> Content:
-    return _content(summary_parts(result), outcome_styles(variables))
+def summary_content(
+    result: RollResult, variables: dict[str, str], background: Color | None = None
+) -> Content:
+    return _content(summary_parts(result), outcome_styles(variables, background))

@@ -204,11 +204,16 @@ class RollerApp(SessionActions[Game]):
 
     def redraw_for_theme(self) -> None:
         result = self.session.current_result
-        if result is None:
-            return
+        if result is not None:
+            self.show_outcomes(result)
+
+    def show_outcomes(self, result: RollResult) -> None:
+        """The dice and the summary, coloured to be readable on what the theme draws them on."""
         variables = self.get_css_variables()
-        self.query_one("#dice", Static).update(dice_content(result, variables))
-        self.query_one("#summary", Static).update(summary_content(result, variables))
+        dice = self.query_one("#dice", Static)
+        _, background = dice.background_colors
+        dice.update(dice_content(result, variables, background))
+        self.query_one("#summary", Static).update(summary_content(result, variables, background))
 
     def collect(self) -> None:
         game = self.game
@@ -545,10 +550,8 @@ class RollerApp(SessionActions[Game]):
         self.act(lambda: self.game.apply_bonus(kind, die))
 
     def show_result(self, result: RollResult) -> None:
-        variables = self.get_css_variables()
         tech = self.session.tech
-        self.query_one("#dice", Static).update(dice_content(result, variables))
-        self.query_one("#summary", Static).update(summary_content(result, variables))
+        self.show_outcomes(result)
         self.query_one("#tested-attribute", Static).update(attribute_label(result))
         costs = costs_line(
             result,
