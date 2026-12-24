@@ -42,7 +42,7 @@ SMALL_WIDTH = 100
 COMPACT_WIDTH = 112
 COMPACT_FOOTER_WIDTH = 90
 
-# What an app exits with to ask for the other side
+# What an app exits with to ask for the other role
 SWITCH = "switch"
 
 type PaletteCommand[A] = tuple[str, str, Callable[[A], object]]
@@ -57,7 +57,7 @@ type ButtonTables[A, G] = tuple[
 class BaseApp[G: BaseGame[Any, Any]](App):
     """A terminal front end: widgets that show a game and pass the actions to it.
 
-    A mode composes its own panels, copies what was typed into its game (``collect``), redraws
+    Each app composes its own panels, copies what was typed into its game (``collect``), redraws
     from it (``refresh_sheet`` and ``show_game``), and names its button tables, its palette
     commands and the answers of its kit question.
     """
@@ -119,7 +119,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         """Copy what the player typed, ticked or chose into the game before it acts."""
 
     def collect_session(self) -> None:
-        """Copy the Session tab's name, file and notes, the same in both modes."""
+        """Copy the Session tab's name, file and notes, the same for both roles."""
         self.game.name = self.query_one("#session-name", Input).value
         self.game.path = self.query_one("#session-path", Input).value
         self.game.notes = self.query_one("#session-notes", TextArea).text
@@ -192,7 +192,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
             control.compact = short  # type: ignore[attr-defined]
 
     def restore_layout(self) -> None:
-        """Apply the remembered layout, where a mode has one."""
+        """Apply the remembered layout, where an app has one."""
 
     def restore_theme(self) -> None:
         self.theme = self.settings.theme if self.settings.theme in self.available_themes else DANGER_THEME
@@ -200,7 +200,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.watch(self, "theme", self.redraw_for_theme, init=False)
 
     def redraw_for_theme(self) -> None:
-        """Redraw what is coloured by the theme, where a mode has such a thing."""
+        """Redraw what is coloured by the theme, where an app has such a thing."""
 
     def remember_theme(self, theme: str) -> None:
         self.save_settings_change(theme=theme)
@@ -225,8 +225,13 @@ class BaseApp[G: BaseGame[Any, Any]](App):
             self.feedback(warning)
         return True
 
+    @property
+    def busy(self) -> bool:
+        """Whether a question is open, which hides the screen's fields from ``collect``."""
+        return self.pending_genre is not None or len(self.screen_stack) > 1
+
     def action_switch_role(self) -> None:
-        if self.pending_genre is not None or len(self.screen_stack) > 1:
+        if self.busy:
             return
         if self.collect_typed():
             self.exit(SWITCH)
@@ -267,8 +272,7 @@ class BaseApp[G: BaseGame[Any, Any]](App):
         self.typing = None
         if not self.is_running:
             return
-        # A dialog hides the screen's fields from ``collect``, so wait for another pause.
-        if self.pending_genre is not None or len(self.screen_stack) > 1:
+        if self.busy:
             self.wait_for_a_pause()
             return
         self.collect_typed()
@@ -359,13 +363,13 @@ class BaseApp[G: BaseGame[Any, Any]](App):
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.value != event.select.value:
             return
-        if event.select.id == "genre" and (genre := self.chosen("#genre")) is not None:
-            self.request_genre(Genre(genre))
+        if event.select.id == "genre":
+            self.request_genre(self.chosen("#genre"))
         else:
             self.select_changed(event)
 
     def select_changed(self, event: Select.Changed) -> None:
-        """A selector other than the kit changed, where a mode acts on one."""
+        """A selector other than the kit changed, where an app acts on one."""
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         button = event.button
