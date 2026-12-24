@@ -393,37 +393,18 @@ class GmApp(SessionActions[GmGame]):
         else:
             self.feedback("Export cancelled; existing file unchanged.")
 
-    def start_scene(self) -> None:
-        index = self.chosen("#scenario-scene")
-        self.act(lambda: self.game.start_scene(index))
-
-    def roll_on(self) -> None:
-        kind = self.chosen("#roll-on-list")
-        self.act(lambda: self.game.roll_on(kind))
+    def act_on_chosen(self, selector: str, action: Callable[[GmGame, Any], str]) -> None:
+        """Run a game action with what the select ``selector`` holds."""
+        chosen = self.chosen(selector)
+        self.act(lambda: action(self.game, chosen))
 
     def remove_danger(self, index: int) -> None:
         self.act(lambda: self.game.remove_danger(index))
-
-    def commit_hits(self) -> None:
-        amount = self.chosen("#amount")
-        self.act(lambda: self.game.commit_hits(amount))
-
-    def raise_threshold(self) -> None:
-        amount = self.chosen("#amount")
-        self.act(lambda: self.game.raise_threshold(amount))
 
     def task_strain(self) -> None:
         complexity = self.chosen("#task")
         mismatched = self.chosen("#mismatched") if self.profile.has_standing else 0
         self.act(lambda: self.game.task_strain(complexity, mismatched))
-
-    def spend_hits(self) -> None:
-        amount = self.chosen("#amount")
-        self.act(lambda: self.game.spend_hits(amount))
-
-    def task_done(self) -> None:
-        complexity = self.chosen("#task")
-        self.act(lambda: self.game.task_done(complexity))
 
     def select_changed(self, event: Select.Changed) -> None:
         select = event.select
@@ -502,15 +483,15 @@ APP_BUTTONS: dict[str, Callable[[GmApp], object]] = {
     "toggle-history": GmApp.action_toggle_history,
     "add-danger": GmApp.add_danger,
     "add-scenario-danger": GmApp.add_scenario_danger,
-    "start-scene": GmApp.start_scene,
+    "start-scene": lambda app: app.act_on_chosen("#scenario-scene", GmGame.start_scene),
     "import-scenario": GmApp.import_scenario,
     "export-scenario": GmApp.export_scenario,
-    "roll-on": GmApp.roll_on,
-    "commit-hits": GmApp.commit_hits,
-    "raise-threshold": GmApp.raise_threshold,
+    "roll-on": lambda app: app.act_on_chosen("#roll-on-list", GmGame.roll_on),
+    "commit-hits": lambda app: app.act_on_chosen("#amount", GmGame.commit_hits),
+    "raise-threshold": lambda app: app.act_on_chosen("#amount", GmGame.raise_threshold),
     "task-strain": GmApp.task_strain,
-    "hits-spent": GmApp.spend_hits,
-    "task-done": GmApp.task_done,
+    "hits-spent": lambda app: app.act_on_chosen("#amount", GmGame.spend_hits),
+    "task-done": lambda app: app.act_on_chosen("#task", GmGame.task_done),
 }
 
 
