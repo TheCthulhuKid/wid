@@ -46,7 +46,6 @@ from wid.rolls import (
     ResourceEffect,
     RollResult,
     RollSession,
-    Standing,
     StrainTracker,
 )
 from wid.sessions import CharacterDetails
@@ -228,11 +227,8 @@ class RollerApp(SessionActions[Game]):
             power=self.chosen_power(),
             reroll=self.selected_dice(),
             item_target=self.chosen("#item-target"),
-            target_standing=self.chosen_target_standing(),
+            target_standing=self.chosen("#target-standing"),
         )
-
-    def chosen_target_standing(self) -> Standing | None:
-        return self.chosen("#target-standing")
 
     def refresh_sheet(self) -> None:
         self.show_draft()
@@ -252,7 +248,7 @@ class RollerApp(SessionActions[Game]):
         # After show_result, which ticks the dice picked for a reroll.
         self.update_reroll_controls()
         self.update_preview()
-        self.query_one("#copy-result", Button).disabled = self.session.current_result is None
+        self.query_one("#copy-result", Button).disabled = result is None
         self.finish_refresh()
 
     def show_game(self) -> None:
@@ -468,7 +464,8 @@ class RollerApp(SessionActions[Game]):
         self.query_one("#pool", Static).update(pool_line(self.game.draft_request(preview=True)))
 
     def options_changed(self) -> None:
-        """Scared, Assisted or a power changed: the game takes it, and the pool line follows."""
+        """Scared, Assisted, a power or the target standing changed. The game takes it, and the
+        pool line follows."""
         self.collect()
         self.update_preview()
 
@@ -583,9 +580,9 @@ class RollerApp(SessionActions[Game]):
 CHECKBOXES: dict[str | type[Checkbox], Callable[[RollerApp, Any], object]] = {
     StrainBox: RollerApp.mark_strain_box,
     PowerToggle: RollerApp.use_power,
-    "assisted": lambda app, checkbox: app.options_changed(),
+    "assisted": lambda app, _: app.options_changed(),
     "wound-recovered": lambda app, checkbox: app.act(lambda: app.game.set_wound_recovered(checkbox.value)),
-    RerollDie: lambda app, checkbox: app.update_reroll_controls(),
+    RerollDie: lambda app, _: app.update_reroll_controls(),
 }
 
 # Each name field: the game name it changes, its slot there, and the controls that show it.
