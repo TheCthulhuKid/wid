@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from itertools import pairwise
 from typing import ClassVar
 
 from textual import events, on
@@ -170,9 +171,8 @@ class SacrificeButton(Button):
         self.index = index
 
 
-# Muscle, which sets the number of Tech slots, is ranked 1 to 3.
-TECH_SLOTS = 3
-# What a turn can spend on a barricade: the pool less the 1 it keeps.
+# Muscle sets the number of Tech slots, so there is one per rank.
+TECH_SLOTS = RANK_MAX
 
 
 class StrainBox(Checkbox):
@@ -530,17 +530,18 @@ class StrainGroup(Vertical):
                 id="second-wind",
                 tooltip=f"Clear {SECOND_WIND_STRAIN} strain, once",
             )
-        for row, ending in enumerate(STRAIN_ENDINGS):
+        # A row runs from the box after the last ending to its own.
+        for row, (before, ending) in enumerate(pairwise((-1, *STRAIN_ENDINGS))):
             name = strain_box_name(ending)
             with Horizontal(classes="strain-row"):
                 with Horizontal(classes="strain-checks"):
-                    for column in range(4):
-                        index = ending - 3 + column
-                        description = name if column == 3 else f"strain {column + 1}"
+                    for column, index in enumerate(range(before + 1, ending + 1)):
+                        ends_row = index == ending
+                        description = name if ends_row else f"strain {column + 1}"
                         yield StrainBox(
                             index,
-                            name if column == 3 else "",
-                            classes="strain-ending" if column == 3 else "strain-box",
+                            name if ends_row else "",
+                            classes="strain-ending" if ends_row else "strain-box",
                             tooltip=f"Row {row + 1}: {description}",
                         )
                 yield StrainName(row, placeholder=f"{name} name")
