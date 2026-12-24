@@ -589,6 +589,113 @@ class RemoveDangerButton(Button):
 STRONGEST = -1
 
 
+def new_danger_fields() -> ComposeResult:
+    """The name, class, difficulty and standing of a Danger to add to the scene."""
+    with Horizontal(id="new-danger"):
+        with Vertical(classes="field"):
+            yield Label("Name")
+            yield Input(placeholder="Optional", id="new-danger-name")
+        with Vertical(classes="field", id="class-field"):
+            yield Label("Class")
+            yield Select(
+                [(kind.label, kind) for kind in DangerClass],
+                value=DangerClass.BRUTE,
+                allow_blank=False,
+                id="danger-class",
+            )
+        with Vertical(classes="field", id="difficulty-field"):
+            yield Label("Difficulty")
+            yield Select(
+                [(difficulty.label, difficulty) for difficulty in Difficulty],
+                value=Difficulty.HEAVY,
+                allow_blank=False,
+                id="difficulty",
+            )
+        yield Button("Add Danger", id="add-danger", variant="primary")
+    # Ball Season: the standing of the Danger being added, on its own row so the add row
+    # still fits 80 columns.
+    with Horizontal(id="standing-row"):
+        yield Label("Standing")
+        yield Select(
+            [(standing.label, standing) for standing in Standing],
+            value=Standing.REPUTABLE,
+            allow_blank=False,
+            id="danger-standing",
+        )
+
+
+def danger_rows() -> ComposeResult:
+    """A row for each Danger of the scene, then the choice of which one acts."""
+    with Vertical(id="danger-rows"):
+        for index in range(DANGERS_MAX):
+            with Vertical(classes="danger-row", id=f"danger-row-{index}"):
+                yield Static(id=f"danger-summary-{index}", markup=False)
+                with Horizontal(classes="danger-controls"):
+                    yield DangerName(index)
+                    yield RemoveDangerButton(index)
+    with Horizontal(id="acting-row"):
+        yield Label("Acting Danger")
+        yield Select([("Strongest", STRONGEST)], value=STRONGEST, allow_blank=False, id="acting")
+
+
+def threshold_and_task_rows() -> ComposeResult:
+    """The hits against the threshold, the clash between Dangers and a task's strain."""
+    with Horizontal(id="threshold-row"):
+        with Vertical(classes="field", id="amount-field"):
+            yield Label("Amount")
+            yield Select(
+                [(str(amount), amount) for amount in THRESHOLD_AMOUNTS],
+                value=1,
+                allow_blank=False,
+                id="amount",
+            )
+        yield Button("Commit hits", id="commit-hits", variant="primary")
+        yield Button("Raise threshold", id="raise-threshold")
+    with Horizontal(id="hostile-row"):
+        yield Checkbox("Dangers fight each other", id="hostile")
+        yield Button("Dangers clash", id="clash", tooltip="End of round: 1d6 off the threshold")
+    with Horizontal(id="task-row"):
+        with Vertical(classes="field", id="task-field"):
+            yield Label("Task")
+            yield Select(
+                [(complexity.label, complexity) for complexity in Complexity],
+                value=Complexity.LOW,
+                allow_blank=False,
+                id="task",
+            )
+        yield Button("Task strain", id="task-strain", tooltip="Log the strain a task taxes")
+    # Ball Season: the PCs whose standing differs from the task's, 1 strain each.
+    with Horizontal(id="mismatched-row"):
+        yield Label("PCs of another standing")
+        yield Select(
+            [(str(count), count) for count in range(PC_MAX + 1)],
+            value=0,
+            allow_blank=False,
+            id="mismatched",
+        )
+
+
+def kit_trackers() -> ComposeResult:
+    """The barricade and the revelations, each shown in its own kit only."""
+    with Horizontal(id="barricade-row"):
+        yield Static(id="barricade", markup=False)
+        yield Button("Barricade +1", id="barricade-up")
+        yield Button("Barricade −1", id="barricade-down")
+    with Vertical(id="revelations-field"):
+        yield Static(id="revelations", markup=False)
+        with Horizontal(id="revelations-row"):
+            with Vertical(classes="field", id="revelation-count-field"):
+                yield Label("Revelations")
+                yield Select(
+                    [(str(count), count) for count in range(1, REVELATIONS_MAX + 1)],
+                    value=REVELATIONS_DEFAULT,
+                    allow_blank=False,
+                    id="revelation-count",
+                )
+            yield Button("Hits spent", id="hits-spent", tooltip="Advance by the Amount")
+            yield Button("Task done", id="task-done", tooltip="Advance by the Task's complexity")
+
+
 class SceneGroup(Vertical):
     """The GM's scene: the PCs, the Dangers, the threshold and whether the Dangers clash."""
 
@@ -605,101 +712,14 @@ class SceneGroup(Vertical):
         with Horizontal(id="start-scene-row"):
             yield Select([], prompt="Scenario Danger", id="scenario-scene")
             yield Button("Start scene", id="start-scene", variant="primary")
-        with Horizontal(id="new-danger"):
-            with Vertical(classes="field"):
-                yield Label("Name")
-                yield Input(placeholder="Optional", id="new-danger-name")
-            with Vertical(classes="field", id="class-field"):
-                yield Label("Class")
-                yield Select(
-                    [(kind.label, kind) for kind in DangerClass],
-                    value=DangerClass.BRUTE,
-                    allow_blank=False,
-                    id="danger-class",
-                )
-            with Vertical(classes="field", id="difficulty-field"):
-                yield Label("Difficulty")
-                yield Select(
-                    [(difficulty.label, difficulty) for difficulty in Difficulty],
-                    value=Difficulty.HEAVY,
-                    allow_blank=False,
-                    id="difficulty",
-                )
-            yield Button("Add Danger", id="add-danger", variant="primary")
-        # Ball Season: the standing of the Danger being added, on its own row so the add row
-        # still fits 80 columns.
-        with Horizontal(id="standing-row"):
-            yield Label("Standing")
-            yield Select(
-                [(standing.label, standing) for standing in Standing],
-                value=Standing.REPUTABLE,
-                allow_blank=False,
-                id="danger-standing",
-            )
-        with Vertical(id="danger-rows"):
-            for index in range(DANGERS_MAX):
-                with Vertical(classes="danger-row", id=f"danger-row-{index}"):
-                    yield Static(id=f"danger-summary-{index}", markup=False)
-                    with Horizontal(classes="danger-controls"):
-                        yield DangerName(index)
-                        yield RemoveDangerButton(index)
-        with Horizontal(id="acting-row"):
-            yield Label("Acting Danger")
-            yield Select([("Strongest", STRONGEST)], value=STRONGEST, allow_blank=False, id="acting")
+        yield from new_danger_fields()
+        yield from danger_rows()
         yield Static(NO_DANGER_HINT, id="scene-summary", markup=False)
         with Horizontal(id="scene-end-row"):
             yield Button("End scene", id="end-scene", tooltip="Once the scene is overcome")
             yield Button("They're dead. They're all dead!", id="lose-scene", variant="error")
-        with Horizontal(id="threshold-row"):
-            with Vertical(classes="field", id="amount-field"):
-                yield Label("Amount")
-                yield Select(
-                    [(str(amount), amount) for amount in THRESHOLD_AMOUNTS],
-                    value=1,
-                    allow_blank=False,
-                    id="amount",
-                )
-            yield Button("Commit hits", id="commit-hits", variant="primary")
-            yield Button("Raise threshold", id="raise-threshold")
-        with Horizontal(id="hostile-row"):
-            yield Checkbox("Dangers fight each other", id="hostile")
-            yield Button("Dangers clash", id="clash", tooltip="End of round: 1d6 off the threshold")
-        with Horizontal(id="task-row"):
-            with Vertical(classes="field", id="task-field"):
-                yield Label("Task")
-                yield Select(
-                    [(complexity.label, complexity) for complexity in Complexity],
-                    value=Complexity.LOW,
-                    allow_blank=False,
-                    id="task",
-                )
-            yield Button("Task strain", id="task-strain", tooltip="Log the strain a task taxes")
-        # Ball Season: the PCs whose standing differs from the task's, 1 strain each.
-        with Horizontal(id="mismatched-row"):
-            yield Label("PCs of another standing")
-            yield Select(
-                [(str(count), count) for count in range(PC_MAX + 1)],
-                value=0,
-                allow_blank=False,
-                id="mismatched",
-            )
-        with Horizontal(id="barricade-row"):
-            yield Static(id="barricade", markup=False)
-            yield Button("Barricade +1", id="barricade-up")
-            yield Button("Barricade −1", id="barricade-down")
-        with Vertical(id="revelations-field"):
-            yield Static(id="revelations", markup=False)
-            with Horizontal(id="revelations-row"):
-                with Vertical(classes="field", id="revelation-count-field"):
-                    yield Label("Revelations")
-                    yield Select(
-                        [(str(count), count) for count in range(1, REVELATIONS_MAX + 1)],
-                        value=REVELATIONS_DEFAULT,
-                        allow_blank=False,
-                        id="revelation-count",
-                    )
-                yield Button("Hits spent", id="hits-spent", tooltip="Advance by the Amount")
-                yield Button("Task done", id="task-done", tooltip="Advance by the Task's complexity")
+        yield from threshold_and_task_rows()
+        yield from kit_trackers()
         with Horizontal(id="roll-on-row"):
             yield Label("Roll on")
             yield Select(
