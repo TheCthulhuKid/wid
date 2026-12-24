@@ -2,7 +2,6 @@
 right."""
 
 from collections.abc import Callable, Iterator, Sequence
-from functools import partial
 from pathlib import Path
 from random import Random
 from typing import Any, ClassVar
@@ -93,6 +92,17 @@ KIT_CHANGES: dict[str, Callable[[GmGame, Genre], str]] = {
     KEEP_SCENE: GmGame.keep_scene,
     START_NEW: GmGame.start_new,
 }
+
+
+def text_of(field: Input | TextArea) -> str:
+    return field.text if isinstance(field, TextArea) else field.value
+
+
+def set_text(field: Input | TextArea, text: str) -> None:
+    if isinstance(field, TextArea):
+        field.load_text(text)
+    else:
+        field.value = text
 
 
 class GmApp(SessionActions[GmGame]):
@@ -398,9 +408,6 @@ class GmApp(SessionActions[GmGame]):
         chosen = self.chosen(selector)
         self.act(lambda: action(self.game, chosen))
 
-    def remove_danger(self, index: int) -> None:
-        self.act(lambda: self.game.remove_danger(index))
-
     def task_strain(self) -> None:
         complexity = self.chosen("#task")
         mismatched = self.chosen("#mismatched") if self.profile.has_standing else 0
@@ -445,15 +452,15 @@ class GmApp(SessionActions[GmGame]):
 
 # Selects by id, or else by type, and what changing one does.
 SELECTS: dict[str | type[Select], Callable[[GmApp, Any], object]] = {
-    "pc-count": lambda app, select: app.act(partial(app.game.set_pc_count, select.selection)),
-    "revelation-count": lambda app, select: app.act(partial(app.game.set_revelations, select.selection)),
+    "pc-count": lambda app, select: app.act(lambda: app.game.set_pc_count(select.selection)),
+    "revelation-count": lambda app, select: app.act(lambda: app.game.set_revelations(select.selection)),
     "scenario-scene": lambda app, select: app.show_scene_start(),
     "acting": GmApp.choose_acting,
     ScenarioDangerSelect: GmApp.change_scenario_danger,
 }
 
 TYPED_BUTTONS: dict[type[Button], Callable[[GmApp, Any], object]] = {
-    RemoveDangerButton: lambda app, button: app.remove_danger(button.index),
+    RemoveDangerButton: lambda app, button: app.act(lambda: app.game.remove_danger(button.index)),
     RemoveScenarioDangerButton: lambda app, button: app.act(
         lambda: app.game.remove_scenario_danger(button.index)
     ),
@@ -493,14 +500,3 @@ APP_BUTTONS: dict[str, Callable[[GmApp], object]] = {
     "hits-spent": lambda app: app.act_on_chosen("#amount", GmGame.spend_hits),
     "task-done": lambda app: app.act_on_chosen("#task", GmGame.task_done),
 }
-
-
-def text_of(field: Input | TextArea) -> str:
-    return field.text if isinstance(field, TextArea) else field.value
-
-
-def set_text(field: Input | TextArea, text: str) -> None:
-    if isinstance(field, TextArea):
-        field.load_text(text)
-    else:
-        field.value = text
