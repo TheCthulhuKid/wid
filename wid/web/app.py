@@ -222,11 +222,12 @@ def create_app(
         form = SheetForm(body)
         shown, mode = chosen(form.get("role"))
         async with lock:
+            message = ""
             try:
                 mode.collect(shown, form)
             except ValueError as error:
-                return player_message(error)
-            return shown.keep_recovery()
+                message = player_message(error)
+            return f"{message} {shown.keep_recovery()}".strip()
 
     @app.post("/actions/{name}", response_class=HTMLResponse)
     async def act(name: str, request: Request) -> Response:

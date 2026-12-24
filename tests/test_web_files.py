@@ -1,6 +1,7 @@
 from helpers import PAGE, ScriptedRandom, act, browser
 
 from wid.game import Game
+from wid.profiles import Genre
 
 
 def started(faces=(4,) * 8):
@@ -114,3 +115,24 @@ def test_a_save_downloads_and_uploads_into_another_game():
     assert other.name == "Friday"
     other.name = "x" * 101
     assert other_client.get("/session.json").text == "String should have at most 100 characters"
+
+
+def test_typed_text_reaches_the_recovery_copy_when_a_choice_is_refused(tmp_path):
+    recovery = tmp_path / "recovery.json"
+    game = started()
+    game.recovery_path = recovery
+    typed = {"sheet": "1", "notes": "Keep the map.", "fear": "7"}
+    browser(game).post("/typed", data=typed, headers=PAGE)
+    assert "Keep the map." in recovery.read_text(encoding="utf-8")
+
+
+def test_save_first_over_an_existing_file_asks_and_keeps_the_kit_change(tmp_path):
+    game = started()
+    client = browser(game)
+    fields = {"session-name": "Friday", "session-path": str(tmp_path / "game.json")}
+    act(client, "save", **fields)
+    asked = act(client, "change-kit", **{"save-first": "oldheart"}, **fields)
+    assert 'name="save-first" value="oldheart"' in asked.text
+    assert game.session.profile_id == Genre.CORE
+    act(client, "change-kit", overwrite="1", **{"save-first": "oldheart"}, **fields)
+    assert game.session.profile_id == Genre.OLDHEART
