@@ -88,6 +88,14 @@ extend-select = [
     "N",     # naming
     "ARG",   # unused arguments
 ]
+ignore = [
+    "TRY003",  # a refusal is a ValueError with the player's message
+    "N818",    # an exception that asks the front end a question is no error
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A test writes its values out, and a scenario takes the app and pilot it is called with.
+"tests/*" = ["PLR2004", "ARG"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["wid"]
