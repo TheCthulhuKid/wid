@@ -163,7 +163,7 @@ class SacrificeItemButton(Button):
         self.kind = kind
 
 
-class SacrificeButton(Button):
+class SacrificeTechButton(Button):
     """Drops the Tech piece at ``index`` to 0 strength."""
 
     def __init__(self, index: int, **kwargs):
@@ -524,7 +524,7 @@ class ItemsGroup(Vertical):
                         yield Label(id=f"tech-label-{index}")
                         yield TechName(index)
                     yield TechUseButton(index, disabled=True)
-                    yield SacrificeButton(index)
+                    yield SacrificeTechButton(index)
             with Horizontal(id="tech-scenario-row"):
                 yield Static(id="tech-attributes")
                 yield Button("New scenario", id="new-scenario")
