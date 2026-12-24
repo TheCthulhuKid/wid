@@ -74,6 +74,20 @@ line-length = 110
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+extend-select = [
+    "SIM",   # simplifiable constructs
+    "C4",    # comprehensions
+    "PTH",   # pathlib over os.path
+    "RET",   # return-flow clutter
+    "PIE",   # misc. needless code
+    "PERF",  # loop anti-patterns
+    "FURB",  # modern idioms
+    "PL",    # pylint
+    "TRY",   # exception handling
+    "BLE",   # blind except
+    "N",     # naming
+    "ARG",   # unused arguments
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["wid"]
