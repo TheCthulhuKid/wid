@@ -132,7 +132,7 @@ class TechName(Input):
         self.index = index
 
 
-class TechUseButton(Button):
+class UseTechButton(Button):
     """Adds the Tech piece at ``index`` to the chosen die of the current test."""
 
     def __init__(self, index: int, **kwargs):
@@ -523,7 +523,7 @@ class ItemsGroup(Vertical):
                     with Vertical(classes="field"):
                         yield Label(id=f"tech-label-{index}")
                         yield TechName(index)
-                    yield TechUseButton(index, disabled=True)
+                    yield UseTechButton(index, disabled=True)
                     yield SacrificeTechButton(index)
             with Horizontal(id="tech-scenario-row"):
                 yield Static(id="tech-attributes")

@@ -81,7 +81,7 @@ from wid.ui.widgets import (
     StrainGroup,
     StrainName,
     TechName,
-    TechUseButton,
+    UseTechButton,
 )
 
 TAB_NAMES = ("character", "session")
@@ -603,7 +603,7 @@ NAME_FIELDS: dict[
 TYPED_BUTTONS: dict[type[Button], Callable[[RollerApp, Any], object]] = {
     AttributeRollButton: lambda app, button: app.action_roll_attribute(button.index),
     BonusButton: lambda app, button: app.apply_bonus(button.kind),
-    TechUseButton: lambda app, button: app.apply_tech(button.index),
+    UseTechButton: lambda app, button: app.apply_tech(button.index),
     SacrificeTechButton: lambda app, button: app.act(lambda: app.game.sacrifice_tech(button.index)),
     SacrificeItemButton: lambda app, button: app.act(lambda: app.game.sacrifice_item(button.kind)),
 }

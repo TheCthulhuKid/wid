@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from collections.abc import Sequence
 from typing import ClassVar, NamedTuple
 
@@ -43,8 +44,9 @@ class Question[T](ModalScreen[T]):
         event.stop()
         self.dismiss(self.result(event.button.id or ""))
 
+    @abstractmethod
     def result(self, answer: str) -> T:
-        raise NotImplementedError
+        """What the dialog dismisses with for the button ``answer``."""
 
 
 class Choice(Question[str]):
