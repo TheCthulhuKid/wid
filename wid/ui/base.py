@@ -185,8 +185,9 @@ class BaseApp[G: BaseGame[Any, Any]](App):
     def set_short_mode(self, short: bool) -> None:
         """In a short terminal, use one-row controls so more of the panel fits."""
         self.set_class(short, "short")
-        controls = self.query_one("#configuration").query("Button, Input, Select, Checkbox")
-        for control in controls.exclude(".strain-box, .strain-ending"):
+        panel = self.query_one("#configuration").query("Button, Input, Select, Checkbox")
+        controls = [*panel.exclude(".strain-box, .strain-ending"), *self.query("#output .button-row Button")]
+        for control in controls:
             # The four widget types each define ``compact``, with no shared base.
             control.compact = short  # type: ignore[attr-defined]
 
