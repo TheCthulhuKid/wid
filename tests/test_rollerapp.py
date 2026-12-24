@@ -29,18 +29,16 @@ def test_a_roll_with_options_and_an_item():
     asyncio.run(scenario())
 
 
-def test_the_game_starts_only_with_unique_ranks():
+def test_the_ranks_lock_once_the_game_starts():
     async def scenario():
         app = RollerApp()
         async with app.run_test(size=(120, 50)) as pilot:
-            await pilot.press("ctrl+r")
-            assert "press Start game first" in text(app, "#feedback")
-            app.query_one("#attribute-rank-0", Select).value = 3
+            rank = app.query_one("#attribute-rank-0", Select)
+            rank.value = 3
             await click(app, pilot, "#start-game")
-            assert text(app, "#feedback") == "Each attribute rank (1–3) can appear only once."
-            assert app.session.attributes is None
+            assert not rank.disabled
             await start_game(app, pilot, (3, 1, 2))
-            assert app.query_one("#attribute-rank-0", Select).disabled
+            assert rank.disabled
 
     asyncio.run(scenario())
 

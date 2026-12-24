@@ -218,3 +218,9 @@ def test_a_power_after_defeat_is_refused():
     game.next_test = game.next_test.replace(power=PowerMode.RELIABLE)
     with pytest.raises(ValueError, match="Defeat is already marked"):
         game.roll("Ferocity")
+
+
+def test_a_new_kit_tests_its_first_attribute():
+    game = Game()
+    game.change_kit(Genre.OLDHEART)
+    assert game.next_test.tested_attribute == "Depravity"
