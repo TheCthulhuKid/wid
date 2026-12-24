@@ -37,7 +37,7 @@ from wid.formatting import (
     tech_starting_line,
 )
 from wid.game import Game, NameField
-from wid.profiles import PROFILES, Genre
+from wid.profiles import Genre
 from wid.rolls import (
     RESOURCES_MAX,
     RESOURCES_MIN,
@@ -288,7 +288,7 @@ class RollerApp(SessionActions[Game]):
     def update_strain_controls(self) -> None:
         tracker = self.session.strain
         second_wind = self.query_one("#second-wind", Button)
-        second_wind.display = PROFILES[self.session.profile_id].has_second_wind
+        second_wind.display = self.profile.has_second_wind
         second_wind.disabled = self.session.second_wind_used
         with self.prevent(Checkbox.Changed, Input.Changed):
             for box in self.query(StrainBox):
@@ -303,7 +303,7 @@ class RollerApp(SessionActions[Game]):
         self.query_one("#strain-status", Static).update(strain_status(tracker))
 
     def update_attribute_controls(self) -> None:
-        attributes = PROFILES[self.session.profile_id].attributes
+        attributes = self.profile.attributes
         ready = self.session.attributes is not None
         self.query_one("#attribute-instructions", Label).update(
             "Roll beside an attribute to test it." if ready else RANKS_HINT
@@ -323,13 +323,12 @@ class RollerApp(SessionActions[Game]):
 
     def start_game(self) -> None:
         ranks = tuple(
-            self.chosen(f"#attribute-rank-{index}")
-            for index in range(len(PROFILES[self.session.profile_id].attributes))
+            self.chosen(f"#attribute-rank-{index}") for index in range(len(self.profile.attributes))
         )
         self.act(lambda: self.game.start_game(ranks))
 
     def update_kit_controls(self) -> None:
-        profile = PROFILES[self.session.profile_id]
+        profile = self.profile
         self.query_one("#powers").display = profile.has_powers
         self.query_one("#recovery-row").display = profile.recovers is not None
         self.query_one("#target-standing-row").display = profile.has_standing
@@ -369,7 +368,7 @@ class RollerApp(SessionActions[Game]):
         return {box.index for box in self.query(RerollDie) if box.value}
 
     def update_reroll_controls(self) -> None:
-        enabled = PROFILES[self.session.profile_id].has_corruption
+        enabled = self.profile.has_corruption
         self.query_one("#reroll-controls").display = enabled
         result = self.session.current_result
         for checkbox in self.query(RerollDie):
@@ -564,7 +563,7 @@ class RollerApp(SessionActions[Game]):
                 box.value = box.index in self.game.next_test.reroll_selection
 
     def action_roll_attribute(self, index: int) -> None:
-        attribute = PROFILES[self.session.profile_id].attributes[index]
+        attribute = self.profile.attributes[index]
         self.act(lambda: self.game.roll(attribute))
 
     def action_roll(self) -> None:
