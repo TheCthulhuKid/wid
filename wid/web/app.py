@@ -9,7 +9,7 @@ Three checks guard every request, because save and export can write files:
   cookie holding a second secret, so another site cannot borrow the player's session. The
   cookie is named after the token, because browsers share cookies across ports: with one name,
   a second ``wid`` would replace the first one's cookie and lock its page out;
-- actions must carry the ``HX-Request`` header that ``sheet.js`` adds. Browsers only let another
+- actions must carry the ``X-Wid-Page`` header that ``sheet.js`` adds. Browsers only let another
   origin add a custom header after a CORS check, which this app never grants. That matters
   because SameSite treats every ``localhost`` port as the same site, so the cookie alone would
   not stop a page served by some other local program.
@@ -127,7 +127,7 @@ class TokenGate:
             return self.open_address(offered, signed_in, str(URL(path=rest.path, query=rest.query)))
         if not signed_in:
             return self.refused()
-        if request.method != "GET" and request.headers.get("HX-Request") != "true":
+        if request.method != "GET" and request.headers.get("X-Wid-Page") != "true":
             return PlainTextResponse("Actions only come from the wid page.", 403)
         return await call_next(request)
 

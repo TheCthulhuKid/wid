@@ -1,5 +1,14 @@
 {#- The GM's page: one form like the sheet, with the scene on the left and the activations on
     the right. The session block, the history and the question dialog are the sheet's. -#}
+{% macro pick(label, name, options, chosen, changes=none, none_label="") %}
+<label class="field narrow">{{ label }}
+  <select name="{{ name }}"
+          {%- if changes is not none %} data-action="change-scenario-danger" data-index="{{ changes }}"{% endif %}>
+    {% if none_label %}<option value="" {% if chosen is none %}selected{% endif %}>{{ none_label }}</option>{% endif %}
+    {% for option in options %}<option value="{{ option }}" {% if option == chosen %}selected{% endif %}>{{ option.label }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro -%}
 <form id="sheet" class="sheet" method="post" action="/actions/update" autocomplete="off"
       data-kit="{{ kit.genre }}"
       {%- if game.has_unsaved_state() %} data-unsaved{% endif %}>
@@ -34,23 +43,9 @@
         <label class="field grow">Name
           <input name="new-danger-name" placeholder="Optional">
         </label>
-        <label class="field narrow">Class
-          <select name="danger-class">
-            {% for kind in classes %}<option value="{{ kind }}" {% if kind == default_class %}selected{% endif %}>{{ kind.label }}</option>{% endfor %}
-          </select>
-        </label>
-        <label class="field narrow">Difficulty
-          <select name="difficulty">
-            {% for difficulty in difficulties %}<option value="{{ difficulty }}" {% if difficulty == default_difficulty %}selected{% endif %}>{{ difficulty.label }}</option>{% endfor %}
-          </select>
-        </label>
-        {% if kit.has_standing %}
-        <label class="field narrow">Standing
-          <select name="standing">
-            {% for standing in standings %}<option value="{{ standing }}" {% if standing == default_standing %}selected{% endif %}>{{ standing.label }}</option>{% endfor %}
-          </select>
-        </label>
-        {% endif %}
+        {{ pick("Class", "danger-class", classes, default_class) }}
+        {{ pick("Difficulty", "difficulty", difficulties, default_difficulty) }}
+        {% if kit.has_standing %}{{ pick("Standing", "standing", standings, default_standing) }}{% endif %}
         <button class="primary" formaction="/actions/add-danger" {% if scene_full %}disabled{% endif %}>Add Danger</button>
       </div>
 
@@ -200,23 +195,11 @@
           <button formaction="/actions/remove-scenario-danger" name="index" value="{{ index }}">Remove</button>
         </div>
         <div class="row">
-          <label class="field narrow">Class
-            <select name="scenario-kind-{{ index }}-class" data-action="change-scenario-danger" data-index="{{ index }}">
-              {% for kind in classes %}<option value="{{ kind }}" {% if kind == danger.danger_class %}selected{% endif %}>{{ kind.label }}</option>{% endfor %}
-            </select>
-          </label>
-          <label class="field narrow">Difficulty
-            <select name="scenario-kind-{{ index }}-difficulty" data-action="change-scenario-danger" data-index="{{ index }}">
-              {% for difficulty in difficulties %}<option value="{{ difficulty }}" {% if difficulty == danger.difficulty %}selected{% endif %}>{{ difficulty.label }}</option>{% endfor %}
-            </select>
-          </label>
+          {% set name = "scenario-kind-%d-" % index %}
+          {{ pick("Class", name ~ "class", classes, danger.danger_class, index) }}
+          {{ pick("Difficulty", name ~ "difficulty", difficulties, danger.difficulty, index) }}
           {% if kit.has_standing %}
-          <label class="field narrow">Standing
-            <select name="scenario-kind-{{ index }}-standing" data-action="change-scenario-danger" data-index="{{ index }}">
-              <option value="" {% if danger.standing is none %}selected{% endif %}>No standing</option>
-              {% for standing in standings %}<option value="{{ standing }}" {% if standing == danger.standing %}selected{% endif %}>{{ standing.label }}</option>{% endfor %}
-            </select>
-          </label>
+          {{ pick("Standing", name ~ "standing", standings, danger.standing, index, "No standing") }}
           {% endif %}
         </div>
         <label class="field">Description<textarea name="{{ field(('danger', danger.id, 'description')) }}" rows="2">{{ danger.description }}</textarea></label>
@@ -228,22 +211,10 @@
         <label class="field grow">Name
           <input name="new-scenario-danger-name" placeholder="Optional">
         </label>
-        <label class="field narrow">Class
-          <select name="new-scenario-danger-class">
-            {% for kind in classes %}<option value="{{ kind }}">{{ kind.label }}</option>{% endfor %}
-          </select>
-        </label>
-        <label class="field narrow">Difficulty
-          <select name="new-scenario-danger-difficulty">
-            {% for difficulty in difficulties %}<option value="{{ difficulty }}" {% if difficulty == default_difficulty %}selected{% endif %}>{{ difficulty.label }}</option>{% endfor %}
-          </select>
-        </label>
+        {{ pick("Class", "new-scenario-danger-class", classes, default_class) }}
+        {{ pick("Difficulty", "new-scenario-danger-difficulty", difficulties, default_difficulty) }}
         {% if kit.has_standing %}
-        <label class="field narrow">Standing
-          <select name="new-scenario-danger-standing">
-            {% for standing in standings %}<option value="{{ standing }}" {% if standing == default_standing %}selected{% endif %}>{{ standing.label }}</option>{% endfor %}
-          </select>
-        </label>
+        {{ pick("Standing", "new-scenario-danger-standing", standings, default_standing) }}
         {% endif %}
       </div>
       <div class="row">

@@ -14,7 +14,7 @@ from wid.ui.dialogs import Question
 from wid.web.app import create_app
 
 # The header the browser page sends with every action (see wid/web/app.py).
-PAGE = {"HX-Request": "true"}
+PAGE = {"X-Wid-Page": "true"}
 
 
 def read_saved(path) -> SavedSession:

@@ -1,5 +1,5 @@
 // Posts the sheet to the action its button names and swaps the reply in. wid/web/app.py refuses
-// actions without the HX-Request header, which pages from other sites cannot add.
+// actions without the X-Wid-Page header, which pages from other sites cannot add.
 
 const sheet = () => document.getElementById("sheet");
 
@@ -24,7 +24,7 @@ async function send(url, data) {
   try {
     response = await fetch(url, {
       method: "POST",
-      headers: { "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "X-Wid-Page": "true", "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(data),
     });
     text = await response.text();
@@ -158,7 +158,7 @@ async function keepTyped() {
   try {
     const response = await fetch("/typed", {
       method: "POST",
-      headers: { "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "X-Wid-Page": "true", "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(new FormData(sheet())),
     });
     const text = await response.text();

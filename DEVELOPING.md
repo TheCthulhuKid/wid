@@ -202,7 +202,7 @@ request reaches its own game with both pages open in two tabs. The band links to
 (`other_page`); `sheet.js` sends what was typed before following it and skips the leave warning,
 as the game stays in wid. Each page offers its recovery copy on its first load only. Every web
 request must come from `127.0.0.1` or `localhost`, carry the cookie set when the per-launch
-address is first opened (the address works once), and, for actions, the `HX-Request` header
+address is first opened (the address works once), and, for actions, the `X-Wid-Page` header
 that `sheet.js` adds (see `wid/web/app.py` for why each check is needed). The cookie is named
 after the launch token, so two wid games can run at once in one browser. Every reply
 sends a Content-Security-Policy that lets the page run only scripts from `/static`, so the
