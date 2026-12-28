@@ -328,7 +328,8 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
             text = self.recovery_path.read_text(encoding="utf-8")
             recovery = Recovery.read(text)
             if not isinstance(recovery.game, self.save_model):
-                raise ValueError("The recovery copy holds the other role's game.")
+                refusal = "The recovery copy holds the other role's game."
+                raise ValueError(refusal)  # noqa: TRY004 a refusal for the player, like the others
         self.take_over(recovery.game)
         self.name, self.path = recovery.name, recovery.path
         self.saved_snapshot = None

@@ -87,8 +87,7 @@ class ScenarioDraft:
 def read_sheets(text: str) -> tuple[Scenario, ...]:
     """The scenarios in a sheet, in the file's order; text before the first title is skipped."""
     drafts: list[ScenarioDraft] = []
-    for line in text.splitlines():
-        line = line.rstrip()
+    for line in map(str.rstrip, text.splitlines()):
         if line.startswith("# "):
             drafts.append(ScenarioDraft(line[2:].strip()))
         elif drafts and not RULE.match(line):

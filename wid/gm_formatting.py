@@ -27,9 +27,7 @@ SCENARIO_LIST_LABELS = {
     ScenarioList.OBSTACLES: "Obstacles",
 }
 # What **Roll on** offers: the four lists, then the incitement table.
-ROLL_ON_LABELS: dict[RollOn, str] = {kind: label for kind, label in SCENARIO_LIST_LABELS.items()} | {
-    Slot.INCITEMENT: "Incitement"
-}
+ROLL_ON_LABELS: dict[RollOn, str] = dict(SCENARIO_LIST_LABELS) | {Slot.INCITEMENT: "Incitement"}
 INCITEMENT_ROLLS = ("1–2", "3–4", "5–6")
 LOADOUT_COLUMNS = ("Die", "Ability", "Target", "Attribute")
 CLASS_REFERENCE_COLUMNS = ("Class", "Die 4", "Die 5")

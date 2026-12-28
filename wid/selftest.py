@@ -97,7 +97,8 @@ async def http_get(port: int, target: str, cookie: str = "") -> str:
 
 def set_cookie(response: str, name: str) -> str:
     """The ``name=value`` pair a raw HTTP response sets for cookie ``name``."""
-    match = re.search(rf"^set-cookie: ({re.escape(name)}=[^;\r\n]*)", response, re.I | re.M)
+    pattern = rf"^set-cookie: ({re.escape(name)}=[^;\r\n]*)"
+    match = re.search(pattern, response, re.IGNORECASE | re.MULTILINE)
     if match is None:
         raise AssertionError("the address with the token set no cookie")
     return match.group(1)

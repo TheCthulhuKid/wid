@@ -10,13 +10,16 @@ def package_version() -> str:
         return "unknown"
 
 
+PORT_MAX = 65535
+
+
 def port_number(text: str) -> int:
-    refusal = argparse.ArgumentTypeError(f"{text!r} is not a port (use 0 to 65535)")
+    refusal = argparse.ArgumentTypeError(f"{text!r} is not a port (use 0 to {PORT_MAX})")
     try:
         port = int(text)
     except ValueError:
         raise refusal from None
-    if not 0 <= port <= 65535:
+    if not 0 <= port <= PORT_MAX:
         raise refusal
     return port
 

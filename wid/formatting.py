@@ -168,7 +168,7 @@ def manifestation_note(attributes: tuple[str, ...], manifestations: int) -> str:
 
 def resources_reminder(result: RollResult) -> str:
     """For kits with Resources, a reminder that hits beyond the first can buy Resources."""
-    if not PROFILES[result.request.profile_id].has_resources or result.totals.hits < 2:
+    if not PROFILES[result.request.profile_id].has_resources or result.totals.hits <= 1:
         return ""
     return "Extra hits can be spent to gain Resources."
 
