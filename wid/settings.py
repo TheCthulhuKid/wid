@@ -55,7 +55,7 @@ def recovery_path() -> Path | None:
 
 
 def gm_recovery_path() -> Path | None:
-    """The GM mode's own copy, so a GM and a player on one computer never overwrite each other's."""
+    """The GM's own copy, so a GM and a player on one computer never overwrite each other's."""
     return recovery_file("gm-recovery.json")
 
 

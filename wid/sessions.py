@@ -292,7 +292,7 @@ class GmSave(SaveFile):
 
 
 class SaveHeader(BaseModel):
-    """Only the field that says which mode wrote a save file."""
+    """Only the field that says which role wrote a save file."""
 
     model_config = ConfigDict(extra="ignore")
 

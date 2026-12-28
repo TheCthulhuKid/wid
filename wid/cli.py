@@ -62,7 +62,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(run_self_test())
     from wid.sessions import Role, file_role
 
-    # A save opens in the mode it was saved in; --gm on a player's file is refused on screen.
+    # A save opens in the role it was saved in; --gm on a player's file is refused on screen.
     gm = arguments.gm or (arguments.session is not None and file_role(arguments.session) == Role.GM)
     if arguments.web:
         from wid.web.server import serve

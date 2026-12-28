@@ -104,7 +104,7 @@ def set_cookie(response: str, name: str) -> str:
 
 
 async def served_page(game: BaseGame) -> str:
-    """Serve ``game`` for real, as ``wid --web`` does, and return its page.
+    """Serve ``game`` for real, as ``wid`` does, and return its page.
 
     In a frozen release this proves uvicorn's by-name imports and the page's templates and
     static files were bundled.

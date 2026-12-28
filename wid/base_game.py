@@ -1,4 +1,4 @@
-"""What every mode shares: the history, the session name, notes and file path, Undo, saving,
+"""What both roles share: the history, the session name, notes and file path, Undo, saving,
 loading, exporting and the recovery copy.
 
 Each action returns the feedback to show (empty when there is nothing to say), and a refused
@@ -69,7 +69,7 @@ class Before[State](NamedTuple):
 
 
 class BaseGame[State: BaseModel, Save: SaveFile](ABC):
-    """What every mode shares. A mode supplies its state (``state``, the names typed into it,
+    """What both roles share. A role supplies its state (``state``, the names typed into it,
     ``restore``), what a save keeps (``snapshot``, ``saved_session``, ``parse_save``,
     ``take_over``) and the sheet an export lists."""
 
@@ -95,7 +95,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     @property
     @abstractmethod
     def save_model(self) -> type[Save]:
-        """The kind of save this mode writes and reads."""
+        """The kind of save this role writes and reads."""
 
     @property
     @abstractmethod
@@ -130,7 +130,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
         return ()
 
     def restore_options(self, options: Any) -> None:
-        """Put back what ``options`` kept; nothing, unless the mode has options."""
+        """Put back what ``options`` kept; nothing, unless the role has options."""
 
     @abstractmethod
     def saved_session(self, name: str) -> Save:
@@ -138,14 +138,14 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
 
     @abstractmethod
     def parse_save(self, text: str) -> Save:
-        """A save of this mode from its JSON; a ``ValueError`` says why one cannot be read."""
+        """A save of this role from its JSON; a ``ValueError`` says why one cannot be read."""
 
     @abstractmethod
     def sheet_lines(self) -> list[str]:
         """The state as short lines for an export's sheet section."""
 
     def export_character(self) -> CharacterDetails | None:
-        """The character an export names under the title, when the mode has one."""
+        """The character an export names under the title, when the role has one."""
         return None
 
     def record(self, entry: HistoryEntry) -> None:
@@ -241,7 +241,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     def undoable(self, change: str, *, options: bool = False) -> Iterator[None]:
         """Run a change to the state so Undo can take it back; a refused change adds nothing.
 
-        ``options`` keeps the mode's options too, for a change that resets them.
+        ``options`` keeps the role's options too, for a change that resets them.
         """
         state = self.state.model_copy(deep=True)
         kept = self.options() if options else None

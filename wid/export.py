@@ -1,4 +1,4 @@
-"""Plain-text exports of a game's history. No Textual, so it is easy to test."""
+"""Plain-text exports of a game's history."""
 
 from collections.abc import Sequence
 from itertools import groupby

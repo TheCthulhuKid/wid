@@ -502,7 +502,7 @@ class RollSession(BaseModel):
     power_names: tuple[str, str] = ("", "")
     # Heckboy only: the Second Wind can be used once.
     second_wind_used: bool = False
-    # Ball Season only; it sets the GM's target numbers, so it never changes a roll here.
+    # Ball Season only. It never changes the dice: a test against another tier costs extra hits to pass.
     standing: StandingDot = STANDING_START
     # This Isn't Happening only: the pool starts at the Charity rank when the game starts.
     resources: Annotated[int, Field(strict=True, ge=RESOURCES_MIN, le=RESOURCES_MAX)] | None = None
