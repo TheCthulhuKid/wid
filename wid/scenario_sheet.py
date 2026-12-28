@@ -10,8 +10,9 @@ typed line that would read as one of these is written after a ``\\``, which the 
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Literal
 
-from wid.dangers import DangerClass, Difficulty, renamed
+from wid.dangers import DangerClass, Difficulty, current_name
 from wid.formatting import one_line
 from wid.gm_formatting import INCITEMENT_ROLLS, SCENARIO_LIST_LABELS, danger_kind, loadout_rows
 from wid.profiles import Genre
@@ -23,11 +24,11 @@ from wid.scenario import (
     Scenario,
     ScenarioDanger,
     ScenarioList,
+    Slot,
 )
 
 TEXT_LABELS = {"pitch": "Pitch", "cast": "Cast", "themes": "Themes"}
 LISTS = {label.lower(): kind for kind, label in SCENARIO_LIST_LABELS.items()}
-INCITEMENT = "incitement"
 
 AUTHOR = re.compile(r"^\*By (.+)\*$")
 TEXT_LABEL = re.compile(r"^\*\*([^*]+):\*\*\s*(.*)$")
@@ -42,7 +43,7 @@ ESCAPE = "\\"
 
 # Where the next plain line goes: a text field's lines, a list's entries, the incitement
 # table, or nowhere, in a section wid does not keep (Tasks).
-type Target = list[str] | ScenarioList | str | None
+type Target = list[str] | ScenarioList | Literal[Slot.INCITEMENT] | None
 
 
 class ChooseScenario(Exception):
@@ -160,7 +161,7 @@ def read_text_label(draft: ScenarioDraft, match: re.Match[str]) -> bool:
 
 def read_list_label(draft: ScenarioDraft, match: re.Match[str]) -> bool:
     label = match.group(1).strip().lower()
-    draft.target = LISTS.get(label) or (INCITEMENT if label == INCITEMENT else None)
+    draft.target = LISTS.get(label) or (Slot.INCITEMENT if label == Slot.INCITEMENT else None)
     if isinstance(draft.target, ScenarioList):
         draft.lists.setdefault(draft.target, [])
     draft.found = draft.found or draft.target is not None
@@ -181,7 +182,7 @@ def read_row(draft: ScenarioDraft, match: re.Match[str]) -> bool:
     first, _, rest = match.group(1).strip("|").partition("|")
     if first.strip().lower() == "d6" or not first.strip("-: "):
         return True
-    if draft.target == INCITEMENT:
+    if draft.target == Slot.INCITEMENT:
         draft.incitement.append(rest.strip())
     elif draft.danger is not None:
         draft.danger.abilities.append(rest.partition("|")[0].strip())
@@ -256,7 +257,7 @@ def built_danger(draft: DangerDraft, danger_id: int, where: str) -> ScenarioDang
 def known[E: StrEnum](kind: type[E], word: str, where: str, what: str) -> E:
     """The choice ``word`` names, in any case; a sheet's Competent is now Heavy."""
     try:
-        return kind(renamed(word.lower()))
+        return kind(current_name(word.lower()))
     except ValueError:
         raise ValueError(f'{where}: wid knows no {what} "{word}".') from None
 

@@ -10,7 +10,7 @@ import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from random import Random
-from typing import Any
+from typing import Any, NamedTuple
 
 import uvicorn
 from textual.pilot import Pilot
@@ -176,9 +176,15 @@ SUITES: tuple[tuple[type[BaseApp[Any]], tuple[tuple[str, Check[Any]], ...]], ...
 )
 
 
-async def run_checks(folder: Path) -> list[tuple[str, str | None]]:
-    """Run every suite's checks in one headless app each; a result is (name, error or None)."""
-    results: list[tuple[str, str | None]] = []
+class Checked(NamedTuple):
+    name: str
+    # None when the check passed.
+    error: str | None = None
+
+
+async def run_checks(folder: Path) -> list[Checked]:
+    """Run every suite's checks in one headless app each."""
+    results: list[Checked] = []
     for app_class, checks in SUITES:
         app = app_class(rng=Random(1), settings_path=folder / "settings.json")
         async with app.run_test(size=(100, 40)) as pilot:
@@ -187,9 +193,9 @@ async def run_checks(folder: Path) -> list[tuple[str, str | None]]:
                 try:
                     await check(app, pilot, folder)
                 except Exception as error:
-                    results.append((name, f"{type(error).__name__}: {error}"))
+                    results.append(Checked(name, f"{type(error).__name__}: {error}"))
                 else:
-                    results.append((name, None))
+                    results.append(Checked(name))
     return results
 
 

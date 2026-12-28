@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from wid.dangers import Scene, renamed
+from wid.dangers import Scene, current_name
 from wid.history import HistoryEntry
 from wid.profiles import CULTURE, MUSCLE, PROFILES, SCIENCE, Feature, Genre
 from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSession
@@ -81,7 +81,7 @@ def upgrade_dangers(data: SaveData) -> SaveData:
     """
     scene = data["scene"]
     dangers = [
-        {**danger, "id": index, "difficulty": renamed(danger["difficulty"])}
+        {**danger, "id": index, "difficulty": current_name(danger["difficulty"])}
         for index, danger in enumerate(scene["dangers"])
     ]
     return {**data, "scene": {**scene, "dangers": dangers, "next_id": len(dangers)}}

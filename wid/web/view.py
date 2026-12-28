@@ -248,7 +248,7 @@ def result_context(session: RollSession) -> dict[str, object]:
         "reminder": resources_reminder(result),
         "result_text": result_text(result),
         # The totals, each with its outcome for colour; the browser spaces them out instead of "|".
-        "totals": [(text, outcome) for text, outcome in summary_parts(result) if outcome],
+        "totals": [part for part in summary_parts(result) if part.outcome],
         "extra_hits": extra_hits_text(result.request.extra_hits),
     }
 

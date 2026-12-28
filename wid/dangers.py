@@ -99,8 +99,9 @@ class Difficulty(Word):
         return list(Difficulty).index(self)
 
 
-def renamed(difficulty: str) -> str:
-    return "heavy" if difficulty == "competent" else difficulty
+def current_name(difficulty: str) -> str:
+    """What a difficulty is called now: the game's creator renamed competent to heavy."""
+    return Difficulty.HEAVY.value if difficulty == "competent" else difficulty
 
 
 DIFFICULTY_RULES = {

@@ -1,7 +1,7 @@
 """Plain-text renderings of the game, shared by every front end and the history log."""
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from wid.dangers import Difficulty
 from wid.profiles import PROFILES
@@ -33,12 +33,16 @@ BONUS_LABELS = {
     BonusKind.CRAFTED_ITEM: "Crafted Item",
 }
 
-# A piece of text and the outcome it should be coloured as, if any.
-Part = tuple[str, Outcome | None]
+
+class Part(NamedTuple):
+    """A piece of text and the outcome it should be coloured as, if any."""
+
+    text: str
+    outcome: Outcome | None = None
 
 
 def _plain(parts: list[Part]) -> str:
-    return "".join(text for text, _ in parts)
+    return "".join(part.text for part in parts)
 
 
 def describe_dice(result: RollResult) -> str:
@@ -57,8 +61,8 @@ def dice_parts(result: RollResult) -> list[list[Part]]:
         outcome = die.classify(result.request)
         lines.append(
             [
-                (f"{index + 1}: {die.raw}+{die.bonus}={die.effective} ", None),
-                (outcome.value, outcome),
+                Part(f"{index + 1}: {die.raw}+{die.bonus}={die.effective} "),
+                Part(outcome.value, outcome),
             ]
         )
     return lines
@@ -66,18 +70,18 @@ def dice_parts(result: RollResult) -> list[list[Part]]:
 
 def summary_parts(result: RollResult) -> list[Part]:
     totals = result.totals
-    parts: list[Part] = [
-        (
-            f"Hits: {totals.hits} (dice {totals.dice_hits}, expertise {totals.expertise_hits})",
-            Outcome.HIT,
+    bar = Part(" | ")
+    parts = [
+        Part(
+            f"Hits: {totals.hits} (dice {totals.dice_hits}, expertise {totals.expertise_hits})", Outcome.HIT
         ),
-        (" | ", None),
-        (f"Misses: {totals.misses}", Outcome.MISS),
-        (" | ", None),
-        (f"Fumbles: {totals.fumbles}", Outcome.FUMBLE),
+        bar,
+        Part(f"Misses: {totals.misses}", Outcome.MISS),
+        bar,
+        Part(f"Fumbles: {totals.fumbles}", Outcome.FUMBLE),
     ]
     if extra := extra_hits_text(result.request.extra_hits):
-        parts += [(" | ", None), (extra, None)]
+        parts += [bar, Part(extra)]
     return parts
 
 
