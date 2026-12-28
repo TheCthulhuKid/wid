@@ -553,10 +553,10 @@ class RollSession(BaseModel):
         self.standing = standing
         return standing
 
-    def _current_test(self) -> RollResult:
+    def _current_test(self, doing: str = "applying bonuses") -> RollResult:
         previous = self.current_result
         if previous is None or previous.request.profile_id != self.profile_id:
-            raise ValueError("Roll a test for the current genre kit before applying bonuses.")
+            raise ValueError(f"Roll a test for the current genre kit before {doing}.")
         return previous
 
     def _named_bonus_result(self, kind: BonusKind) -> RollResult:
@@ -845,7 +845,10 @@ class RollSession(BaseModel):
         return piece
 
     def roll(self, request: RollRequest, *, rng: Random) -> RollResult:
-        self.validate_roll_request(request)
+        self.validate_next_request(request)
+        # Not part of the check above, as a saved draft may still hold a power after Defeat.
+        if request.power != PowerMode.NONE and self.strain.defeated:
+            raise ValueError("Defeat is already marked, so no power can be used.")
         candidate = RollResult(
             request=request,
             dice=tuple(DieResult(raw=roll_d6(rng)) for _ in range(request.pool_size)),
@@ -856,27 +859,27 @@ class RollSession(BaseModel):
         if request.resource_die:
             self.resource_die = False
         self.total_strain += candidate.strain_delta
-        self.current_result = candidate
-        return candidate
+        return self._replace_result(candidate)
 
-    def validate_roll_request(self, request: RollRequest) -> None:
+    def validate_request(self, request: RollRequest) -> None:
+        """Refuse a request for another kit or rank. A result's request must pass this too."""
         if request.profile_id != self.profile_id:
             raise ValueError("Request must match the session profile.")
         if request.attribute_rank != self.attribute_rank(request.attribute):
             raise ValueError("Tested rank must match the assigned attribute value.")
+
+    def validate_next_request(self, request: RollRequest) -> None:
+        """Refuse a request the next test cannot use. A saved draft must pass this too."""
+        self.validate_request(request)
         if request.resource_die and not self.resource_die:
             raise ValueError("No Resources die is waiting; spend a full pool first.")
         if request.manifestations != len(self.manifestations):
             raise ValueError("Tested manifestations must match the character's.")
-        if request.power != PowerMode.NONE and self.strain.defeated:
-            raise ValueError("Defeat is already marked, so no power can be used.")
 
     def reroll(self, indices: set[int], *, rng: Random) -> RollResult:
         indices = INDICES.validate_python(indices)
-        previous = self.current_result
         self._require(Feature.CORRUPTION)
-        if previous is None or previous.request.profile_id != self.profile_id:
-            raise ValueError("Roll an Oldheart test before rerolling.")
+        previous = self._current_test("rerolling")
         if not indices or any(index >= len(previous.dice) for index in indices):
             raise ValueError("Select at least one valid die from the current test.")
         # A rerolled die keeps an item's +1.
@@ -892,5 +895,4 @@ class RollSession(BaseModel):
             applied_tech=previous.applied_tech,
             manifestation_check=self.add_corruption(len(indices), rng=rng),
         )
-        self.current_result = candidate
-        return candidate
+        return self._replace_result(candidate)

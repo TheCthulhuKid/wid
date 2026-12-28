@@ -188,8 +188,7 @@ class SavedSession(SaveFile):
     def validate_state(self) -> Self:
         if self.session.attributes is None:
             raise ValueError("Start the game before saving a session.")
-        self.validate_request(self.draft)
-        self.validate_draft()
+        self.session.validate_next_request(self.draft)
         self.validate_result()
         self.validate_features()
         self.validate_tech()
@@ -198,18 +197,12 @@ class SavedSession(SaveFile):
         self.validate_reroll_indices()
         return self
 
-    def validate_request(self, request: RollRequest) -> None:
-        if request.profile_id != self.session.profile_id:
-            raise ValueError("Saved request must match the session genre.")
-        if request.attribute_rank != self.session.attribute_rank(request.attribute):
-            raise ValueError("Saved request must use the assigned attribute rank.")
-
     def validate_result(self) -> None:
         session = self.session
         result = session.current_result
         if result is None:
             return
-        self.validate_request(result.request)
+        session.validate_request(result.request)
         if result.strain_delta != result.request.power.cost:
             raise ValueError("Result strain must match its power.")
         if result.strain_delta > session.total_strain:
@@ -218,12 +211,6 @@ class SavedSession(SaveFile):
             raise ValueError("Result Corruption exceeds session total.")
         if result.corruption_delta > len(result.dice):
             raise ValueError("Invalid reroll Corruption cost.")
-
-    def validate_draft(self) -> None:
-        if self.draft.manifestations != len(self.session.manifestations):
-            raise ValueError("Draft manifestations must match the character's.")
-        if self.draft.resource_die and not self.session.resource_die:
-            raise ValueError("Draft Resources die requires a waiting die.")
 
     def validate_features(self) -> None:
         """Refuse a session holding something its kit lacks, such as Tech in Core WiD."""
