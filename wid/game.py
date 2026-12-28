@@ -11,6 +11,7 @@ from wid.formatting import (
     BONUS_LABELS,
     CORRUPTION_AMOUNTS,
     check_summary,
+    counted,
     recovery_notice,
     resources_gained,
     resources_notice,
@@ -286,7 +287,8 @@ class Game(BaseGame[RollSession, SavedSession]):
     def start_scenario(self) -> str:
         with self.undoable("new scenario"):
             tech = self.session.start_scenario()
-        return self.notice(f"New scenario: {len(tech.pieces)} empty Tech slot(s).")
+        slots = counted(len(tech.pieces), "empty Tech slot", "empty Tech slots")
+        return self.notice(f"New scenario: {slots}.")
 
     def sacrifice_tech(self, index: int) -> str:
         with self.undoable("sacrifice"):

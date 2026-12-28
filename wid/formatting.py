@@ -521,7 +521,8 @@ def revelations_line(scene: Scene) -> str:
 def task_strain_line(complexity: Complexity, pc_count: int, mismatched: int = 0) -> str:
     """A task's history line. In Ball Season each ``mismatched`` PC adds 1 strain."""
     base = complexity.strain_total(pc_count)
-    text = f"{complexity.label} task: {base + mismatched} strain for {pc_count} PCs to share"
+    pcs = counted(pc_count, "PC", "PCs")
+    text = f"{complexity.label} task: {base + mismatched} strain for {pcs} to share"
     if mismatched:
         text += f" ({base}, +{mismatched} for the PCs of another standing)"
     return f"{text}."
