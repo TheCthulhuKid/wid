@@ -128,16 +128,14 @@ def costs_line(
 ) -> str:
     """The test's strain, Corruption and Tech left. A bonus on a paid test isn't ``charged``."""
     profile = PROFILES[result.request.profile_id]
-    parts = []
-    if profile.has_powers:
-        strain = result.strain_delta if charged else 0
-        parts.append(f"Strain: +{strain} (session {total_strain})")
-    if profile.has_corruption:
-        corruption = result.corruption_delta if charged else 0
-        parts.append(f"Corruption: +{corruption} (session {total_corruption})")
-    if tech_pieces is not None:
-        parts.append(f"Tech remaining: {tech_strengths(tech_pieces)}")
-    return " | ".join(parts)
+    strain = result.strain_delta if charged else 0
+    corruption = result.corruption_delta if charged else 0
+    parts = (
+        f"Strain: +{strain} (session {total_strain})" if profile.has_powers else "",
+        f"Corruption: +{corruption} (session {total_corruption})" if profile.has_corruption else "",
+        f"Tech remaining: {tech_strengths(tech_pieces)}" if tech_pieces is not None else "",
+    )
+    return " | ".join(part for part in parts if part)
 
 
 def roll_line(result: RollResult) -> str:

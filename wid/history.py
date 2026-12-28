@@ -56,27 +56,26 @@ class HistoryEntry(FrozenModel):
         if result is None:
             return self.notice
         request = result.request
-        text = f"{self.action}: {roll_line(result)}\n"
-        if request.expertise and self.expertise_name.strip():
-            text += f"Expertise name: {self.expertise_name}\n"
-        if request.resource_die:
-            text += "Resources die: +1d6\n"
-        if request.manifestation_dice:
-            text += f"Manifestations: {request.manifestation_dice:+d}d6\n"
-        text += f"{describe_dice(result)}\n{summarize(result)}"
-        costs = costs_line(
-            result,
-            total_strain=self.total_strain,
-            total_corruption=self.total_corruption,
-            tech_pieces=self.tech_pieces,
-            charged=self.charged,
-        )
-        if costs:
-            text += f"\n{costs}"
+        named = request.expertise and self.expertise_name.strip()
         # Bonuses copy the result they change, check included, but only the reroll made it.
-        if self.charged and result.manifestation_check is not None:
-            text += f"\n{check_summary(result.manifestation_check)}"
-        return text
+        check = result.manifestation_check if self.charged else None
+        lines = (
+            f"{self.action}: {roll_line(result)}",
+            f"Expertise name: {self.expertise_name}" if named else "",
+            "Resources die: +1d6" if request.resource_die else "",
+            f"Manifestations: {request.manifestation_dice:+d}d6" if request.manifestation_dice else "",
+            describe_dice(result),
+            summarize(result),
+            costs_line(
+                result,
+                total_strain=self.total_strain,
+                total_corruption=self.total_corruption,
+                tech_pieces=self.tech_pieces,
+                charged=self.charged,
+            ),
+            check_summary(check) if check is not None else "",
+        )
+        return "\n".join(line for line in lines if line)
 
 
 def history_statistics(entries: Sequence[HistoryEntry]) -> str:

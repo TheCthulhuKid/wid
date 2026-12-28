@@ -166,16 +166,15 @@ class GmGame(BaseGame[GmState, GmSave]):
         An empty scenario or scene has no line.
         """
         scene = self.scene
-        lines = [f"Kit: {self.profile.name}"]
-        if not self.scenario.empty:
-            lines.append(scenario_line(self.scenario))
-        lines.append(f"PCs: {scene.pc_count}")
-        lines += [danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)]
-        if scene.dangers:
-            lines.append(scene_summary(scene))
-        if self.profile.has_revelations:
-            lines.append(revelations_line(scene))
-        return lines
+        lines = (
+            f"Kit: {self.profile.name}",
+            "" if self.scenario.empty else scenario_line(self.scenario),
+            f"PCs: {scene.pc_count}",
+            *(danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)),
+            scene_summary(scene) if scene.dangers else "",
+            revelations_line(scene) if self.profile.has_revelations else "",
+        )
+        return [line for line in lines if line]
 
     def set_pc_count(self, pc_count: int) -> str:
         if pc_count == self.scene.pc_count:
