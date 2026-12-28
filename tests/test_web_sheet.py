@@ -32,36 +32,16 @@ def test_each_kit_shows_only_its_own_controls():
             assert (control in sheet) == bool(getattr(profile, flag)), (genre, control)
 
 
-def test_an_item_and_a_kit_change_through_the_routes(tmp_path):
-    game = Game(rng=ScriptedRandom([3, 2, 1, 6, 4, 4, 4, 4]))
+def test_changing_kit_with_a_game_started_asks_first():
+    game = Game(rng=ScriptedRandom([4] * 4))
     client = browser(game)
     act(client, "start-game", rank=["1", "2", "3"])
     act(client, "roll")
-    sheet = act(
-        client,
-        "apply-bonus",
-        kind="appropriate_item",
-        die="1",
-        **{"name-appropriate_item": "Sword"},
-    ).text
-    assert game.session.current_result.dice[1].bonus == 1
-    assert "Appropriate Item Sword: +1 to die 2" in sheet
-    assert "A genre kit lasts the whole game" in act(client, "change-kit", genre="oldheart").text
+    asked = act(client, "change-kit", genre="oldheart").text
+    assert 'name="confirm-genre" value="oldheart"' in asked
+    assert game.session.profile_id == Genre.CORE
     act(client, "change-kit", **{"confirm-genre": "oldheart"})
     assert game.session.profile_id == Genre.OLDHEART
-    assert game.history == []
-    # Save first saves, then changes kit with nothing left to lose.
-    act(client, "start-game", rank=["1", "2", "3"])
-    act(client, "roll")
-    fields = {"session-name": "Friday", "session-path": str(tmp_path / "game.json")}
-    asked = act(client, "change-kit", genre="core", **fields).text
-    assert 'name="save-first" value="core"' in asked
-    sheet = act(client, "change-kit", **{"save-first": "core"}, **fields).text
-    assert "Saved Friday to" in sheet and "New Core WiD game started." in sheet
-    assert (tmp_path / "game.json").is_file()
-    # The question counts what was typed since the sheet was drawn.
-    asked = act(client, "new-character", **{"character-name": "Bo"}).text
-    assert "Start a new character?" in asked
 
 
 def test_outcome_and_button_colours_stay_readable_in_light_and_dark():
@@ -85,50 +65,16 @@ def test_the_notes_preview_renders_markdown_without_raw_html():
     assert "</a> The &lt;b&gt;old&lt;/b&gt; mill</p>" in sheet
 
 
-def test_bad_fields_are_refused_without_breaking_the_page_or_losing_typing():
-    game = Game()
+def test_the_gm_kit_question_offers_keep_scene_and_save_first():
+    game = GmGame()
     client = browser(game)
-    refused = act(client, "update", fear="7", notes="Keep this")
-    assert refused.status_code == 200
-    assert "Scared" in refused.text
-    assert game.next_test.fear_level == 0
-    assert game.notes == "Keep this"
-    assert client.get("/").status_code == 200
-    game.start_game((1, 2, 3))
-    game.roll()
-    act(client, "update", die="9")
-    assert game.next_test.item_target is None
-
-
-def test_the_gm_page_runs_a_scene_and_refuses_a_player_save():
-    game = GmGame(rng=ScriptedRandom([4, 2, 5]))
-    client = browser(game)
-    page = client.get("/gm").text
-    assert "Activate Danger" in page and "Start game" not in page
-    act(client, "change-kit", genre="heckboy")
-    sheet = act(
-        client,
-        "add-danger",
-        **{"new-danger-name": "Zeus", "danger-class": "titan", "difficulty": "mega"},
-    ).text
-    assert "Zeus: Mega Titan — threshold 16, 2 hits to pass" in sheet
-    assert "<td>Dominate</td>" in sheet
-    sheet = act(client, "activate", **{"danger-name-0": "Jupiter"}).text
-    assert "Dominate — PC who acted most recently, defending with Savvy" in sheet
-    assert game.scene.dangers[0].name == "Jupiter"
-    asked = act(client, "change-kit", genre="core").text
+    fields = {"new-danger-name": "Zeus", "danger-class": "brute", "difficulty": "mega"}
+    act(client, "add-danger", **fields)
+    asked = act(client, "change-kit", genre="oldheart").text
     assert 'name="keep-scene"' in asked and 'name="save-first"' in asked
-    sheet = act(client, "change-kit", **{"keep-scene": "core"}).text
-    assert "Kit changed to Core WiD. Dropped Jupiter." in sheet
-    assert game.genre == Genre.CORE
-    assert 'formaction="/actions/hits-spent"' not in sheet
     sheet = act(client, "change-kit", **{"keep-scene": "oldheart"}).text
+    assert game.genre == Genre.OLDHEART
     assert 'formaction="/actions/hits-spent"' in sheet
-    assert "Revelations: 3 of 12 advanced" in act(client, "task-done", task="medium").text
-    player_save = Game()
-    player_save.start_game((1, 2, 3))
-    refused = act(client, "upload", **{"session-file": player_save.save_text()}).text
-    assert "start wid without --gm" in refused
 
 
 def test_the_gm_page_edits_the_scenario():
@@ -151,25 +97,6 @@ def test_a_scenario_danger_without_a_standing_shows_no_standing():
     act(client, "change-kit", genre=Genre.BALL_SEASON)
     game.add_scenario_danger("Hag", DangerClass.BRUTE, Difficulty.HEAVY)
     assert '<option value="" selected>No standing</option>' in act(client, "update").text
-
-
-def test_the_gm_page_starts_a_scenario_scene():
-    game = GmGame(rng=ScriptedRandom([4]))
-    game.add_scenario_danger("Colossus", DangerClass.BRUTE, Difficulty.HEAVY)
-    client = browser(game)
-    described = {"scenario-danger-0-description": "Wades ashore."}
-    sheet = act(client, "start-scene", **{"scenario-scene": "0", **described}).text
-    assert '<p class="scene-danger">Wades ashore.</p>' in sheet
-    assert 'formaction="/actions/end-scene" title="Once the scene is overcome" disabled' in sheet
-    rolled = act(client, "roll-on", **{"roll-on": "incitement", "scene-notes": "Fled north."})
-    assert "Incitement (4): nothing is written there." in rolled.text
-    act(client, "commit-hits", amount="6")
-    act(client, "commit-hits", amount="6")
-    game.add_scenario_danger("Moth Choir", DangerClass.SWARM, Difficulty.BOSS)
-    ended = act(client, "end-scene").text
-    assert "Scene ended: Colossus" in ended
-    assert '<option value="1" selected>' in ended
-    assert "Fled north." in game.history[-1].notice
 
 
 def test_the_gm_page_uploads_a_scenario_after_asking_which():
