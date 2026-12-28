@@ -219,7 +219,7 @@ and the history (`SavedSession` in `wid/sessions.py`). Loading never rolls dice,
 resources or refills Tech. The layout, the Edit/Preview choice, the undo history and the random
 generator are not saved, so **Undo** has nothing to take back right after a load.
 
-- The format is versioned (`version: 2`); files from an unknown version, a marked wound with an
+- The format is versioned (`version: 3`); files from an unknown version, a marked wound with an
   unmarked box before it, or invalid values are rejected without replacing the current game. A
   file from a newer wid says so and asks the player to update.
 - A change to the save format bumps `version` on `SavedSession` and adds one function to
@@ -234,8 +234,8 @@ generator are not saved, so **Undo** has nothing to take back right after a load
 `wid/dangers.py`), the scenario (`Scenario` in `wid/scenario.py`), the notes and the history. A
 scene or scenario that holds something its kit lacks is refused. The last activation and the
 scenes already ended are only in the history. The scene and the scenario each number their Dangers with a counter that is never
-reused, so Undo can tell Dangers apart after one is removed. A player's file has no `kind`, and each mode refuses the other's
-file and names the flag to start wid with. A change to the GM format bumps `GmSave.version` and
+reused, so Undo can tell Dangers apart after one is removed. A player's file has no `kind`, and each role refuses the other's
+file and says to switch to the other role. A change to the GM format bumps `GmSave.version` and
 adds a step to `GM_UPGRADES`.
 
 **Recovery copy** (JSON): `recovery.json` beside the settings, and `gm-recovery.json` for the

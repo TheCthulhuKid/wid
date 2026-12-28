@@ -224,7 +224,6 @@ def spend_summary(spend: ResourceSpend, pool: int) -> str:
     return f"{text}. Resources reset to {pool}."
 
 
-# What the front ends ask before replacing or losing something.
 NEW_GAME_QUESTION = (
     "A genre kit lasts the whole game, so changing it starts a new game: the character, "
     "history, notes and file path are cleared. Unsaved changes will be lost."
@@ -271,7 +270,6 @@ def load_question(name: str) -> str:
     return f"Load {name}? This replaces the current game and history. Unsaved changes will be lost."
 
 
-# Words both front ends show.
 CHARACTER_LABELS = {"name": "Name", "looks": "Looks", "nature": "Nature"}
 RANKS_HINT = "Give each attribute a different rank (1–3), then start."
 NO_RESULT_HINT = "Roll an attribute to see the dice here."
@@ -445,7 +443,6 @@ def sheet_lines(session: RollSession) -> list[str]:
     return [text for line in SHEET_LINES if (text := line(session))]
 
 
-# The GM's screens.
 NO_DANGER_HINT = "Add a Danger to start the scene."
 NO_ACTIVATION_HINT = "Activate the Danger to see its roll here."
 SCENARIO_LIST_LABELS = {

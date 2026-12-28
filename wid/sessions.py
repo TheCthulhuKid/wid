@@ -69,16 +69,8 @@ class CharacterDetails(FrozenModel):
 SaveData = dict[str, Any]
 
 
-def note_succumbed_checks(data: SaveData) -> SaveData:
-    """Version 2 notes on each manifestation check whether the character had already succumbed.
-
-    Version 1 checks have no note, and its default (not succumbed) is how they were worded then.
-    """
-    return data
-
-
-def add_wound_recovery(data: SaveData) -> SaveData:
-    """Version 3 adds Oldheart's wound recovery, unticked in older saves."""
+def unchanged(data: SaveData) -> SaveData:
+    """The step for a version that only added fields whose defaults suit an older save."""
     return data
 
 
@@ -99,7 +91,13 @@ type Upgrades = dict[int, Callable[[SaveData], SaveData]]
 # Passed when reading a file, where a missing version is refused; a save built in code has none.
 FROM_FILE = {"from_file": True}
 # Each step turns a file of the version it is keyed by into the next version's data.
-UPGRADES: Upgrades = {1: note_succumbed_checks, 2: add_wound_recovery}
+UPGRADES: Upgrades = {
+    # Version 2 notes on each manifestation check whether the character had already succumbed.
+    # The default, not succumbed, is how version 1 worded its checks.
+    1: unchanged,
+    # Version 3 adds Oldheart's wound recovery, unticked in older saves.
+    2: unchanged,
+}
 GM_UPGRADES: Upgrades = {1: upgrade_dangers}
 
 
