@@ -200,6 +200,12 @@ def require_own_ids(dangers: tuple[Danger, ...], next_id: int) -> None:
         raise ValueError("Each Danger needs its own id, below the next id.")
 
 
+def danger_at[D: Danger](dangers: tuple[D, ...], index: int) -> D:
+    if not 0 <= index < len(dangers):
+        raise ValueError("No such Danger.")
+    return dangers[index]
+
+
 def dangers_in_kit[D: Danger](dangers: tuple[D, ...], genre: Genre) -> tuple[tuple[D, ...], list[str]]:
     """The Dangers ``genre`` has a class for, and the labels of the ones dropped.
 
@@ -378,7 +384,7 @@ class Scene(FrozenModel):
         return self._kept_within(revelations=count)
 
     def rename(self, index: int, name: str) -> Self:
-        danger = self.danger_at(index)
+        danger = danger_at(self.dangers, index)
         dangers = (*self.dangers[:index], danger.replace(name=name), *self.dangers[index + 1 :])
         return self.replace(dangers=dangers)
 
@@ -386,17 +392,12 @@ class Scene(FrozenModel):
         """The scene rolling on the Danger at ``index``, or on the strongest for None."""
         if index is None:
             return self.replace(acting=None)
-        return self.replace(acting=self.danger_at(index).id)
+        return self.replace(acting=danger_at(self.dangers, index).id)
 
     def without(self, index: int) -> Self:
         """The scene without the Danger at ``index``, the progress kept within the threshold."""
-        self.danger_at(index)
+        danger_at(self.dangers, index)
         return self._with_dangers(self.dangers[:index] + self.dangers[index + 1 :])
-
-    def danger_at(self, index: int) -> Danger:
-        if not 0 <= index < len(self.dangers):
-            raise ValueError("No such Danger.")
-        return self.dangers[index]
 
     def in_kit(self, genre: Genre) -> tuple[Self, list[str]]:
         """The scene as ``genre`` can hold it, and the labels of the Dangers dropped.

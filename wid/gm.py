@@ -21,6 +21,7 @@ from wid.dangers import (
     Scene,
     SceneEnd,
     activate,
+    danger_at,
 )
 from wid.formatting import (
     acting_notice,
@@ -202,7 +203,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         self.scene = self.scene.rename(index, name)
 
     def remove_danger(self, index: int) -> str:
-        label = self.scene.danger_at(index).label(index)
+        label = danger_at(self.scene.dangers, index).label(index)
         with self.undoable("Danger removed"):
             self.scene = self.scene.without(index)
         return self.notice(f"Removed {label}.")
@@ -358,7 +359,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.notice(f"Changed {danger.label(index)} to {danger_kind(danger)}.")
 
     def remove_scenario_danger(self, index: int) -> str:
-        label = self.scenario.danger_at(index).label(index)
+        label = danger_at(self.scenario.dangers, index).label(index)
         with self.undoable("scenario Danger removed"):
             self.scenario = self.scenario.without(index)
         return self.notice(f"Removed {label} from the scenario.")
@@ -411,7 +412,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         """Start a scene with the scenario Danger at ``index``; the last one must end first."""
         if self.scene.dangers:
             raise ValueError("End this scene first.")
-        danger = self.scenario.danger_at(index)
+        danger = danger_at(self.scenario.dangers, index)
         with self.undoable("scene start"):
             self.scene = self.scene.starting(danger.in_scene(), self.genre, danger.id)
         return self.notice(f"Scene started: {danger.label(index)}.")

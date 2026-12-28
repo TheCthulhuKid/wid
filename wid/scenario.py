@@ -10,6 +10,7 @@ from wid.dangers import (
     DangerClass,
     DangerId,
     Difficulty,
+    danger_at,
     dangers_in_kit,
     require_fits,
     require_own_ids,
@@ -115,11 +116,6 @@ class Scenario(FrozenModel):
                 raise ValueError(f"{sheet.title}, {danger.name}: {error}") from None
         return scenario
 
-    def danger_at(self, index: int) -> ScenarioDanger:
-        if not 0 <= index < len(self.dangers):
-            raise ValueError("No such Danger.")
-        return self.dangers[index]
-
     def changed_danger(
         self,
         index: int,
@@ -132,7 +128,7 @@ class Scenario(FrozenModel):
 
         Its id, name, description and notes stay.
         """
-        danger = self.danger_at(index).replace(
+        danger = danger_at(self.dangers, index).replace(
             danger_class=danger_class, difficulty=difficulty, standing=standing
         )
         require_fits(danger, genre)
@@ -145,7 +141,7 @@ class Scenario(FrozenModel):
         return getattr(self, kind)[die - 1]
 
     def without(self, index: int) -> Self:
-        self.danger_at(index)
+        danger_at(self.dangers, index)
         return self.replace(dangers=self.dangers[:index] + self.dangers[index + 1 :])
 
     def typed(self) -> dict[TypedSlot, str]:
