@@ -24,7 +24,7 @@
       <div class="row named">
         <label class="field grow">Scenario Danger
           <select name="scenario-scene">
-            {% for title in scenario_titles %}<option value="{{ loop.index0 }}" {% if loop.index0 == next_scenario_index %}selected{% endif %}>{{ title }}</option>{% endfor %}
+            {% for row in scenario_dangers %}<option value="{{ loop.index0 }}" {% if loop.index0 == next_scenario_index %}selected{% endif %}>{{ row.title }}</option>{% endfor %}
           </select>
         </label>
         <button class="primary" formaction="/actions/start-scene" {% if scene.dangers %}disabled{% endif %}>Start scene</button>
@@ -54,12 +54,12 @@
         <button class="primary" formaction="/actions/add-danger" {% if scene_full %}disabled{% endif %}>Add Danger</button>
       </div>
 
-      {% for summary in dangers %}
+      {% for row in dangers %}
       <div class="danger">
-        <p class="status">{{ summary }}</p>
+        <p class="status">{{ row.summary }}</p>
         <div class="row named">
           <label class="field grow"><span class="visually-hidden">Name of Danger {{ loop.index }}</span>
-            <input name="danger-name-{{ loop.index0 }}" value="{{ scene.dangers[loop.index0].name }}" placeholder="Danger {{ loop.index }}">
+            <input name="danger-name-{{ loop.index0 }}" value="{{ row.danger.name }}" placeholder="Danger {{ loop.index }}">
           </label>
           <button formaction="/actions/remove-danger" name="index" value="{{ loop.index0 }}">Remove</button>
         </div>
@@ -70,7 +70,7 @@
         <label class="field grow">Acting Danger
           <select name="acting" data-action="acting">
             <option value="" {% if scene.acting is none %}selected{% endif %}>Strongest</option>
-            {% for title in danger_titles %}<option value="{{ loop.index0 }}" {% if scene.acting is not none and loop.index0 == scene.acting_index %}selected{% endif %}>{{ title }}</option>{% endfor %}
+            {% for row in dangers %}<option value="{{ loop.index0 }}" {% if scene.acting is not none and loop.index0 == scene.acting_index %}selected{% endif %}>{{ row.title }}</option>{% endfor %}
           </select>
         </label>
       </div>
@@ -188,10 +188,11 @@
         {% endfor %}
       </details>
 
-      {% for danger in scenario.dangers %}
+      {% for row in scenario_dangers %}
+      {% set danger = row.danger %}
       {% set index = loop.index0 %}
       <div class="danger">
-        <p class="status">{{ scenario_dangers[index] }}</p>
+        <p class="status">{{ row.summary }}</p>
         <div class="row named">
           <label class="field grow"><span class="visually-hidden">Name of scenario Danger {{ loop.index }}</span>
             <input name="{{ field(('danger', danger.id, 'name')) }}" value="{{ danger.name }}" placeholder="Danger {{ loop.index }}">

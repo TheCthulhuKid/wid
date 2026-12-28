@@ -17,6 +17,7 @@ from wid.dangers import (
     PC_MIN,
     REVELATIONS_MAX,
     Complexity,
+    Danger,
     DangerClass,
     Difficulty,
     classes_for,
@@ -291,6 +292,22 @@ def sheet_context(game: Game, reply: Reply) -> dict[str, object]:
     }
 
 
+@dataclass(frozen=True)
+class DangerRow:
+    """One Danger as the GM's page lists it: its line in the scene and its title in a picker."""
+
+    danger: Danger
+    summary: str
+    title: str
+
+
+def danger_rows(dangers: Sequence[Danger], pc_count: int) -> list[DangerRow]:
+    return [
+        DangerRow(danger, danger_summary(danger, index, pc_count), danger_title(danger, index))
+        for index, danger in enumerate(dangers)
+    ]
+
+
 def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
     """Everything the GM page reads: the scene, its Dangers and the last activation."""
     scene = game.scene
@@ -300,9 +317,7 @@ def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
         "sheet_template": "gm.html",
         "scene": scene,
         "barricade": barricade_text(scene.barricade),
-        "dangers": [
-            danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)
-        ],
+        "dangers": danger_rows(scene.dangers, scene.pc_count),
         "scene_summary": scene_summary(scene),
         "activation": activation_line(activation) if activation else NO_ACTIVATION_HINT,
         "loadout_columns": LOADOUT_COLUMNS,
@@ -313,7 +328,6 @@ def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
             (DIFFICULTY_REFERENCE_COLUMNS, difficulty_reference_rows(scene.pc_count)),
         ),
         "loadout_rows": loadout_rows(scene.loadout, game.genre),
-        "danger_titles": [danger_title(danger, index) for index, danger in enumerate(scene.dangers)],
         "classes": classes_for(game.genre),
         "difficulties": tuple(Difficulty),
         "complexities": tuple(Complexity),
@@ -330,14 +344,8 @@ def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
         "amounts": THRESHOLD_AMOUNTS,
         "scene_full": len(scene.dangers) >= DANGERS_MAX,
         "scenario": game.scenario,
-        "scenario_dangers": [
-            danger_summary(danger, index, scene.pc_count)
-            for index, danger in enumerate(game.scenario.dangers)
-        ],
+        "scenario_dangers": danger_rows(game.scenario.dangers, scene.pc_count),
         "scenario_lists": SCENARIO_LIST_LABELS,
-        "scenario_titles": [
-            danger_title(danger, index) for index, danger in enumerate(game.scenario.dangers)
-        ],
         "next_scenario_index": game.next_scenario_index,
         "roll_on_labels": ROLL_ON_LABELS,
         "scene_danger_text": scenario_danger_text(game.scene_from_scenario),
