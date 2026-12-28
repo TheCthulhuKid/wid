@@ -68,6 +68,7 @@ MODES: dict[type[BaseGame[Any, Any]], Mode[Any]] = {
     GmGame: Mode("gm.html", GM_ACTIONS, collect_gm, gm_context),
 }
 PAGES: dict[Role, str] = {Role.PLAYER: "/", Role.GM: "/gm"}
+type Games = dict[Role, BaseGame[Any, Any]]
 
 
 def token_cookie(token: str) -> str:
@@ -158,6 +159,61 @@ def render(request: Request, template: str, mode: Mode, game: BaseGame, reply: R
     return TEMPLATES.TemplateResponse(request, template, mode.context(game, reply) | COLOUR_VARIABLES)
 
 
+def chosen(games: Games, role: str | None) -> tuple[BaseGame[Any, Any], Mode[Any]]:
+    """The game a request names in ``role``, and its page. A lone game needs no role."""
+    if not role and len(games) == 1:
+        (picked,) = games.values()
+    else:
+        try:
+            picked = games[Role(role or "")]
+        except (ValueError, KeyError):
+            raise HTTPException(400, "Unknown role.") from None
+    return picked, MODES[type(picked)]
+
+
+def other_page(games: Games, shown: BaseGame[Any, Any]) -> str:
+    """The address of the other role's page, or nothing when wid holds one game."""
+    return PAGES[shown.role.other] if shown.role.other in games else ""
+
+
+def keep_typed(shown: BaseGame[Any, Any], mode: Mode[Any], form: SheetForm) -> str:
+    """Take in what was typed and keep the recovery copy; a refusal or warning comes back."""
+    message = ""
+    try:
+        mode.collect(shown, form)
+    except ValueError as error:
+        message = player_message(error)
+    return f"{message} {shown.keep_recovery()}".strip()
+
+
+def run_action(
+    shown: BaseGame[Any, Any],
+    mode: Mode[Any],
+    action: Callable[[Any, SheetForm], str],
+    form: SheetForm,
+    other: str,
+) -> Reply:
+    """Take in the sheet's fields, run ``action`` on the game and say what the reply shows.
+
+    ``other`` is the address of the other role's page, for the link to it.
+    """
+    message, ask = "", None
+    try:
+        mode.collect(shown, form)
+        message = action(shown, form)
+    except NeedsConfirmation as question:
+        ask = question
+    except ValueError as error:
+        message = player_message(error)
+    return Reply(
+        message=f"{message} {shown.keep_recovery()}".strip(),
+        preview=form.ticked("notes-preview"),
+        ask=ask,
+        export_path=form.text("export-path"),
+        other_page=other,
+    )
+
+
 def create_app(
     game: BaseGame, token: str, *, greeting: str = "", other: BaseGame[Any, Any] | None = None
 ) -> FastAPI:
@@ -169,24 +225,7 @@ def create_app(
     # No interactive API docs: this app serves one local player, not API clients.
     app = FastAPI(title="wid", docs_url=None, redoc_url=None, openapi_url=None)
     lock = asyncio.Lock()
-    games = {game.role: game}
-    if other is not None:
-        games[other.role] = other
-
-    def chosen(role: str | None) -> tuple[BaseGame[Any, Any], Mode[Any]]:
-        if not role and len(games) == 1:
-            picked = game
-        else:
-            try:
-                picked = games[Role(role or "")]
-            except (ValueError, KeyError):
-                raise HTTPException(400, "Unknown role.") from None
-        return picked, MODES[type(picked)]
-
-    def other_page(shown: BaseGame[Any, Any]) -> str:
-        if shown.role.other not in games:
-            return ""
-        return PAGES[shown.role.other]
+    games = {held.role: held for held in (game, other) if held is not None}
 
     app.middleware("http")(TokenGate(token).require_token)
 
@@ -216,7 +255,7 @@ def create_app(
                 message, greeting = greeting, ""
                 ask = recovery_question(shown) if not asked else None
                 asked = True
-                reply = Reply(message=message, ask=ask, other_page=other_page(shown))
+                reply = Reply(message=message, ask=ask, other_page=other_page(games, shown))
                 return render(request, "page.html", mode, shown, reply)
 
         return page
@@ -227,55 +266,32 @@ def create_app(
     @app.post("/typed", response_class=PlainTextResponse)
     async def typed(request: Request) -> str:
         """Keep typed text without redrawing the page, which would move the cursor."""
-        body = await request.body()
-        form = SheetForm(body)
-        shown, mode = chosen(form.get("role"))
+        form = SheetForm(await request.body())
+        shown, mode = chosen(games, form.get("role"))
         async with lock:
-            message = ""
-            try:
-                mode.collect(shown, form)
-            except ValueError as error:
-                message = player_message(error)
-            return f"{message} {shown.keep_recovery()}".strip()
+            return keep_typed(shown, mode, form)
 
     @app.post("/actions/{name}", response_class=HTMLResponse)
     async def act(name: str, request: Request) -> Response:
-        body = await request.body()
-        form = SheetForm(body)
-        shown, mode = chosen(form.get("role"))
+        form = SheetForm(await request.body())
+        shown, mode = chosen(games, form.get("role"))
         action = mode.actions.get(name)
         if action is None:
             raise HTTPException(404, "No such action")
         async with lock:
-            message, ask = "", None
-            try:
-                mode.collect(shown, form)
-                message = action(shown, form)
-            except NeedsConfirmation as question:
-                ask = question
-            except ValueError as error:
-                message = player_message(error)
-            if warning := shown.keep_recovery():
-                message = f"{message} {warning}".strip()
-            reply = Reply(
-                message=message,
-                preview=form.ticked("notes-preview"),
-                ask=ask,
-                export_path=form.text("export-path"),
-                other_page=other_page(shown),
-            )
+            reply = run_action(shown, mode, action, form, other_page(games, shown))
             return render(request, mode.template, mode, shown, reply)
 
     @app.get("/history.md")
     async def download_history(role: str | None = None) -> Response:
-        shown, _ = chosen(role)
+        shown, _ = chosen(games, role)
         return await download(
             lock, shown.history_text, lambda: Path(shown.default_export_path()).name, MARKDOWN_TYPE
         )
 
     @app.get("/session.json")
     async def download_save(role: str | None = None) -> Response:
-        shown, _ = chosen(role)
+        shown, _ = chosen(games, role)
         return await download(lock, shown.save_text, shown.save_file_name, "application/json")
 
     gm = games.get(Role.GM)
