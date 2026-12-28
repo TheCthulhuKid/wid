@@ -91,7 +91,7 @@ Count = Annotated[int, Field(strict=True, ge=0)]
 Index = Count
 Die = Annotated[int, Field(strict=True, ge=1, le=6)]
 Amount = Annotated[int, Field(strict=True, ge=1)]
-INDEX = TypeAdapter(Index)
+COUNT = TypeAdapter(Count)
 INDICES = TypeAdapter(set[Index])
 AMOUNT = TypeAdapter(Amount)
 BONUS_KIND = TypeAdapter(BonusKind)
@@ -100,7 +100,7 @@ RESOURCE_EFFECT = TypeAdapter(ResourceEffect)
 
 def checked_index(index: int, size: int, message: str) -> int:
     """``index`` as a whole number from 0, refused with ``message`` when it is ``size`` or more."""
-    index = INDEX.validate_python(index)
+    index = COUNT.validate_python(index)
     if index >= size:
         raise ValueError(message)
     return index
@@ -138,7 +138,7 @@ class ManifestationCheck(FrozenModel):
     """One d6 per corruption just gained; a total at or under the new score manifests."""
 
     dice: tuple[Die, ...] = Field(min_length=1)
-    score: Annotated[int, Field(strict=True, ge=1)]
+    score: Amount
     # Made after the character succumbed, so a manifestation adds nothing.
     succumbed: bool = False
 
@@ -257,7 +257,7 @@ REQUEST_FEATURES: tuple[tuple[Feature, Callable[[RollRequest], object]], ...] = 
 
 class DieResult(FrozenModel):
     raw: Die
-    bonus: Annotated[int, Field(strict=True, ge=0)] = 0
+    bonus: Count = 0
 
     @property
     def effective(self) -> int:
@@ -272,10 +272,10 @@ class DieResult(FrozenModel):
 
 
 class RollTotals(FrozenModel):
-    dice_hits: int
-    expertise_hits: int
-    misses: int
-    fumbles: int
+    dice_hits: Count
+    expertise_hits: Count
+    misses: Count
+    fumbles: Count
 
     @property
     def hits(self) -> int:
@@ -285,8 +285,8 @@ class RollTotals(FrozenModel):
 class RollResult(FrozenModel):
     request: RollRequest
     dice: tuple[DieResult, ...]
-    strain_delta: Annotated[int, Field(ge=0)] = 0
-    corruption_delta: Annotated[int, Field(ge=0)] = 0
+    strain_delta: Count = 0
+    corruption_delta: Count = 0
     # Each item adds +1 to one die per test, so an item used here cannot be used again.
     applied_items: frozenset[BonusKind] = frozenset()
     # Slots of the Tech pieces used on this test; each piece alters one die per test.
@@ -315,7 +315,7 @@ class TechPiece(FrozenModel):
     """A Tech slot; it stays empty until the player names it, which defines the piece."""
 
     name: str = ""
-    strength: Annotated[int, Field(strict=True, ge=0)] = 0
+    strength: Count = 0
 
     @property
     def defined(self) -> bool:
@@ -429,7 +429,7 @@ class StrainTracker(FrozenModel):
         return self.replace(names=names)
 
     def take(self, points: int) -> Self:
-        points = INDEX.validate_python(points)
+        points = COUNT.validate_python(points)
         boxes = list(self.boxes)
         start = max((index + 1 for index in STRAIN_ENDINGS if boxes[index]), default=0)
         for index in range(start, len(boxes)):
@@ -449,7 +449,7 @@ class StrainTracker(FrozenModel):
 
     def recover(self, points: int) -> Self:
         """Unmark up to ``points`` of the newest strain; wounds and locked boxes stay marked."""
-        points = INDEX.validate_python(points)
+        points = COUNT.validate_python(points)
         boxes = list(self.boxes)
         for index in reversed(range(len(boxes))):
             if points == 0:
@@ -493,7 +493,7 @@ class ResourceSpend(FrozenModel):
     effect: ResourceEffect
     # The 1d6 rolled to recover strain, and the strain boxes it cleared.
     die: Die | None = None
-    recovered: Annotated[int, Field(ge=0)] = 0
+    recovered: Count = 0
 
 
 class RollSession(BaseModel):
@@ -503,8 +503,8 @@ class RollSession(BaseModel):
     attributes: AttributeSetup | None = None
     current_result: RollResult | None = None
     tech: TechState | None = None
-    total_strain: int = Field(default=0, ge=0)
-    total_corruption: int = Field(default=0, ge=0)
+    total_strain: Count = 0
+    total_corruption: Count = 0
     strain: StrainTracker = Field(default_factory=StrainTracker)
     bonuses: NamedBonuses = Field(default_factory=NamedBonuses)
     # Heckboy power names, for the player's reference; they do not change rolls.
