@@ -13,8 +13,8 @@ from textual.widgets import (
 )
 
 from wid.dangers import Complexity, DangerClass, Difficulty
-from wid.formatting import NO_DANGER_HINT, task_strain_line
 from wid.gm import GmGame
+from wid.gm_formatting import NO_DANGER_HINT, task_strain_line
 from wid.profiles import Genre
 from wid.ui.gm_app import GmApp
 

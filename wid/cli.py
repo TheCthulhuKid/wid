@@ -10,13 +10,17 @@ def package_version() -> str:
         return "unknown"
 
 
+PORT_MAX = 65535
+
+
 def port_number(text: str) -> int:
+    refusal = argparse.ArgumentTypeError(f"{text!r} is not a port (use 0 to {PORT_MAX})")
     try:
         port = int(text)
     except ValueError:
-        port = None
-    if port is None or not 0 <= port <= 65535:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a port (use 0 to 65535)")
+        raise refusal from None
+    if not 0 <= port <= PORT_MAX:
+        raise refusal
     return port
 
 
@@ -62,7 +66,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(run_self_test())
     from wid.sessions import Role, file_role
 
-    # A save opens in the mode it was saved in; --gm on a player's file is refused on screen.
+    # A save opens in the role it was saved in; --gm on a player's file is refused on screen.
     gm = arguments.gm or (arguments.session is not None and file_role(arguments.session) == Role.GM)
     if arguments.web:
         from wid.web.server import serve

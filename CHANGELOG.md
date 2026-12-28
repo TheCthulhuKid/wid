@@ -7,6 +7,8 @@ What changed in each release of wid, newest first. The format follows
 
 ### Fixed
 
+- After **+1 value** from an item or Tech, or **+1 hit** from Expertise, the result shows the new
+  hits, misses and fumbles. Since 0.7.0 it kept the numbers from before the bonus.
 - In the terminal, the GM's screen no longer starts with "No such Danger." on the message line.
 - In the terminal, the kit question and the question about which scenario to import open in the
   middle of the screen, like the other dialogs.
@@ -18,6 +20,24 @@ What changed in each release of wid, newest first. The format follows
 - On a narrow browser page, the GM's **Scenario** comes after the scene and the activation.
 - In the browser, Enter on **Upload a save** or **Upload a scenario** opens the file picker.
 - In the browser, **Ctrl+Shift+R** reloads the page as usual. Only **Ctrl+R** repeats the roll.
+- Oldheart: after ticking or unticking **Wound recovered**, **Undo** says "Undid the last Wound
+  recovered change." It used to say "wound recovery", the same as for a recovered wound.
+- For the GM, **Activate** with no Danger says "Add a Danger first.", like the other buttons.
+- Loading a save of the other role says to switch to the player or the GM and load it there. It
+  used to say to restart wid with or without `--gm`.
+- For the GM, changing the kit and keeping the scene clears the last activation, which could name
+  an attribute the new kit does not have.
+- The history says "1 PC" and "1 empty Tech slot" where it said "1 PCs" and "1 empty Tech slot(s)".
+- A test rolled with **Expertise** ticked and no name no longer leaves an empty "Expertise name:"
+  line in the history.
+- This Isn't Happening: **Sacrifice** is refused when the pool is full at 6, so the item is not
+  given up for nothing.
+- A `|` in an **Incitement** entry survives **Export scenario** and **Import scenario**. The entry
+  used to be cut at the bar.
+- After **Clear scenario**, a scene that is still running no longer shows the text of a Danger
+  added afterwards.
+- **Clear scenario** is greyed out again once the scenario is empty, also after a Danger was added
+  and removed.
 
 ## [0.8.0] - 2026-12-23
 

@@ -33,6 +33,11 @@ def test_entries_render_their_notice_or_their_result_with_snapshot_totals(saved_
     assert "Strain: +0 (session 1)" in str(uncharged)
 
 
+def test_an_unnamed_expertise_has_no_name_line(saved_session_factory):
+    result = saved_session_factory().session.current_result
+    assert "Expertise name" not in str(HistoryEntry(action=ROLL_ACTION, result=result))
+
+
 def test_statistics_count_each_new_test_once():
     session = RollSession(profile_id=Genre.CORE)
     session.configure_attributes((1, 2, 3))

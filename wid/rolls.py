@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from enum import StrEnum
-from functools import cached_property
 from random import Random
 from typing import Annotated, Self
 
@@ -35,8 +34,11 @@ class PowerMode(StrEnum):
 
     @property
     def cost(self) -> int:
-        return {PowerMode.NONE: 0, PowerMode.RELIABLE: 1, PowerMode.ERRATIC: 2}[self]
+        """The strain a test with this power costs."""
+        return POWER_COSTS[self]
 
+
+POWER_COSTS = {PowerMode.NONE: 0, PowerMode.RELIABLE: 1, PowerMode.ERRATIC: 2}
 
 # A Heckboy character's two powers, in the order of ``power_names``.
 POWERS = (PowerMode.RELIABLE, PowerMode.ERRATIC)
@@ -73,6 +75,10 @@ class ResourceEffect(StrEnum):
 class FrozenModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    def replace(self, **changes: object) -> Self:
+        """A copy with ``changes``, built anew rather than copied so it is validated."""
+        return type(self)(**{**dict(self), **changes})
+
 
 class NamedBonuses(FrozenModel):
     expertise: str = ""
@@ -88,8 +94,7 @@ Count = Annotated[int, Field(strict=True, ge=0)]
 Index = Count
 Die = Annotated[int, Field(strict=True, ge=1, le=6)]
 Amount = Annotated[int, Field(strict=True, ge=1)]
-# Built once: pydantic advises against building an adapter on every call.
-INDEX = TypeAdapter(Index)
+COUNT = TypeAdapter(Count)
 INDICES = TypeAdapter(set[Index])
 AMOUNT = TypeAdapter(Amount)
 BONUS_KIND = TypeAdapter(BonusKind)
@@ -98,7 +103,7 @@ RESOURCE_EFFECT = TypeAdapter(ResourceEffect)
 
 def checked_index(index: int, size: int, message: str) -> int:
     """``index`` as a whole number from 0, refused with ``message`` when it is ``size`` or more."""
-    index = INDEX.validate_python(index)
+    index = COUNT.validate_python(index)
     if index >= size:
         raise ValueError(message)
     return index
@@ -106,11 +111,13 @@ def checked_index(index: int, size: int, message: str) -> int:
 
 RANK_MAX = 3
 Rank = Annotated[int, Field(strict=True, ge=1, le=RANK_MAX)]
-# The ranks an attribute can have, as the start screens offer them.
 RANKS = range(1, RANK_MAX + 1)
 SCARED_MAX = 3
 RESOURCES_MIN = 1
 RESOURCES_MAX = 6
+# What This Isn't Happening's barricade can be built or strengthened with: a full pool can't be
+# spent, as it never falls below 1.
+BARRICADE_SPENDS = range(RESOURCES_MIN, RESOURCES_MAX)
 # This Isn't Happening: what a sacrificed item is worth.
 SACRIFICE_RESOURCES = 3
 
@@ -119,6 +126,8 @@ def roll_d6(rng: Random) -> int:
     return rng.randint(1, 6)
 
 
+# Oldheart: corruption gained by hand at once. A reroll gains one per die, so it can gain more.
+CORRUPTION_AMOUNTS = range(1, 7)
 # Oldheart: the third manifestation means the character succumbs to corruption.
 MANIFESTATION_LIMIT = 3
 # Dice each manifestation adds to (or takes from) tests of these attributes.
@@ -132,7 +141,7 @@ class ManifestationCheck(FrozenModel):
     """One d6 per corruption just gained; a total at or under the new score manifests."""
 
     dice: tuple[Die, ...] = Field(min_length=1)
-    score: Annotated[int, Field(strict=True, ge=1)]
+    score: Amount
     # Made after the character succumbed, so a manifestation adds nothing.
     succumbed: bool = False
 
@@ -159,6 +168,11 @@ class Word(StrEnum):
     def label(self) -> str:
         return self.value.capitalize()
 
+    @property
+    def position(self) -> int:
+        """Where the member stands among its own, from 0."""
+        return list(type(self)).index(self)
+
 
 class Standing(Word):
     """A tier of Ball Season's standing: a character's, a Danger's or a test's target's."""
@@ -169,7 +183,7 @@ class Standing(Word):
 
     @property
     def rank(self) -> int:
-        return list(Standing).index(self)
+        return self.position
 
 
 # Ball Season's Standing track, from left to right; the game starts on the centre dot.
@@ -251,7 +265,7 @@ REQUEST_FEATURES: tuple[tuple[Feature, Callable[[RollRequest], object]], ...] = 
 
 class DieResult(FrozenModel):
     raw: Die
-    bonus: Annotated[int, Field(strict=True, ge=0)] = 0
+    bonus: Count = 0
 
     @property
     def effective(self) -> int:
@@ -266,10 +280,10 @@ class DieResult(FrozenModel):
 
 
 class RollTotals(FrozenModel):
-    dice_hits: int
-    expertise_hits: int
-    misses: int
-    fumbles: int
+    dice_hits: Count
+    expertise_hits: Count
+    misses: Count
+    fumbles: Count
 
     @property
     def hits(self) -> int:
@@ -279,8 +293,8 @@ class RollTotals(FrozenModel):
 class RollResult(FrozenModel):
     request: RollRequest
     dice: tuple[DieResult, ...]
-    strain_delta: Annotated[int, Field(ge=0)] = 0
-    corruption_delta: Annotated[int, Field(ge=0)] = 0
+    strain_delta: Count = 0
+    corruption_delta: Count = 0
     # Each item adds +1 to one die per test, so an item used here cannot be used again.
     applied_items: frozenset[BonusKind] = frozenset()
     # Slots of the Tech pieces used on this test; each piece alters one die per test.
@@ -294,8 +308,7 @@ class RollResult(FrozenModel):
             raise ValueError("Result must contain the complete dice pool.")
         return self
 
-    # A result never changes, and the history's statistics count every roll on each action.
-    @cached_property
+    @property
     def totals(self) -> RollTotals:
         outcomes = [die.classify(self.request) for die in self.dice]
         return RollTotals(
@@ -310,7 +323,7 @@ class TechPiece(FrozenModel):
     """A Tech slot; it stays empty until the player names it, which defines the piece."""
 
     name: str = ""
-    strength: Annotated[int, Field(strict=True, ge=0)] = 0
+    strength: Count = 0
 
     @property
     def defined(self) -> bool:
@@ -349,7 +362,7 @@ class TechState(FrozenModel):
     def with_piece(self, index: int, piece: TechPiece) -> Self:
         pieces = list(self.pieces)
         pieces[index] = piece
-        return self.model_copy(update={"pieces": tuple(pieces)})
+        return self.replace(pieces=tuple(pieces))
 
 
 class AttributeSetup(FrozenModel):
@@ -415,16 +428,16 @@ class StrainTracker(FrozenModel):
             raise ValueError(reason)
         boxes = list(self.boxes)
         boxes[index] = checked
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def set_name(self, row: int, name: str) -> Self:
         row = checked_index(row, len(self.names), "Wound row is outside the tracker.")
         names = list(self.names)
         names[row] = name
-        return type(self)(boxes=self.boxes, names=names)
+        return self.replace(names=names)
 
     def take(self, points: int) -> Self:
-        points = INDEX.validate_python(points)
+        points = COUNT.validate_python(points)
         boxes = list(self.boxes)
         start = max((index + 1 for index in STRAIN_ENDINGS if boxes[index]), default=0)
         for index in range(start, len(boxes)):
@@ -433,7 +446,7 @@ class StrainTracker(FrozenModel):
             if not boxes[index]:
                 boxes[index] = True
                 points -= 1
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def take_by_hand(self) -> Self:
         """Take 1 strain from the strain button; a strain-costing roll calls ``take`` instead."""
@@ -444,7 +457,7 @@ class StrainTracker(FrozenModel):
 
     def recover(self, points: int) -> Self:
         """Unmark up to ``points`` of the newest strain; wounds and locked boxes stay marked."""
-        points = INDEX.validate_python(points)
+        points = COUNT.validate_python(points)
         boxes = list(self.boxes)
         for index in reversed(range(len(boxes))):
             if points == 0:
@@ -452,7 +465,7 @@ class StrainTracker(FrozenModel):
             if boxes[index] and index not in STRAIN_ENDINGS and index not in self.locked_boxes:
                 boxes[index] = False
                 points -= 1
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def take_wound(self) -> Self:
         """Mark everything up to and including the next unmarked wound (or Defeat)."""
@@ -460,7 +473,7 @@ class StrainTracker(FrozenModel):
         if ending is None:
             raise ValueError("Defeat is already marked.")
         boxes = [index <= ending or marked for index, marked in enumerate(self.boxes)]
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def recover_wound(self) -> Self:
         """Unmark the newest marked wound. The strain before it stays marked."""
@@ -471,7 +484,7 @@ class StrainTracker(FrozenModel):
             raise ValueError("There is no wound to recover.")
         boxes = list(self.boxes)
         boxes[wounds[-1]] = False
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
 
 def raised_die(result: RollResult, index: int, amount: int) -> tuple[DieResult, ...]:
@@ -488,7 +501,7 @@ class ResourceSpend(FrozenModel):
     effect: ResourceEffect
     # The 1d6 rolled to recover strain, and the strain boxes it cleared.
     die: Die | None = None
-    recovered: Annotated[int, Field(ge=0)] = 0
+    recovered: Count = 0
 
 
 class RollSession(BaseModel):
@@ -498,15 +511,15 @@ class RollSession(BaseModel):
     attributes: AttributeSetup | None = None
     current_result: RollResult | None = None
     tech: TechState | None = None
-    total_strain: int = Field(default=0, ge=0)
-    total_corruption: int = Field(default=0, ge=0)
+    total_strain: Count = 0
+    total_corruption: Count = 0
     strain: StrainTracker = Field(default_factory=StrainTracker)
     bonuses: NamedBonuses = Field(default_factory=NamedBonuses)
     # Heckboy power names, for the player's reference; they do not change rolls.
     power_names: tuple[str, str] = ("", "")
     # Heckboy only: the Second Wind can be used once.
     second_wind_used: bool = False
-    # Ball Season only; it sets the GM's target numbers, so it never changes a roll here.
+    # Ball Season only. It never changes the dice: a test against another tier costs extra hits to pass.
     standing: StandingDot = STANDING_START
     # This Isn't Happening only: the pool starts at the Charity rank when the game starts.
     resources: Annotated[int, Field(strict=True, ge=RESOURCES_MIN, le=RESOURCES_MAX)] | None = None
@@ -548,10 +561,10 @@ class RollSession(BaseModel):
         self.standing = standing
         return standing
 
-    def _current_test(self) -> RollResult:
+    def _current_test(self, doing: str = "applying bonuses") -> RollResult:
         previous = self.current_result
         if previous is None or previous.request.profile_id != self.profile_id:
-            raise ValueError("Roll a test for the current genre kit before applying bonuses.")
+            raise ValueError(f"Roll a test for the current genre kit before {doing}.")
         return previous
 
     def _named_bonus_result(self, kind: BonusKind) -> RollResult:
@@ -571,9 +584,7 @@ class RollSession(BaseModel):
         if kind in previous.applied_items:
             raise ValueError(f"The {bonus_words(kind)} was already used on this test.")
         dice = raised_die(previous, index, 1)
-        candidate = previous.model_copy(
-            update={"dice": dice, "applied_items": previous.applied_items | {kind}}
-        )
+        candidate = previous.replace(dice=dice, applied_items=previous.applied_items | {kind})
         return self._replace_result(candidate)
 
     def apply_tech(self, index: int, die: int) -> RollResult:
@@ -584,11 +595,8 @@ class RollSession(BaseModel):
             raise ValueError(f"{piece.label(index)} is depleted.")
         if index in previous.applied_tech:
             raise ValueError(f"{piece.label(index)} was already used on this test.")
-        candidate = previous.model_copy(
-            update={
-                "dice": raised_die(previous, die, piece.strength),
-                "applied_tech": previous.applied_tech | {index},
-            }
+        candidate = previous.replace(
+            dice=raised_die(previous, die, piece.strength), applied_tech=previous.applied_tech | {index}
         )
         spent = TechPiece(name=piece.name, strength=piece.strength - 1)
         self.tech = tech.with_piece(index, spent)
@@ -598,8 +606,7 @@ class RollSession(BaseModel):
         previous = self._named_bonus_result(BonusKind.EXPERTISE)
         if previous.request.expertise:
             raise ValueError("Expertise has already been applied to this test.")
-        request = previous.request.model_copy(update={"expertise": True})
-        candidate = previous.model_copy(update={"request": request})
+        candidate = previous.replace(request=previous.request.replace(expertise=True))
         return self._replace_result(candidate)
 
     def _replace_result(self, candidate: RollResult) -> RollResult:
@@ -664,15 +671,17 @@ class RollSession(BaseModel):
     def sacrifice_item(self, kind: BonusKind) -> int:
         """Give up the named item for ``SACRIFICE_RESOURCES``; returns what the pool took."""
         kind = BONUS_KIND.validate_python(kind)
-        self.require_pool()
+        pool = self.require_pool()
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item to sacrifice.")
         if not self.bonuses.name(kind).strip():
             raise ValueError("Name the item before sacrificing it.")
+        if pool >= RESOURCES_MAX:
+            raise ValueError("The pool is full: a sacrifice would gain nothing.")
         if kind == BonusKind.CRAFTED_ITEM:
             self.lose_crafted_item()
         else:
-            self.bonuses = self.bonuses.model_copy(update={kind.value: ""})
+            self.bonuses = self.bonuses.replace(**{kind.value: ""})
         return self.gain_resources(SACRIFICE_RESOURCES)
 
     def recover_strain(self, points: int) -> int:
@@ -711,13 +720,12 @@ class RollSession(BaseModel):
         effect = RESOURCE_EFFECT.validate_python(effect)
         if self.require_pool() < RESOURCES_MAX:
             raise ValueError(f"Spending needs a full pool of {RESOURCES_MAX} Resources.")
-        gain = {
+        spend = {
             ResourceEffect.EXTRA_DIE: self._arm_resource_die,
             ResourceEffect.AUTO_PASS: lambda _rng: ResourceSpend(effect=ResourceEffect.AUTO_PASS),
             ResourceEffect.CRAFT_ITEM: self._craft_item,
             ResourceEffect.RECOVER_STRAIN: self._recover_strain,
-        }[effect]
-        spend = gain(rng)
+        }[effect](rng)
         self.resources = self.attribute_rank(CHARITY)
         return spend
 
@@ -808,7 +816,7 @@ class RollSession(BaseModel):
         if not self.item_crafted:
             raise ValueError("There is no crafted item to lose.")
         self.item_crafted = False
-        self.bonuses = self.bonuses.model_copy(update={"crafted_item": ""})
+        self.bonuses = self.bonuses.replace(crafted_item="")
 
     def attribute_rank(self, attribute: str) -> int:
         if self.attributes is None:
@@ -844,38 +852,40 @@ class RollSession(BaseModel):
         return piece
 
     def roll(self, request: RollRequest, *, rng: Random) -> RollResult:
-        self.validate_roll_request(request)
+        self.validate_next_request(request)
+        # Not part of the check above, as a saved draft may still hold a power after Defeat.
+        if request.power != PowerMode.NONE and self.strain.defeated:
+            raise ValueError("Defeat is already marked, so no power can be used.")
         candidate = RollResult(
             request=request,
             dice=tuple(DieResult(raw=roll_d6(rng)) for _ in range(request.pool_size)),
             strain_delta=request.power.cost,
         )
-        next_strain = self.strain.take(candidate.strain_delta)
-        self.strain = next_strain
+        self.strain = self.strain.take(candidate.strain_delta)
         if request.resource_die:
             self.resource_die = False
         self.total_strain += candidate.strain_delta
-        self.current_result = candidate
-        return candidate
+        return self._replace_result(candidate)
 
-    def validate_roll_request(self, request: RollRequest) -> None:
+    def validate_request(self, request: RollRequest) -> None:
+        """Refuse a request for another kit or rank. A result's request must pass this too."""
         if request.profile_id != self.profile_id:
             raise ValueError("Request must match the session profile.")
         if request.attribute_rank != self.attribute_rank(request.attribute):
             raise ValueError("Tested rank must match the assigned attribute value.")
+
+    def validate_next_request(self, request: RollRequest) -> None:
+        """Refuse a request the next test cannot use. A saved draft must pass this too."""
+        self.validate_request(request)
         if request.resource_die and not self.resource_die:
             raise ValueError("No Resources die is waiting; spend a full pool first.")
         if request.manifestations != len(self.manifestations):
             raise ValueError("Tested manifestations must match the character's.")
-        if request.power != PowerMode.NONE and self.strain.defeated:
-            raise ValueError("Defeat is already marked, so no power can be used.")
 
     def reroll(self, indices: set[int], *, rng: Random) -> RollResult:
         indices = INDICES.validate_python(indices)
-        previous = self.current_result
         self._require(Feature.CORRUPTION)
-        if previous is None or previous.request.profile_id != self.profile_id:
-            raise ValueError("Roll an Oldheart test before rerolling.")
+        previous = self._current_test("rerolling")
         if not indices or any(index >= len(previous.dice) for index in indices):
             raise ValueError("Select at least one valid die from the current test.")
         # A rerolled die keeps an item's +1.
@@ -891,5 +901,4 @@ class RollSession(BaseModel):
             applied_tech=previous.applied_tech,
             manifestation_check=self.add_corruption(len(indices), rng=rng),
         )
-        self.current_result = candidate
-        return candidate
+        return self._replace_result(candidate)

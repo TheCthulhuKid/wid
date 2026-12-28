@@ -6,11 +6,11 @@ from random import Random
 from typing import Any, Literal, Self
 
 from wid.base_game import BaseGame
-from wid.dangers import Difficulty, Replaceable, recovery_amount
+from wid.dangers import Difficulty, recovery_amount
 from wid.formatting import (
     BONUS_LABELS,
-    CORRUPTION_AMOUNTS,
     check_summary,
+    counted,
     recovery_notice,
     resources_gained,
     resources_notice,
@@ -22,9 +22,11 @@ from wid.formatting import (
 from wid.history import ROLL_ACTION, HistoryEntry
 from wid.profiles import PROFILES, Genre, Recovers, WiDProfile
 from wid.rolls import (
+    CORRUPTION_AMOUNTS,
     SACRIFICE_RESOURCES,
     SCARED_MAX,
     BonusKind,
+    FrozenModel,
     PowerMode,
     ResourceEffect,
     RollRequest,
@@ -33,7 +35,7 @@ from wid.rolls import (
     Standing,
     StrainTracker,
 )
-from wid.sessions import CharacterDetails, Role, SavedSession, parse_save
+from wid.sessions import CharacterDetails, SavedSession
 
 type NameField = Literal["bonus", "power", "manifestation", "tech", "strain"]
 
@@ -50,7 +52,7 @@ RENAMERS: dict[NameField, Callable[[RollSession, Any, str], object]] = {
 type NameSlot = tuple[NameField, int | BonusKind]
 
 
-class NextTest(Replaceable):
+class NextTest(FrozenModel):
     """The options for the next test, and the dice picked from the current result."""
 
     tested_attribute: str
@@ -100,10 +102,6 @@ class Game(BaseGame[RollSession, SavedSession]):
     def profile(self) -> WiDProfile:
         return PROFILES[self.session.profile_id]
 
-    @property
-    def role(self) -> Role:
-        return Role.PLAYER
-
     def log_result(self, result: RollResult, action: str, *, charged: bool = True) -> None:
         session = self.session
         self.record(
@@ -128,7 +126,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         result = self.session.current_result
         return len(result.dice) if result is not None else 0
 
-    def set_test_options(
+    def set_test_options(  # noqa: PLR0913 one keyword option for each control of the next test
         self,
         *,
         fear_level: int,
@@ -286,7 +284,8 @@ class Game(BaseGame[RollSession, SavedSession]):
     def start_scenario(self) -> str:
         with self.undoable("new scenario"):
             tech = self.session.start_scenario()
-        return self.notice(f"New scenario: {len(tech.pieces)} empty Tech slot(s).")
+        slots = counted(len(tech.pieces), "empty Tech slot", "empty Tech slots")
+        return self.notice(f"New scenario: {slots}.")
 
     def sacrifice_tech(self, index: int) -> str:
         with self.undoable("sacrifice"):
@@ -369,7 +368,9 @@ class Game(BaseGame[RollSession, SavedSession]):
         return self.notice(strain_notice("Recovered a wound", self.session.strain))
 
     def set_wound_recovered(self, recovered: bool) -> str:
-        with self.undoable("wound recovery"):
+        if recovered == self.session.wound_recovered:
+            return ""
+        with self.undoable("Wound recovered change"):
             self.session.set_wound_recovered(recovered)
         if recovered:
             return self.notice("Ticked Wound recovered.")
@@ -395,8 +396,10 @@ class Game(BaseGame[RollSession, SavedSession]):
         return f"New {PROFILES[genre].name} game started."
 
     def snapshot(self) -> dict[str, object]:
-        """What a save keeps. The dice picked for a reroll or an item are left out: they are not
-        worth a question."""
+        """What a save keeps.
+
+        The dice picked for a reroll or an item are left out, as they are not worth a question.
+        """
         return {
             **super().snapshot(),
             "session": self.session.model_dump(),
@@ -426,9 +429,6 @@ class Game(BaseGame[RollSession, SavedSession]):
             reroll_indices=self.next_test.reroll_selection,
             item_target=self.next_test.item_target,
         )
-
-    def parse_save(self, text: str) -> SavedSession:
-        return parse_save(text, Role.PLAYER)
 
     def take_over(self, saved: SavedSession) -> None:
         """Replace this game with ``saved``: the sheet, history, name, notes and options."""

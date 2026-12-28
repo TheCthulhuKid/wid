@@ -68,8 +68,11 @@ def classes_for(genre: Genre) -> tuple[DangerClass, ...]:
 
 
 class DifficultyRule(FrozenModel):
-    """What a difficulty gives a Danger: the ability on die 6, the hits a PC needs to pass a
-    test, and the threshold as a multiple of the PC count plus an addend."""
+    """What a difficulty gives a Danger.
+
+    That is the ability on die 6, the hits a PC needs to pass a test, and the threshold as a
+    multiple of the PC count plus an addend.
+    """
 
     ability: Ability
     hits_to_pass: int
@@ -93,11 +96,12 @@ class Difficulty(Word):
     @property
     def rank(self) -> int:
         """Position from petty to mega, to find the strongest Danger in a scene."""
-        return list(Difficulty).index(self)
+        return self.position
 
 
-def renamed(difficulty: str) -> str:
-    return "heavy" if difficulty == "competent" else difficulty
+def current_name(difficulty: str) -> str:
+    """What a difficulty is called now: the game's creator renamed competent to heavy."""
+    return Difficulty.HEAVY.value if difficulty == "competent" else difficulty
 
 
 DIFFICULTY_RULES = {
@@ -117,7 +121,7 @@ class Complexity(Word):
 
     @property
     def multiplier(self) -> int:
-        return list(Complexity).index(self) + 1
+        return self.position + 1
 
     def strain_total(self, pc_count: int) -> int:
         return pc_count * self.multiplier
@@ -157,13 +161,7 @@ DEFAULT_ABILITIES = (Ability.HARASS, Ability.SCARE, Ability.KILL)
 type DangerId = Count
 
 
-class Replaceable(FrozenModel):
-    def replace(self, **changes: object) -> Self:
-        """A copy with ``changes``, built anew rather than copied so it is validated."""
-        return type(self)(**{**dict(self), **changes})
-
-
-class Danger(Replaceable):
+class Danger(FrozenModel):
     # Set by the scene it joins, so Undo can tell Dangers apart after one is removed.
     id: DangerId = 0
     name: str = ""
@@ -203,9 +201,17 @@ def require_own_ids(dangers: tuple[Danger, ...], next_id: int) -> None:
         raise ValueError("Each Danger needs its own id, below the next id.")
 
 
+def danger_at[D: Danger](dangers: tuple[D, ...], index: int) -> D:
+    if not 0 <= index < len(dangers):
+        raise ValueError("No such Danger.")
+    return dangers[index]
+
+
 def dangers_in_kit[D: Danger](dangers: tuple[D, ...], genre: Genre) -> tuple[tuple[D, ...], list[str]]:
-    """The Dangers ``genre`` has a class for, without a standing it lacks, and the labels of
-    the ones dropped."""
+    """The Dangers ``genre`` has a class for, and the labels of the ones dropped.
+
+    A kit without standings takes the standing off the Dangers it keeps.
+    """
     allowed = classes_for(genre)
     has_standing = PROFILES[genre].has_standing
     kept = tuple(
@@ -224,6 +230,8 @@ PC_MAX = 8
 PC_START = 4
 DANGERS_MAX = 4
 BARRICADE_MAX = 6
+# The hits the GM commits to the threshold, or raises it by, at once.
+THRESHOLD_AMOUNTS = range(1, 7)
 # Oldheart: a revelation every 4 spots advanced, 3 revelations unless the GM sets otherwise.
 REVELATION_STEP = 4
 REVELATIONS_DEFAULT = 3
@@ -235,7 +243,7 @@ class SceneEnd(StrEnum):
     LOST = "lost"
 
 
-class Scene(Replaceable):
+class Scene(FrozenModel):
     """A confrontation: the PCs against every Danger in it, sharing one threshold."""
 
     pc_count: Annotated[int, Field(strict=True, ge=PC_MIN, le=PC_MAX)] = PC_START
@@ -290,8 +298,10 @@ class Scene(Replaceable):
 
     @property
     def acting_index(self) -> int | None:
-        """The index of the Danger whose loadout the scene rolls on: the chosen one, or the
-        strongest."""
+        """The index of the Danger whose loadout the scene rolls on.
+
+        That is the chosen one, or else the strongest.
+        """
         if not self.dangers:
             return None
         if self.acting is None:
@@ -323,8 +333,10 @@ class Scene(Replaceable):
         return self._kept_within(pc_count=pc_count)
 
     def with_danger(self, danger: Danger, genre: Genre) -> Self:
-        """The scene with ``danger`` added under the next id; refused when ``genre`` lacks its
-        class or standing."""
+        """The scene with ``danger`` added under the next id.
+
+        Refused when ``genre`` lacks its class or standing.
+        """
         require_fits(danger, genre)
         if len(self.dangers) >= DANGERS_MAX:
             raise ValueError(f"A scene holds up to {DANGERS_MAX} Dangers.")
@@ -338,9 +350,11 @@ class Scene(Replaceable):
         )
 
     def cleared(self) -> Self:
-        """An empty scene. The PC count and the revelations to find stay, and so does the id
-        counter, so Undo never takes a new Danger for an old one; the scenario Danger it was
-        started from stays, so the next scene can start from the one after."""
+        """An empty scene that keeps the PC count and the revelations to find.
+
+        The id counter stays, so Undo never takes a new Danger for an old one. The scenario Danger
+        the scene was started from stays too, so the next scene can start from the one after.
+        """
         return type(self)(
             pc_count=self.pc_count,
             revelations=self.revelations,
@@ -373,7 +387,7 @@ class Scene(Replaceable):
         return self._kept_within(revelations=count)
 
     def rename(self, index: int, name: str) -> Self:
-        danger = self.danger_at(index)
+        danger = danger_at(self.dangers, index)
         dangers = (*self.dangers[:index], danger.replace(name=name), *self.dangers[index + 1 :])
         return self.replace(dangers=dangers)
 
@@ -381,21 +395,18 @@ class Scene(Replaceable):
         """The scene rolling on the Danger at ``index``, or on the strongest for None."""
         if index is None:
             return self.replace(acting=None)
-        return self.replace(acting=self.danger_at(index).id)
+        return self.replace(acting=danger_at(self.dangers, index).id)
 
     def without(self, index: int) -> Self:
         """The scene without the Danger at ``index``, the progress kept within the threshold."""
-        self.danger_at(index)
+        danger_at(self.dangers, index)
         return self._with_dangers(self.dangers[:index] + self.dangers[index + 1 :])
 
-    def danger_at(self, index: int) -> Danger:
-        if not 0 <= index < len(self.dangers):
-            raise ValueError("No such Danger.")
-        return self.dangers[index]
-
     def in_kit(self, genre: Genre) -> tuple[Self, list[str]]:
-        """The scene as ``genre`` can hold it: only the Dangers it has a class for (the labels
-        of the rest are returned), and only the trackers it has."""
+        """The scene as ``genre`` can hold it, and the labels of the Dangers dropped.
+
+        It keeps only the Dangers the kit has a class for, and only the trackers the kit has.
+        """
         profile = PROFILES[genre]
         kept, dropped = dangers_in_kit(self.dangers, genre)
         scene = self._with_dangers(kept)
@@ -441,8 +452,11 @@ def defending_attribute(genre: Genre, die: int) -> str:
 
 
 class Activation(FrozenModel):
-    """One roll of 3d6 on a Danger's loadout: the ability, the target and the defending
-    attribute each die picked, and the Danger as it was, with its index in the scene."""
+    """One roll of 3d6 on a Danger's loadout.
+
+    It holds the ability, the target and the defending attribute each die picked, and the Danger
+    as it was, with its index in the scene.
+    """
 
     dice: tuple[Die, Die, Die]
     ability: Ability
@@ -456,7 +470,7 @@ def activate(scene: Scene, genre: Genre, rng: Random) -> Activation:
     """Roll the ability die, then the target die, then the attribute die."""
     index = scene.acting_index
     if index is None:
-        raise ValueError("Add a Danger before activating.")
+        raise ValueError("Add a Danger first.")
     dice = (roll_d6(rng), roll_d6(rng), roll_d6(rng))
     return Activation(
         dice=dice,

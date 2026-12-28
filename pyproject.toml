@@ -98,6 +98,16 @@ ignore = [
 "tests/*" = ["PLR2004", "ARG"]
 # Every entry of the action tables takes the game and the form, used or not.
 "wid/web/forms.py" = ["ARG005"]
+# Every check takes the app, the pilot and the folder, reports whatever fails, and counts by hand.
+"wid/selftest.py" = ["ARG001", "BLE001", "PLR2004"]
+# The late imports keep the browser and --self-test from loading the terminal interface.
+"wid/cli.py" = ["PLC0415"]
+# The tests patch os.replace and os.chmod to fail a write.
+"wid/storage.py" = ["PTH101", "PTH105"]
+# winpty exists only on Windows, so it is imported where the terminal is started.
+"release/smoke_windows.py" = ["PLC0415"]
+# An export takes the game's parts one by one.
+"wid/export.py" = ["PLR0913"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["wid"]

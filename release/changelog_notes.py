@@ -15,7 +15,8 @@ CHANGELOG = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
 def section(changelog: str, tag: str) -> str:
     """The text under ``## [<version>]``, up to the next section or the link list at the end."""
     version = re.escape(tag.removeprefix("v"))
-    match = re.search(rf"^## \[{version}\][^\n]*\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)", changelog, re.M | re.S)
+    pattern = rf"^## \[{version}\][^\n]*\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)"
+    match = re.search(pattern, changelog, re.MULTILINE | re.DOTALL)
     notes = match.group(1).strip() if match else ""
     if not notes:
         raise LookupError(f"CHANGELOG.md has no notes for {tag}.")

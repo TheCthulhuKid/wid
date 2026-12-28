@@ -1,9 +1,10 @@
-"""The Game Master's sitting: the genre kit, the scenario and the scene, with an action for
-each control.
+"""The Game Master's sitting, with an action for each control.
 
-Like ``Game``, each action returns the feedback to show and refuses with ``ValueError``. An
-activation changes nothing, so like **Roll 1d6** it is logged and not undone; a clash moves the
-threshold, so it is undoable like a player's roll, and taking it back gives no die back.
+It holds the genre kit, the scenario and the scene. Like ``Game``, each action returns the
+feedback to show and refuses with ``ValueError``.
+
+An activation changes nothing, so like **Roll 1d6** it is logged and not undone. A clash moves
+the threshold, so it is undoable like a player's roll, and taking it back gives no die back.
 """
 
 from pathlib import Path
@@ -20,15 +21,15 @@ from wid.dangers import (
     Scene,
     SceneEnd,
     activate,
+    danger_at,
 )
-from wid.formatting import (
+from wid.formatting import counted, one_line
+from wid.gm_formatting import (
     acting_notice,
     activation_line,
     barricade_text,
-    counted,
     danger_kind,
     danger_summary,
-    one_line,
     revelations_line,
     roll_on_line,
     scenario_line,
@@ -46,7 +47,7 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import chosen_sheet, write_sheet
-from wid.sessions import GmSave, Role, parse_save, session_file_path
+from wid.sessions import GmSave, session_file_path
 from wid.storage import write_text
 
 
@@ -81,10 +82,6 @@ class GmGame(BaseGame[GmState, GmSave]):
         return PROFILES[self.genre]
 
     @property
-    def role(self) -> Role:
-        return Role.GM
-
-    @property
     def scene_from_scenario(self) -> ScenarioDanger | None:
         """The scenario Danger the scene was started from, unless the GM has since removed it."""
         danger_id = self.scene.scenario_danger_id if self.scene.dangers else None
@@ -92,8 +89,11 @@ class GmGame(BaseGame[GmState, GmSave]):
 
     @property
     def next_scenario_index(self) -> int:
-        """The scenario Danger to offer for the next scene: the one after the Danger the last
-        scene started from, or the first after the last or when there is none."""
+        """The scenario Danger to offer for the next scene.
+
+        That is the one after the Danger the last scene started from. It is the first one after
+        the last, or when no scene started from the scenario.
+        """
         ids = [danger.id for danger in self.scenario.dangers]
         if self.scene.scenario_danger_id not in ids:
             return 0
@@ -145,9 +145,6 @@ class GmGame(BaseGame[GmState, GmSave]):
             history=tuple(self.history),
         )
 
-    def parse_save(self, text: str) -> GmSave:
-        return parse_save(text, Role.GM)
-
     def take_over(self, saved: GmSave) -> None:
         super().take_over(saved)
         self.genre = saved.genre
@@ -156,19 +153,20 @@ class GmGame(BaseGame[GmState, GmSave]):
         self.last_activation = None
 
     def sheet_lines(self) -> list[str]:
-        """The kit, the scenario, the PC count, each Danger and the scene; an empty scenario or
-        scene has no line."""
+        """The kit, the scenario, the PC count, each Danger and the scene.
+
+        An empty scenario or scene has no line.
+        """
         scene = self.scene
-        lines = [f"Kit: {self.profile.name}"]
-        if self.scenario != Scenario():
-            lines.append(scenario_line(self.scenario))
-        lines.append(f"PCs: {scene.pc_count}")
-        lines += [danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)]
-        if scene.dangers:
-            lines.append(scene_summary(scene))
-        if self.profile.has_revelations:
-            lines.append(revelations_line(scene))
-        return lines
+        lines = (
+            f"Kit: {self.profile.name}",
+            "" if self.scenario.empty else scenario_line(self.scenario),
+            f"PCs: {scene.pc_count}",
+            *(danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)),
+            scene_summary(scene) if scene.dangers else "",
+            revelations_line(scene) if self.profile.has_revelations else "",
+        )
+        return [line for line in lines if line]
 
     def set_pc_count(self, pc_count: int) -> str:
         if pc_count == self.scene.pc_count:
@@ -196,7 +194,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         self.scene = self.scene.rename(index, name)
 
     def remove_danger(self, index: int) -> str:
-        label = self.scene.danger_at(index).label(index)
+        label = danger_at(self.scene.dangers, index).label(index)
         with self.undoable("Danger removed"):
             self.scene = self.scene.without(index)
         return self.notice(f"Removed {label}.")
@@ -290,10 +288,13 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.notice(f"Revelations to find: {count}. {revelations_line(self.scene)}.")
 
     def keep_scene(self, genre: Genre) -> str:
-        """Change kit and keep the scene and the scenario, less the Dangers of a class the new
-        kit lacks."""
+        """Change kit and keep the scene and the scenario.
+
+        Dangers of a class the new kit lacks are dropped.
+        """
         if genre == self.genre:
             return ""
+        self.last_activation = None
         with self.undoable("kit change", options=True):
             self.scene, dropped = self.scene.in_kit(genre)
             self.scenario, dropped_from_scenario = self.scenario.in_kit(genre)
@@ -349,21 +350,23 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.notice(f"Changed {danger.label(index)} to {danger_kind(danger)}.")
 
     def remove_scenario_danger(self, index: int) -> str:
-        label = self.scenario.danger_at(index).label(index)
+        label = danger_at(self.scenario.dangers, index).label(index)
         with self.undoable("scenario Danger removed"):
             self.scenario = self.scenario.without(index)
         return self.notice(f"Removed {label} from the scenario.")
 
     def clear_scenario(self) -> str:
-        if self.scenario == Scenario():
+        if self.scenario.empty:
             return ""
         with self.undoable("scenario cleared"):
-            self.scenario = Scenario()
+            self.scenario = self.scenario.cleared()
         return self.notice("Scenario cleared.")
 
     def import_scenario(self, text: str, choice: int | None = None) -> str:
-        """Replace the scenario with one read from a sheet; with several, ``choice`` says which,
-        and without it ``ChooseScenario`` names them."""
+        """Replace the scenario with one read from a sheet.
+
+        With several in the sheet, ``choice`` says which. Without it ``ChooseScenario`` names them.
+        """
         sheet = chosen_sheet(text, choice)
         scenario = self.scenario.replaced_by(sheet, self.genre)
         with self.undoable("scenario import"):
@@ -377,7 +380,7 @@ class GmGame(BaseGame[GmState, GmSave]):
 
     def scenario_text(self) -> str:
         """The scenario as a sheet, for an export."""
-        if self.scenario == Scenario():
+        if self.scenario.empty:
             raise ValueError("The scenario is empty: write or import one first.")
         return write_sheet(self.scenario, self.genre)
 
@@ -400,7 +403,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         """Start a scene with the scenario Danger at ``index``; the last one must end first."""
         if self.scene.dangers:
             raise ValueError("End this scene first.")
-        danger = self.scenario.danger_at(index)
+        danger = danger_at(self.scenario.dangers, index)
         with self.undoable("scene start"):
             self.scene = self.scene.starting(danger.in_scene(), self.genre, danger.id)
         return self.notice(f"Scene started: {danger.label(index)}.")
@@ -417,8 +420,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.close_scene(SceneEnd.LOST)
 
     def close_scene(self, end: SceneEnd) -> str:
-        """Record the scene and its notes in the history and empty it; the feedback leaves the
-        notes out."""
+        """Record the scene and its notes in the history and empty it.
+
+        The feedback leaves the notes out.
+        """
         record = scene_record(self.scene, end)
         with self.undoable(f"{end} scene"):
             self.scene = self.scene.cleared()

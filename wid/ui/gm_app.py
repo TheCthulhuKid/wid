@@ -18,10 +18,10 @@ from textual.widgets import (
 )
 
 from wid.dangers import BARRICADE_MAX, DANGERS_MAX, DangerClass, Difficulty, classes_for
-from wid.formatting import (
-    GM_KIT_QUESTION,
+from wid.formatting import GM_KIT_QUESTION, SCENARIO_CHOICE_QUESTION
+from wid.gm import GmGame
+from wid.gm_formatting import (
     NO_ACTIVATION_HINT,
-    SCENARIO_CHOICE_QUESTION,
     activation_line,
     barricade_text,
     class_reference_rows,
@@ -34,7 +34,6 @@ from wid.formatting import (
     scenario_danger_text,
     scene_summary,
 )
-from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.rolls import Standing
 from wid.scenario import (
@@ -43,7 +42,6 @@ from wid.scenario import (
     INCITEMENTS,
     SCENARIO_DANGERS_MAX,
     SCENARIO_TEXTS,
-    Scenario,
     ScenarioList,
     Slot,
     TypedSlot,
@@ -294,7 +292,7 @@ class GmApp(BaseApp[GmGame]):
             row.display = profile.has_standing
         full = len(scenario.dangers) >= SCENARIO_DANGERS_MAX
         self.query_one("#add-scenario-danger", Button).disabled = full
-        self.query_one("#clear-scenario", Button).disabled = scenario == Scenario()
+        self.query_one("#clear-scenario", Button).disabled = scenario.empty
 
     def show_reference(self) -> None:
         """The kit's classes, and the difficulties for the scene's PCs."""

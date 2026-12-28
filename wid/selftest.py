@@ -10,7 +10,7 @@ import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from random import Random
-from typing import Any
+from typing import Any, NamedTuple
 
 import uvicorn
 from textual.pilot import Pilot
@@ -35,7 +35,7 @@ def require(condition: object, message: str) -> None:
 
 
 async def check_screen(app: RollerApp, pilot: Pilot, folder: Path) -> None:
-    require(app.query_one("#genre"), "the genre selector is missing")
+    app.query_one("#genre")
     width = app.query_one("#output").styles.width
     require(width is not None and width.is_fraction, "the stylesheet did not load")
 
@@ -97,14 +97,15 @@ async def http_get(port: int, target: str, cookie: str = "") -> str:
 
 def set_cookie(response: str, name: str) -> str:
     """The ``name=value`` pair a raw HTTP response sets for cookie ``name``."""
-    match = re.search(rf"^set-cookie: ({re.escape(name)}=[^;\r\n]*)", response, re.I | re.M)
+    pattern = rf"^set-cookie: ({re.escape(name)}=[^;\r\n]*)"
+    match = re.search(pattern, response, re.IGNORECASE | re.MULTILINE)
     if match is None:
         raise AssertionError("the address with the token set no cookie")
     return match.group(1)
 
 
 async def served_page(game: BaseGame) -> str:
-    """Serve ``game`` for real, as ``wid --web`` does, and return its page.
+    """Serve ``game`` for real, as ``wid`` does, and return its page.
 
     In a frozen release this proves uvicorn's by-name imports and the page's templates and
     static files were bundled.
@@ -176,9 +177,15 @@ SUITES: tuple[tuple[type[BaseApp[Any]], tuple[tuple[str, Check[Any]], ...]], ...
 )
 
 
-async def run_checks(folder: Path) -> list[tuple[str, str | None]]:
-    """Run every suite's checks in one headless app each; a result is (name, error or None)."""
-    results: list[tuple[str, str | None]] = []
+class Checked(NamedTuple):
+    name: str
+    # None when the check passed.
+    error: str | None = None
+
+
+async def run_checks(folder: Path) -> list[Checked]:
+    """Run every suite's checks in one headless app each."""
+    results: list[Checked] = []
     for app_class, checks in SUITES:
         app = app_class(rng=Random(1), settings_path=folder / "settings.json")
         async with app.run_test(size=(100, 40)) as pilot:
@@ -187,9 +194,9 @@ async def run_checks(folder: Path) -> list[tuple[str, str | None]]:
                 try:
                     await check(app, pilot, folder)
                 except Exception as error:
-                    results.append((name, f"{type(error).__name__}: {error}"))
+                    results.append(Checked(name, f"{type(error).__name__}: {error}"))
                 else:
-                    results.append((name, None))
+                    results.append(Checked(name))
     return results
 
 

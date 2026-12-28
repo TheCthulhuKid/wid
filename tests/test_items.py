@@ -1,6 +1,7 @@
 from random import Random
 
 import pytest
+from helpers import ScriptedRandom
 
 from wid.profiles import PROFILES, Genre
 from wid.rolls import BonusKind, RollRequest
@@ -42,8 +43,8 @@ def test_a_bonus_needs_a_name_and_a_roll(session_factory):
 def test_expertise_adds_one_hit_once(session_factory):
     session = session_factory()
     session.set_bonus_name(BonusKind.EXPERTISE, "Training")
-    initial = roll_test(session)
-    assert session.apply_expertise().totals.hits == initial.totals.hits + 1
+    shown = roll_test(session).totals.hits
+    assert session.apply_expertise().totals.hits == shown + 1
     with pytest.raises(ValueError, match="already been applied"):
         session.apply_expertise()
 
@@ -54,3 +55,11 @@ def test_second_contact_has_no_items(session_factory):
     roll_test(session)
     with pytest.raises(ValueError, match="Second Contact has no items"):
         session.apply_item(BonusKind.APPROPRIATE_ITEM, 0)
+
+
+def test_an_item_turns_a_miss_already_shown_into_a_hit(session_factory):
+    session = session_factory()
+    session.set_bonus_name(BonusKind.APPROPRIATE_ITEM, "Sword")
+    rolled = session.roll(RollRequest(), rng=ScriptedRandom([4, 4, 4, 4]))
+    assert rolled.totals.dice_hits == 0
+    assert session.apply_item(BonusKind.APPROPRIATE_ITEM, 0).totals.dice_hits == 1

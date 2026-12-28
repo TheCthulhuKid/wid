@@ -10,15 +10,11 @@ typed line that would read as one of these is written after a ``\\``, which the 
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Literal
 
-from wid.dangers import DangerClass, Difficulty, renamed
-from wid.formatting import (
-    INCITEMENT_ROLLS,
-    SCENARIO_LIST_LABELS,
-    danger_kind,
-    loadout_rows,
-    one_line,
-)
+from wid.dangers import DangerClass, Difficulty, current_name
+from wid.formatting import one_line
+from wid.gm_formatting import INCITEMENT_ROLLS, SCENARIO_LIST_LABELS, danger_kind, loadout_rows
 from wid.profiles import Genre
 from wid.rolls import Standing
 from wid.scenario import (
@@ -28,11 +24,11 @@ from wid.scenario import (
     Scenario,
     ScenarioDanger,
     ScenarioList,
+    Slot,
 )
 
 TEXT_LABELS = {"pitch": "Pitch", "cast": "Cast", "themes": "Themes"}
 LISTS = {label.lower(): kind for kind, label in SCENARIO_LIST_LABELS.items()}
-INCITEMENT = "incitement"
 
 AUTHOR = re.compile(r"^\*By (.+)\*$")
 TEXT_LABEL = re.compile(r"^\*\*([^*]+):\*\*\s*(.*)$")
@@ -47,7 +43,7 @@ ESCAPE = "\\"
 
 # Where the next plain line goes: a text field's lines, a list's entries, the incitement
 # table, or nowhere, in a section wid does not keep (Tasks).
-type Target = list[str] | ScenarioList | str | None
+type Target = list[str] | ScenarioList | Literal[Slot.INCITEMENT] | None
 
 
 class ChooseScenario(Exception):
@@ -91,8 +87,7 @@ class ScenarioDraft:
 def read_sheets(text: str) -> tuple[Scenario, ...]:
     """The scenarios in a sheet, in the file's order; text before the first title is skipped."""
     drafts: list[ScenarioDraft] = []
-    for line in text.splitlines():
-        line = line.rstrip()
+    for line in map(str.rstrip, text.splitlines()):
         if line.startswith("# "):
             drafts.append(ScenarioDraft(line[2:].strip()))
         elif drafts and not RULE.match(line):
@@ -101,8 +96,10 @@ def read_sheets(text: str) -> tuple[Scenario, ...]:
 
 
 def chosen_sheet(text: str, choice: int | None = None) -> Scenario:
-    """The one scenario in a sheet, or the one at ``choice``; several with no choice raise
-    ``ChooseScenario`` with their titles."""
+    """The one scenario in a sheet, or the one at ``choice``.
+
+    Several with no choice raise ``ChooseScenario`` with their titles.
+    """
     sheets = read_sheets(text)
     if not sheets:
         raise ValueError("This file has no scenario: each starts with a line such as # Title.")
@@ -115,8 +112,11 @@ def chosen_sheet(text: str, choice: int | None = None) -> Scenario:
 
 
 def read_line(draft: ScenarioDraft, line: str) -> None:
-    """Take one line into the scenario being read: the first reader whose pattern matches and
-    that takes the line, or else the field being written."""
+    """Take one line into the scenario being read.
+
+    It goes to the first reader whose pattern matches and that takes the line, or else to the
+    field being written.
+    """
     for pattern, read in LINE_READERS:
         if (match := pattern.match(line)) and read(draft, match):
             return
@@ -142,8 +142,10 @@ def read_author(draft: ScenarioDraft, match: re.Match[str]) -> bool:
 
 
 def read_text_label(draft: ScenarioDraft, match: re.Match[str]) -> bool:
-    """``**Notes:**`` is the Danger's under a Danger and the scenario's above them; another
-    label starts a section wid skips."""
+    """``**Notes:**`` is the Danger's under a Danger and the scenario's above them.
+
+    Another label starts a section wid skips.
+    """
     label, danger = match.group(1).strip().lower(), draft.danger
     draft.target = None
     if label == "notes" and danger is not None:
@@ -158,7 +160,7 @@ def read_text_label(draft: ScenarioDraft, match: re.Match[str]) -> bool:
 
 def read_list_label(draft: ScenarioDraft, match: re.Match[str]) -> bool:
     label = match.group(1).strip().lower()
-    draft.target = LISTS.get(label) or (INCITEMENT if label == INCITEMENT else None)
+    draft.target = LISTS.get(label) or (Slot.INCITEMENT if label == Slot.INCITEMENT else None)
     if isinstance(draft.target, ScenarioList):
         draft.lists.setdefault(draft.target, [])
     draft.found = draft.found or draft.target is not None
@@ -176,14 +178,13 @@ def read_kind(draft: ScenarioDraft, match: re.Match[str]) -> bool:
 
 def read_row(draft: ScenarioDraft, match: re.Match[str]) -> bool:
     """A table row: the incitement's entry, or a Danger's ability. Headers are skipped."""
-    cells = [cell.strip() for cell in match.group(1).strip("|").split("|")]
-    if cells[0].lower() == "d6" or not cells[0].strip("-: "):
+    first, _, rest = match.group(1).strip("|").partition("|")
+    if first.strip().lower() == "d6" or not first.strip("-: "):
         return True
-    second = cells[1] if len(cells) > 1 else ""
-    if draft.target == INCITEMENT:
-        draft.incitement.append(second)
+    if draft.target == Slot.INCITEMENT:
+        draft.incitement.append(rest.strip())
     elif draft.danger is not None:
-        draft.danger.abilities.append(second)
+        draft.danger.abilities.append(rest.partition("|")[0].strip())
     return True
 
 
@@ -255,7 +256,7 @@ def built_danger(draft: DangerDraft, danger_id: int, where: str) -> ScenarioDang
 def known[E: StrEnum](kind: type[E], word: str, where: str, what: str) -> E:
     """The choice ``word`` names, in any case; a sheet's Competent is now Heavy."""
     try:
-        return kind(renamed(word.lower()))
+        return kind(current_name(word.lower()))
     except ValueError:
         raise ValueError(f'{where}: wid knows no {what} "{word}".') from None
 
@@ -275,8 +276,10 @@ def require_loadout(danger: ScenarioDanger, abilities: list[str], where: str) ->
 
 
 def write_sheet(scenario: Scenario, genre: Genre) -> str:
-    """One scenario as a sheet, with wid's hits, threshold and loadout for ``genre``; a field
-    left empty is left out, and the lists and incitement are always written."""
+    """One scenario as a sheet, with wid's hits, threshold and loadout for ``genre``.
+
+    A field left empty is left out. The lists and the incitement are always written.
+    """
     lines = [f"# {one_line(scenario.title) or 'Untitled'}", ""]
     if author := one_line(scenario.author):
         lines += [f"*By {author}*", ""]

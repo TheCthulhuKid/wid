@@ -1,5 +1,7 @@
-"""What every mode shares: the history, the session name, notes and file path, Undo, saving,
-loading, exporting and the recovery copy.
+"""What both roles share.
+
+That is the history, the session name, notes and file path, Undo, saving, loading, exporting and
+the recovery copy.
 
 Each action returns the feedback to show (empty when there is nothing to say), and a refused
 action raises ``ValueError`` with a message for the player. Saving and exporting raise
@@ -21,7 +23,7 @@ from wid.export import history_markdown
 from wid.history import HistoryEntry, history_statistics
 from wid.profiles import WiDProfile
 from wid.rolls import roll_d6
-from wid.sessions import NAME_MAX, CharacterDetails, Recovery, Role, SaveFile, session_file_path
+from wid.sessions import NAME_MAX, CharacterDetails, Recovery, Role, SaveFile, parse_save, session_file_path
 from wid.storage import write_text
 
 
@@ -69,9 +71,15 @@ class Before[State](NamedTuple):
 
 
 class BaseGame[State: BaseModel, Save: SaveFile](ABC):
-    """What every mode shares. A mode supplies its state (``state``, the names typed into it,
-    ``restore``), what a save keeps (``snapshot``, ``saved_session``, ``parse_save``,
-    ``take_over``) and the sheet an export lists."""
+    """What both roles share.
+
+    A role supplies its state (``state``, the names typed into it, ``restore``), what a save
+    keeps (``save_model``, ``snapshot``, ``saved_session``, ``take_over``) and the sheet an
+    export lists.
+    """
+
+    # The kind of save this role writes and reads. The role itself follows from it.
+    save_model: type[Save]
 
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         self.rng = rng if rng is not None else Random()
@@ -94,11 +102,6 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
 
     @property
     @abstractmethod
-    def save_model(self) -> type[Save]:
-        """The kind of save this mode writes and reads."""
-
-    @property
-    @abstractmethod
     def profile(self) -> WiDProfile:
         """The genre kit the game is played in."""
 
@@ -108,9 +111,9 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
         """Whether the state has anything to lose, apart from the history and typed text."""
 
     @property
-    @abstractmethod
     def role(self) -> Role:
         """Whose game this is: the player's or the GM's."""
+        return self.save_model.role
 
     @property
     def savable(self) -> bool:
@@ -130,22 +133,22 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
         return ()
 
     def restore_options(self, options: Any) -> None:
-        """Put back what ``options`` kept; nothing, unless the mode has options."""
+        """Put back what ``options`` kept; nothing, unless the role has options."""
 
     @abstractmethod
     def saved_session(self, name: str) -> Save:
         """The game as a save file holds it, under ``name``."""
 
-    @abstractmethod
     def parse_save(self, text: str) -> Save:
-        """A save of this mode from its JSON; a ``ValueError`` says why one cannot be read."""
+        """A save of this role from its JSON; a ``ValueError`` says why one cannot be read."""
+        return parse_save(text, self.save_model)
 
     @abstractmethod
     def sheet_lines(self) -> list[str]:
         """The state as short lines for an export's sheet section."""
 
     def export_character(self) -> CharacterDetails | None:
-        """The character an export names under the title, when the mode has one."""
+        """The character an export names under the title, when the role has one."""
         return None
 
     def record(self, entry: HistoryEntry) -> None:
@@ -241,7 +244,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     def undoable(self, change: str, *, options: bool = False) -> Iterator[None]:
         """Run a change to the state so Undo can take it back; a refused change adds nothing.
 
-        ``options`` keeps the mode's options too, for a change that resets them.
+        ``options`` keeps the role's options too, for a change that resets them.
         """
         state = self.state.model_copy(deep=True)
         kept = self.options() if options else None
@@ -325,7 +328,8 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
             text = self.recovery_path.read_text(encoding="utf-8")
             recovery = Recovery.read(text)
             if not isinstance(recovery.game, self.save_model):
-                raise ValueError("The recovery copy holds the other mode's game.")
+                refusal = "The recovery copy holds the other role's game."
+                raise ValueError(refusal)  # noqa: TRY004 a refusal for the player, like the others
         self.take_over(recovery.game)
         self.name, self.path = recovery.name, recovery.path
         self.saved_snapshot = None

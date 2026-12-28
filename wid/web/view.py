@@ -16,6 +16,7 @@ from wid.dangers import (
     PC_MAX,
     PC_MIN,
     REVELATIONS_MAX,
+    THRESHOLD_AMOUNTS,
     Complexity,
     Danger,
     DangerClass,
@@ -23,41 +24,19 @@ from wid.dangers import (
     classes_for,
 )
 from wid.formatting import (
-    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
-    CLASS_REFERENCE_COLUMNS,
-    CORRUPTION_AMOUNTS,
-    DIFFICULTY_REFERENCE_COLUMNS,
-    INCITEMENT_ROLLS,
-    LOADOUT_COLUMNS,
-    NO_ACTIVATION_HINT,
     NO_RESULT_HINT,
     POWER_LABELS,
     RANKS_HINT,
-    REFERENCE_DICE,
-    ROLL_ON_LABELS,
-    SCENARIO_LIST_LABELS,
     SPEND_LABELS,
-    THRESHOLD_AMOUNTS,
-    activation_line,
     attribute_label,
-    barricade_text,
-    class_reference_rows,
     corruption_status,
     costs_line,
-    danger_summary,
-    danger_title,
-    difficulty_reference_rows,
     extra_hits_text,
-    loadout_heading,
-    loadout_rows,
     pool_line,
     resources_reminder,
     result_text,
-    revelations_line,
-    scenario_danger_text,
-    scene_summary,
     strain_box_name,
     strain_status,
     strain_summary,
@@ -67,9 +46,32 @@ from wid.formatting import (
 )
 from wid.game import Game
 from wid.gm import GmGame
+from wid.gm_formatting import (
+    CLASS_REFERENCE_COLUMNS,
+    DIFFICULTY_REFERENCE_COLUMNS,
+    INCITEMENT_ROLLS,
+    LOADOUT_COLUMNS,
+    NO_ACTIVATION_HINT,
+    REFERENCE_DICE,
+    ROLL_ON_LABELS,
+    SCENARIO_LIST_LABELS,
+    activation_line,
+    barricade_text,
+    class_reference_rows,
+    danger_summary,
+    danger_title,
+    difficulty_reference_rows,
+    loadout_heading,
+    loadout_rows,
+    revelations_line,
+    scenario_danger_text,
+    scene_summary,
+)
 from wid.history import history_statistics
 from wid.profiles import PROFILES, Genre
 from wid.rolls import (
+    BARRICADE_SPENDS,
+    CORRUPTION_AMOUNTS,
     RANKS,
     RESOURCES_MAX,
     RESOURCES_MIN,
@@ -82,7 +84,7 @@ from wid.rolls import (
     RollSession,
     Standing,
 )
-from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
+from wid.scenario import SCENARIO_DANGERS_MAX
 from wid.sessions import NAME_MAX, example_path
 from wid.web.forms import NeedsConfirmation, slot_field
 
@@ -246,7 +248,7 @@ def result_context(session: RollSession) -> dict[str, object]:
         "reminder": resources_reminder(result),
         "result_text": result_text(result),
         # The totals, each with its outcome for colour; the browser spaces them out instead of "|".
-        "totals": [(text, outcome) for text, outcome in summary_parts(result) if outcome],
+        "totals": [part for part in summary_parts(result) if part.outcome],
         "extra_hits": extra_hits_text(result.request.extra_hits),
     }
 
@@ -348,7 +350,7 @@ def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
         "roll_on_labels": ROLL_ON_LABELS,
         "scene_danger_text": scenario_danger_text(game.scene_from_scenario),
         "incitement_rolls": INCITEMENT_ROLLS,
-        "scenario_empty": game.scenario == Scenario(),
+        "scenario_empty": game.scenario.empty,
         "scenario_full": len(game.scenario.dangers) >= SCENARIO_DANGERS_MAX,
         "field": slot_field,
     }

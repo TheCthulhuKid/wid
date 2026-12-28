@@ -106,6 +106,13 @@ def test_reminder_only_for_this_kit_with_extra_hits(full_pool, session_factory):
     assert resources_reminder(core.roll(RollRequest(), rng=ScriptedRandom([6] * 4))) == ""
 
 
+def test_a_sacrifice_at_a_full_pool_is_refused_and_keeps_the_item(full_pool):
+    full_pool.set_bonus_name(BonusKind.APPROPRIATE_ITEM, "Rope")
+    with pytest.raises(ValueError):
+        full_pool.sacrifice_item(BonusKind.APPROPRIATE_ITEM)
+    assert full_pool.bonuses.appropriate_item == "Rope"
+
+
 def test_barricades_cost_resources_and_a_sacrificed_item_gives_three():
     game = Game()
     game.change_kit(KIT)

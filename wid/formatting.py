@@ -1,23 +1,10 @@
 """Plain-text renderings of the game, shared by every front end and the history log."""
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, NamedTuple
 
-from wid.dangers import (
-    BARRICADE_MAX,
-    DEFAULT_ABILITIES,
-    TARGETS,
-    Ability,
-    Activation,
-    Complexity,
-    Danger,
-    Difficulty,
-    Scene,
-    SceneEnd,
-    classes_for,
-    defending_attribute,
-)
-from wid.profiles import PROFILES, Genre
+from wid.dangers import Difficulty
+from wid.profiles import PROFILES
 from wid.rolls import (
     MANIFESTATION_EFFECTS,
     MANIFESTATION_LIMIT,
@@ -38,7 +25,6 @@ from wid.rolls import (
     TechState,
     standing_label,
 )
-from wid.scenario import RollOn, Scenario, ScenarioDanger, ScenarioList, Slot
 
 BONUS_LABELS = {
     BonusKind.EXPERTISE: "Expertise",
@@ -47,12 +33,16 @@ BONUS_LABELS = {
     BonusKind.CRAFTED_ITEM: "Crafted Item",
 }
 
-# A piece of text and the outcome it should be coloured as, if any.
-Part = tuple[str, Outcome | None]
+
+class Part(NamedTuple):
+    """A piece of text and the outcome it should be coloured as, if any."""
+
+    text: str
+    outcome: Outcome | None = None
 
 
 def _plain(parts: list[Part]) -> str:
-    return "".join(text for text, _ in parts)
+    return "".join(part.text for part in parts)
 
 
 def describe_dice(result: RollResult) -> str:
@@ -66,32 +56,27 @@ def describe_dice(result: RollResult) -> str:
 
 def dice_parts(result: RollResult) -> list[list[Part]]:
     """Compact per-die lines for the result panel, one list of parts per die."""
-    lines: list[list[Part]] = []
-    for index, die in enumerate(result.dice):
-        outcome = die.classify(result.request)
-        lines.append(
-            [
-                (f"{index + 1}: {die.raw}+{die.bonus}={die.effective} ", None),
-                (outcome.value, outcome),
-            ]
-        )
-    return lines
+    outcomes = (die.classify(result.request) for die in result.dice)
+    return [
+        [Part(f"{index + 1}: {die.raw}+{die.bonus}={die.effective} "), Part(outcome.value, outcome)]
+        for index, (die, outcome) in enumerate(zip(result.dice, outcomes, strict=True))
+    ]
 
 
 def summary_parts(result: RollResult) -> list[Part]:
     totals = result.totals
-    parts: list[Part] = [
-        (
-            f"Hits: {totals.hits} (dice {totals.dice_hits}, expertise {totals.expertise_hits})",
-            Outcome.HIT,
+    bar = Part(" | ")
+    parts = [
+        Part(
+            f"Hits: {totals.hits} (dice {totals.dice_hits}, expertise {totals.expertise_hits})", Outcome.HIT
         ),
-        (" | ", None),
-        (f"Misses: {totals.misses}", Outcome.MISS),
-        (" | ", None),
-        (f"Fumbles: {totals.fumbles}", Outcome.FUMBLE),
+        bar,
+        Part(f"Misses: {totals.misses}", Outcome.MISS),
+        bar,
+        Part(f"Fumbles: {totals.fumbles}", Outcome.FUMBLE),
     ]
     if extra := extra_hits_text(result.request.extra_hits):
-        parts += [(" | ", None), (extra, None)]
+        parts += [bar, Part(extra)]
     return parts
 
 
@@ -128,16 +113,14 @@ def costs_line(
 ) -> str:
     """The test's strain, Corruption and Tech left. A bonus on a paid test isn't ``charged``."""
     profile = PROFILES[result.request.profile_id]
-    parts = []
-    if profile.has_powers:
-        strain = result.strain_delta if charged else 0
-        parts.append(f"Strain: +{strain} (session {total_strain})")
-    if profile.has_corruption:
-        corruption = result.corruption_delta if charged else 0
-        parts.append(f"Corruption: +{corruption} (session {total_corruption})")
-    if tech_pieces is not None:
-        parts.append(f"Tech remaining: {tech_strengths(tech_pieces)}")
-    return " | ".join(parts)
+    strain = result.strain_delta if charged else 0
+    corruption = result.corruption_delta if charged else 0
+    parts = (
+        f"Strain: +{strain} (session {total_strain})" if profile.has_powers else "",
+        f"Corruption: +{corruption} (session {total_corruption})" if profile.has_corruption else "",
+        f"Tech remaining: {tech_strengths(tech_pieces)}" if tech_pieces is not None else "",
+    )
+    return " | ".join(part for part in parts if part)
 
 
 def roll_line(result: RollResult) -> str:
@@ -185,18 +168,10 @@ def manifestation_note(attributes: tuple[str, ...], manifestations: int) -> str:
 
 def resources_reminder(result: RollResult) -> str:
     """For kits with Resources, a reminder that hits beyond the first can buy Resources."""
-    if not PROFILES[result.request.profile_id].has_resources or result.totals.hits < 2:
+    if not PROFILES[result.request.profile_id].has_resources or result.totals.hits <= 1:
         return ""
     return "Extra hits can be spent to gain Resources."
 
-
-# Corruption gained by hand at once. A reroll gains one per die, so it can gain more.
-CORRUPTION_AMOUNTS = range(1, 7)
-# What This Isn't Happening's barricade can be built or strengthened with: a full pool can't be
-# spent, as it never falls below 1.
-BARRICADE_SPENDS = range(1, RESOURCES_MAX)
-# The hits the GM commits to the threshold, or raises it by, at once.
-THRESHOLD_AMOUNTS = range(1, 7)
 
 POWER_LABELS = {
     PowerMode.RELIABLE: "Reliable power (+1 die, +1 strain)",
@@ -224,7 +199,6 @@ def spend_summary(spend: ResourceSpend, pool: int) -> str:
     return f"{text}. Resources reset to {pool}."
 
 
-# What the front ends ask before replacing or losing something.
 NEW_GAME_QUESTION = (
     "A genre kit lasts the whole game, so changing it starts a new game: the character, "
     "history, notes and file path are cleared. Unsaved changes will be lost."
@@ -255,8 +229,11 @@ def replace_question(kind: Literal["save", "file"], path: object) -> str:
 
 
 def quit_question(here: bool, other_screen: str = "") -> str:
-    """What quitting asks. ``other_screen`` names the screen waiting behind this one when it has
-    unsaved changes, and ``here`` says whether this one has them too."""
+    """What quitting asks.
+
+    ``other_screen`` names the screen waiting behind this one when it has unsaved changes.
+    ``here`` says whether this one has them too.
+    """
     if not other_screen:
         return QUIT_QUESTION
     if here:
@@ -268,7 +245,6 @@ def load_question(name: str) -> str:
     return f"Load {name}? This replaces the current game and history. Unsaved changes will be lost."
 
 
-# Words both front ends show.
 CHARACTER_LABELS = {"name": "Name", "looks": "Looks", "nature": "Nature"}
 RANKS_HINT = "Give each attribute a different rank (1–3), then start."
 NO_RESULT_HINT = "Roll an attribute to see the dice here."
@@ -395,7 +371,7 @@ def bonuses_line(session: RollSession) -> str:
 
 
 def powers_line(session: RollSession) -> str:
-    powers = zip(POWERS, session.power_names)
+    powers = zip(POWERS, session.power_names, strict=True)
     named = [f"{one_line(name)} ({mode})" for mode, name in powers if name.strip()]
     return f"Powers: {', '.join(named)}" if named else ""
 
@@ -440,176 +416,3 @@ SHEET_LINES: tuple[Callable[[RollSession], str], ...] = (
 def sheet_lines(session: RollSession) -> list[str]:
     """The sheet as short lines for an export: ranks, strain, names and the kit's own state."""
     return [text for line in SHEET_LINES if (text := line(session))]
-
-
-# The GM's screens.
-NO_DANGER_HINT = "Add a Danger to start the scene."
-NO_ACTIVATION_HINT = "Activate the Danger to see its roll here."
-SCENARIO_LIST_LABELS = {
-    ScenarioList.SCENE_STARTERS: "Scene starters",
-    ScenarioList.NPCS: "NPCs",
-    ScenarioList.WAYPOINTS: "Waypoints",
-    ScenarioList.OBSTACLES: "Obstacles",
-}
-# What **Roll on** offers: the four lists, then the incitement table.
-ROLL_ON_LABELS: dict[RollOn, str] = {kind: label for kind, label in SCENARIO_LIST_LABELS.items()} | {
-    Slot.INCITEMENT: "Incitement"
-}
-INCITEMENT_ROLLS = ("1–2", "3–4", "5–6")
-LOADOUT_COLUMNS = ("Die", "Ability", "Target", "Attribute")
-CLASS_REFERENCE_COLUMNS = ("Class", "Die 4", "Die 5")
-DIFFICULTY_REFERENCE_COLUMNS = ("Difficulty", "Hits", "Threshold", "Die 6")
-REFERENCE_DICE = (
-    f"Dice 1 to 3 are {', '.join(ability.label for ability in DEFAULT_ABILITIES[:-1])} and "
-    f"{DEFAULT_ABILITIES[-1].label} for every Danger; the class gives dice 4 and 5, the "
-    "difficulty die 6."
-)
-
-
-def hits_text(hits: int) -> str:
-    return f"{counted(hits, 'hit', 'hits')} to pass"
-
-
-def difficulty_and_class(danger: Danger) -> str:
-    """Such as ``Heavy Brute``."""
-    return f"{danger.difficulty.label} {danger.danger_class.label}"
-
-
-def danger_kind(danger: Danger) -> str:
-    """Such as ``Heavy Brute``, with the standing after the class in Ball Season."""
-    kind = difficulty_and_class(danger)
-    return kind if danger.standing is None else f"{kind}, {danger.standing.label}"
-
-
-def danger_summary(danger: Danger, index: int, pc_count: int) -> str:
-    """One Danger's line, such as ``Danger 1: Heavy Brute — threshold 8, 1 hit to pass``."""
-    return (
-        f"{one_line(danger.label(index))}: {danger_kind(danger)} — "
-        f"threshold {danger.threshold(pc_count)}, {hits_text(danger.hits_to_pass)}"
-    )
-
-
-def scene_summary(scene: Scene) -> str:
-    """The combined threshold, what is raised and committed, and the strongest Danger's hits."""
-    if not scene.dangers:
-        return NO_DANGER_HINT
-    raised = f" (raised {scene.raised})" if scene.raised else ""
-    endings = {
-        "Overcome": scene.overcome,
-        "Dangers fight each other": scene.hostile,
-        barricade_text(scene.barricade): scene.barricade,
-    }
-    return (
-        f"Threshold {scene.threshold}{raised}, progress {scene.progress} — "
-        f"{hits_text(scene.hits_to_pass)}"
-        + "".join(f". {ending}" for ending, shown in endings.items() if shown)
-    )
-
-
-def barricade_text(strength: int) -> str:
-    return f"Barricade {strength} of {BARRICADE_MAX}" if strength else "No barricade"
-
-
-def revelations_line(scene: Scene) -> str:
-    """Oldheart's track, such as ``Revelations: 5 of 12 advanced, 1 of 3 revealed``."""
-    return (
-        f"Revelations: {scene.revelation_progress} of {scene.revelation_total} advanced, "
-        f"{scene.revealed} of {scene.revelations} revealed"
-    )
-
-
-def task_strain_line(complexity: Complexity, pc_count: int, mismatched: int = 0) -> str:
-    """A task's history line. In Ball Season each ``mismatched`` PC adds 1 strain."""
-    base = complexity.strain_total(pc_count)
-    text = f"{complexity.label} task: {base + mismatched} strain for {pc_count} PCs to share"
-    if mismatched:
-        text += f" ({base}, +{mismatched} for the PCs of another standing)"
-    return f"{text}."
-
-
-def danger_title(danger: Danger, index: int) -> str:
-    """A Danger's name with its difficulty and class, such as ``Zeus (Mega Titan)``."""
-    return f"{one_line(danger.label(index))} ({difficulty_and_class(danger)})"
-
-
-def scenario_line(scenario: Scenario) -> str:
-    """The scenario for an export, such as ``Scenario: Night Ferry — Colossus (Mega Titan)``."""
-    text = f"Scenario: {one_line(scenario.title) or 'Untitled'}"
-    if scenario.dangers:
-        titles = (danger_title(danger, index) for index, danger in enumerate(scenario.dangers))
-        text += f" — {', '.join(titles)}"
-    return text
-
-
-def scene_record(scene: Scene, end: SceneEnd) -> str:
-    """History entry for a scene that ended, with the scene's notes below."""
-    titles = ", ".join(danger_title(danger, index) for index, danger in enumerate(scene.dangers))
-    text = f"Scene {end}: {titles}, progress {scene.progress} of {scene.threshold}."
-    if end == SceneEnd.LOST:
-        text += " They're dead. They're all dead!"
-    notes = scene.notes.strip()
-    return f"{text}\n{notes}" if notes else text
-
-
-def roll_on_line(kind: RollOn, die: int, entry: str) -> str:
-    """History line for a roll on the scenario, such as ``Waypoints (4): The old bus depot.``"""
-    entry = one_line(entry) or "nothing is written there"
-    return f"{ROLL_ON_LABELS[kind]} ({die}): {entry}."
-
-
-def scenario_danger_text(danger: ScenarioDanger | None) -> str:
-    """The description and prep notes of the scenario Danger a scene was started from."""
-    if danger is None:
-        return ""
-    return "\n\n".join(text.strip() for text in (danger.description, danger.notes) if text.strip())
-
-
-def loadout_heading(scene: Scene) -> str:
-    """Whose loadout the activation table shows, or nothing with no Danger."""
-    index = scene.acting_index
-    return "" if index is None else f"Loadout: {danger_title(scene.dangers[index], index)}"
-
-
-def acting_notice(scene: Scene) -> str:
-    index = scene.acting_index
-    if scene.acting is None or index is None:
-        return "Acting Danger: the strongest."
-    return f"Acting Danger: {danger_title(scene.dangers[index], index)}."
-
-
-def activation_line(activation: Activation) -> str:
-    """History line for an activation, the three dice in the order they were rolled."""
-    dice = ", ".join(str(die) for die in activation.dice)
-    text = (
-        f"{danger_title(activation.danger, activation.index)} activates ({dice}): "
-        f"{activation.ability.label} — {activation.target}, defending with {activation.attribute}"
-    )
-    if activation.danger.standing is not None:
-        text += f"; the Danger is {activation.danger.standing.label}"
-    return text
-
-
-def class_reference_rows(genre: Genre) -> list[tuple[str, str, str]]:
-    """Each class the kit offers, with the abilities it puts on dice 4 and 5."""
-    return [(kind.label, kind.abilities[0].label, kind.abilities[1].label) for kind in classes_for(genre)]
-
-
-def difficulty_reference_rows(pc_count: int) -> list[tuple[str, str, str, str]]:
-    """Each difficulty with its hits to pass, its threshold for ``pc_count`` PCs and die 6."""
-    return [
-        (
-            difficulty.label,
-            str(difficulty.rule.hits_to_pass),
-            str(difficulty.rule.threshold(pc_count)),
-            difficulty.rule.ability.label,
-        )
-        for difficulty in Difficulty
-    ]
-
-
-def loadout_rows(loadout: tuple[Ability, ...], genre: Genre) -> list[tuple[str, str, str, str]]:
-    """The activation table for a loadout, a row per die under ``LOADOUT_COLUMNS``."""
-    return [
-        (str(die), ability.label, TARGETS[die - 1], defending_attribute(genre, die))
-        for die, ability in enumerate(loadout, start=1)
-    ]

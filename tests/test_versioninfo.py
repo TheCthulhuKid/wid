@@ -18,9 +18,15 @@ class Record:
 
 def parse(text):
     names = (
-        "VSVersionInfo FixedFileInfo StringFileInfo StringTable StringStruct VarFileInfo VarStruct"
-    ).split()
-    return eval(text, {name: Record for name in names})  # noqa: S307 - our own generated text
+        "VSVersionInfo",
+        "FixedFileInfo",
+        "StringFileInfo",
+        "StringTable",
+        "StringStruct",
+        "VarFileInfo",
+        "VarStruct",
+    )
+    return eval(text, dict.fromkeys(names, Record))  # noqa: S307 - our own generated text
 
 
 def test_the_version_is_the_installed_one_the_program_reports():
