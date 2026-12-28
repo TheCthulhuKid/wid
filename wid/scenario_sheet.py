@@ -176,14 +176,13 @@ def read_kind(draft: ScenarioDraft, match: re.Match[str]) -> bool:
 
 def read_row(draft: ScenarioDraft, match: re.Match[str]) -> bool:
     """A table row: the incitement's entry, or a Danger's ability. Headers are skipped."""
-    cells = [cell.strip() for cell in match.group(1).strip("|").split("|")]
-    if cells[0].lower() == "d6" or not cells[0].strip("-: "):
+    first, _, rest = match.group(1).strip("|").partition("|")
+    if first.strip().lower() == "d6" or not first.strip("-: "):
         return True
-    second = cells[1] if len(cells) > 1 else ""
     if draft.target == INCITEMENT:
-        draft.incitement.append(second)
+        draft.incitement.append(rest.strip())
     elif draft.danger is not None:
-        draft.danger.abilities.append(second)
+        draft.danger.abilities.append(rest.partition("|")[0].strip())
     return True
 
 
