@@ -84,6 +84,7 @@ CONTENT_SECURITY_POLICY = (
 # no-cache makes the browser check each file is current, so a newer wid never runs with an old
 # sheet.js. Without it, browsers guess how long to keep a file.
 REPLY_HEADERS = {"Content-Security-Policy": CONTENT_SECURITY_POLICY, "Cache-Control": "no-cache"}
+MARKDOWN_TYPE = "text/markdown; charset=utf-8"
 OPEN_FROM_ADDRESS = "Open wid from the address it printed when it started."
 ADDRESS_USED = (
     "That address works once, and a browser has opened it already. "
@@ -103,6 +104,19 @@ def attachment(text: str, media_type: str, name: str) -> Response:
     filename = re.sub(r"[^A-Za-z0-9._-]", "_", name)
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
     return Response(text, media_type=media_type, headers=headers)
+
+
+async def download(
+    lock: asyncio.Lock, text: Callable[[], str], name: Callable[[], str], media_type: str
+) -> Response:
+    """A download of what ``text`` gives, saved as what ``name`` gives. A refusal is a 404."""
+    async with lock:
+        try:
+            body = text()
+        except ValueError as error:
+            return PlainTextResponse(player_message(error), 404)
+        filename = name()
+    return attachment(body, media_type, filename)
 
 
 def render(request: Request, template: str, mode: Mode, game: BaseGame, reply: Reply) -> Response:
@@ -248,36 +262,20 @@ def create_app(
     @app.get("/history.md")
     async def download_history(role: str | None = None) -> Response:
         shown, _ = chosen(role)
-        async with lock:
-            try:
-                text = shown.history_text()
-            except ValueError as error:
-                return PlainTextResponse(player_message(error), 404)
-            name = Path(shown.default_export_path()).name
-        return attachment(text, "text/markdown; charset=utf-8", name)
+        return await download(
+            lock, shown.history_text, lambda: Path(shown.default_export_path()).name, MARKDOWN_TYPE
+        )
 
     @app.get("/session.json")
     async def download_save(role: str | None = None) -> Response:
         shown, _ = chosen(role)
-        async with lock:
-            try:
-                text = shown.save_text()
-            except ValueError as error:
-                return PlainTextResponse(player_message(error), 404)
-            name = shown.save_file_name()
-        return attachment(text, "application/json", name)
+        return await download(lock, shown.save_text, shown.save_file_name, "application/json")
 
     gm = games.get(Role.GM)
     if isinstance(gm, GmGame):
 
         @app.get("/scenario.md")
         async def download_scenario() -> Response:
-            async with lock:
-                try:
-                    text = gm.scenario_text()
-                except ValueError as error:
-                    return PlainTextResponse(player_message(error), 404)
-                name = gm.scenario_file_name()
-            return attachment(text, "text/markdown; charset=utf-8", name)
+            return await download(lock, gm.scenario_text, gm.scenario_file_name, MARKDOWN_TYPE)
 
     return app

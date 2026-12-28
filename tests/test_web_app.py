@@ -1,8 +1,10 @@
+import asyncio
+
 from fastapi.testclient import TestClient
 from helpers import PAGE, ScriptedRandom, browser
 
 from wid.game import Game
-from wid.web.app import create_app, token_cookie
+from wid.web.app import create_app, download, token_cookie
 
 TOKEN = "launch-token"
 
@@ -69,3 +71,15 @@ def test_every_reply_allows_only_the_pages_own_scripts():
 def test_the_browser_checks_for_a_newer_script():
     script = browser(Game()).get("/static/sheet.js")
     assert script.headers["cache-control"] == "no-cache"
+
+
+def test_a_refused_download_answers_404_and_asks_for_no_name():
+    def refuse() -> str:
+        raise ValueError("Nothing to download.")
+
+    def name() -> str:
+        raise AssertionError("the name was asked for")
+
+    reply = asyncio.run(download(asyncio.Lock(), refuse, name, "text/plain"))
+
+    assert reply.status_code == 404
