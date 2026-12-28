@@ -72,6 +72,10 @@ class ResourceEffect(StrEnum):
 class FrozenModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    def replace(self, **changes: object) -> Self:
+        """A copy with ``changes``, built anew rather than copied so it is validated."""
+        return type(self)(**{**dict(self), **changes})
+
 
 class NamedBonuses(FrozenModel):
     expertise: str = ""
@@ -345,7 +349,7 @@ class TechState(FrozenModel):
     def with_piece(self, index: int, piece: TechPiece) -> Self:
         pieces = list(self.pieces)
         pieces[index] = piece
-        return self.model_copy(update={"pieces": tuple(pieces)})
+        return self.replace(pieces=tuple(pieces))
 
 
 class AttributeSetup(FrozenModel):
@@ -411,13 +415,13 @@ class StrainTracker(FrozenModel):
             raise ValueError(reason)
         boxes = list(self.boxes)
         boxes[index] = checked
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def set_name(self, row: int, name: str) -> Self:
         row = checked_index(row, len(self.names), "Wound row is outside the tracker.")
         names = list(self.names)
         names[row] = name
-        return type(self)(boxes=self.boxes, names=names)
+        return self.replace(names=names)
 
     def take(self, points: int) -> Self:
         points = INDEX.validate_python(points)
@@ -429,7 +433,7 @@ class StrainTracker(FrozenModel):
             if not boxes[index]:
                 boxes[index] = True
                 points -= 1
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def take_by_hand(self) -> Self:
         """Take 1 strain from the strain button; a strain-costing roll calls ``take`` instead."""
@@ -448,7 +452,7 @@ class StrainTracker(FrozenModel):
             if boxes[index] and index not in STRAIN_ENDINGS and index not in self.locked_boxes:
                 boxes[index] = False
                 points -= 1
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def take_wound(self) -> Self:
         """Mark everything up to and including the next unmarked wound (or Defeat)."""
@@ -456,7 +460,7 @@ class StrainTracker(FrozenModel):
         if ending is None:
             raise ValueError("Defeat is already marked.")
         boxes = [index <= ending or marked for index, marked in enumerate(self.boxes)]
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
     def recover_wound(self) -> Self:
         """Unmark the newest marked wound. The strain before it stays marked."""
@@ -467,7 +471,7 @@ class StrainTracker(FrozenModel):
             raise ValueError("There is no wound to recover.")
         boxes = list(self.boxes)
         boxes[wounds[-1]] = False
-        return type(self)(boxes=boxes, names=self.names)
+        return self.replace(boxes=boxes)
 
 
 def raised_die(result: RollResult, index: int, amount: int) -> tuple[DieResult, ...]:
@@ -567,9 +571,7 @@ class RollSession(BaseModel):
         if kind in previous.applied_items:
             raise ValueError(f"The {bonus_words(kind)} was already used on this test.")
         dice = raised_die(previous, index, 1)
-        candidate = previous.model_copy(
-            update={"dice": dice, "applied_items": previous.applied_items | {kind}}
-        )
+        candidate = previous.replace(dice=dice, applied_items=previous.applied_items | {kind})
         return self._replace_result(candidate)
 
     def apply_tech(self, index: int, die: int) -> RollResult:
@@ -580,11 +582,8 @@ class RollSession(BaseModel):
             raise ValueError(f"{piece.label(index)} is depleted.")
         if index in previous.applied_tech:
             raise ValueError(f"{piece.label(index)} was already used on this test.")
-        candidate = previous.model_copy(
-            update={
-                "dice": raised_die(previous, die, piece.strength),
-                "applied_tech": previous.applied_tech | {index},
-            }
+        candidate = previous.replace(
+            dice=raised_die(previous, die, piece.strength), applied_tech=previous.applied_tech | {index}
         )
         spent = TechPiece(name=piece.name, strength=piece.strength - 1)
         self.tech = tech.with_piece(index, spent)
@@ -594,8 +593,7 @@ class RollSession(BaseModel):
         previous = self._named_bonus_result(BonusKind.EXPERTISE)
         if previous.request.expertise:
             raise ValueError("Expertise has already been applied to this test.")
-        request = previous.request.model_copy(update={"expertise": True})
-        candidate = previous.model_copy(update={"request": request})
+        candidate = previous.replace(request=previous.request.replace(expertise=True))
         return self._replace_result(candidate)
 
     def _replace_result(self, candidate: RollResult) -> RollResult:
@@ -670,7 +668,7 @@ class RollSession(BaseModel):
         if kind == BonusKind.CRAFTED_ITEM:
             self.lose_crafted_item()
         else:
-            self.bonuses = self.bonuses.model_copy(update={kind.value: ""})
+            self.bonuses = self.bonuses.replace(**{kind.value: ""})
         return self.gain_resources(SACRIFICE_RESOURCES)
 
     def recover_strain(self, points: int) -> int:
@@ -806,7 +804,7 @@ class RollSession(BaseModel):
         if not self.item_crafted:
             raise ValueError("There is no crafted item to lose.")
         self.item_crafted = False
-        self.bonuses = self.bonuses.model_copy(update={"crafted_item": ""})
+        self.bonuses = self.bonuses.replace(crafted_item="")
 
     def attribute_rank(self, attribute: str) -> int:
         if self.attributes is None:

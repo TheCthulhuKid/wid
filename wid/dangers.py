@@ -160,13 +160,7 @@ DEFAULT_ABILITIES = (Ability.HARASS, Ability.SCARE, Ability.KILL)
 type DangerId = Count
 
 
-class Replaceable(FrozenModel):
-    def replace(self, **changes: object) -> Self:
-        """A copy with ``changes``, built anew rather than copied so it is validated."""
-        return type(self)(**{**dict(self), **changes})
-
-
-class Danger(Replaceable):
+class Danger(FrozenModel):
     # Set by the scene it joins, so Undo can tell Dangers apart after one is removed.
     id: DangerId = 0
     name: str = ""
@@ -240,7 +234,7 @@ class SceneEnd(StrEnum):
     LOST = "lost"
 
 
-class Scene(Replaceable):
+class Scene(FrozenModel):
     """A confrontation: the PCs against every Danger in it, sharing one threshold."""
 
     pc_count: Annotated[int, Field(strict=True, ge=PC_MIN, le=PC_MAX)] = PC_START

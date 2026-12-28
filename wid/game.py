@@ -6,7 +6,7 @@ from random import Random
 from typing import Any, Literal, Self
 
 from wid.base_game import BaseGame
-from wid.dangers import Difficulty, Replaceable, recovery_amount
+from wid.dangers import Difficulty, recovery_amount
 from wid.formatting import (
     BONUS_LABELS,
     CORRUPTION_AMOUNTS,
@@ -26,6 +26,7 @@ from wid.rolls import (
     SACRIFICE_RESOURCES,
     SCARED_MAX,
     BonusKind,
+    FrozenModel,
     PowerMode,
     ResourceEffect,
     RollRequest,
@@ -51,7 +52,7 @@ RENAMERS: dict[NameField, Callable[[RollSession, Any, str], object]] = {
 type NameSlot = tuple[NameField, int | BonusKind]
 
 
-class NextTest(Replaceable):
+class NextTest(FrozenModel):
     """The options for the next test, and the dice picked from the current result."""
 
     tested_attribute: str

@@ -10,13 +10,12 @@ from wid.dangers import (
     DangerClass,
     DangerId,
     Difficulty,
-    Replaceable,
     dangers_in_kit,
     require_fits,
     require_own_ids,
 )
 from wid.profiles import Genre
-from wid.rolls import Standing
+from wid.rolls import FrozenModel, Standing
 
 ENTRIES = 6
 INCITEMENTS = 3
@@ -68,7 +67,7 @@ class ScenarioDanger(Danger):
         return Danger.model_validate(self.model_dump(include=set(Danger.model_fields)))
 
 
-class Scenario(Replaceable):
+class Scenario(FrozenModel):
     """The whole sheet. Its Dangers are numbered by its own counter, as a scene numbers its."""
 
     title: str = ""
