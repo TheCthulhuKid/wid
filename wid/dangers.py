@@ -96,7 +96,7 @@ class Difficulty(Word):
     @property
     def rank(self) -> int:
         """Position from petty to mega, to find the strongest Danger in a scene."""
-        return list(Difficulty).index(self)
+        return self.position
 
 
 def current_name(difficulty: str) -> str:
@@ -121,7 +121,7 @@ class Complexity(Word):
 
     @property
     def multiplier(self) -> int:
-        return list(Complexity).index(self) + 1
+        return self.position + 1
 
     def strain_total(self, pc_count: int) -> int:
         return pc_count * self.multiplier
@@ -470,7 +470,7 @@ def activate(scene: Scene, genre: Genre, rng: Random) -> Activation:
     """Roll the ability die, then the target die, then the attribute die."""
     index = scene.acting_index
     if index is None:
-        raise ValueError("Add a Danger before activating.")
+        raise ValueError("Add a Danger first.")
     dice = (roll_d6(rng), roll_d6(rng), roll_d6(rng))
     return Activation(
         dice=dice,

@@ -56,16 +56,11 @@ def describe_dice(result: RollResult) -> str:
 
 def dice_parts(result: RollResult) -> list[list[Part]]:
     """Compact per-die lines for the result panel, one list of parts per die."""
-    lines: list[list[Part]] = []
-    for index, die in enumerate(result.dice):
-        outcome = die.classify(result.request)
-        lines.append(
-            [
-                Part(f"{index + 1}: {die.raw}+{die.bonus}={die.effective} "),
-                Part(outcome.value, outcome),
-            ]
-        )
-    return lines
+    outcomes = (die.classify(result.request) for die in result.dice)
+    return [
+        [Part(f"{index + 1}: {die.raw}+{die.bonus}={die.effective} "), Part(outcome.value, outcome)]
+        for index, (die, outcome) in enumerate(zip(result.dice, outcomes, strict=True))
+    ]
 
 
 def summary_parts(result: RollResult) -> list[Part]:
@@ -376,7 +371,7 @@ def bonuses_line(session: RollSession) -> str:
 
 
 def powers_line(session: RollSession) -> str:
-    powers = zip(POWERS, session.power_names)
+    powers = zip(POWERS, session.power_names, strict=True)
     named = [f"{one_line(name)} ({mode})" for mode, name in powers if name.strip()]
     return f"Powers: {', '.join(named)}" if named else ""
 

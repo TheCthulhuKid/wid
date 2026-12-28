@@ -34,8 +34,11 @@ class PowerMode(StrEnum):
 
     @property
     def cost(self) -> int:
-        return {PowerMode.NONE: 0, PowerMode.RELIABLE: 1, PowerMode.ERRATIC: 2}[self]
+        """The strain a test with this power costs."""
+        return POWER_COSTS[self]
 
+
+POWER_COSTS = {PowerMode.NONE: 0, PowerMode.RELIABLE: 1, PowerMode.ERRATIC: 2}
 
 # A Heckboy character's two powers, in the order of ``power_names``.
 POWERS = (PowerMode.RELIABLE, PowerMode.ERRATIC)
@@ -165,6 +168,11 @@ class Word(StrEnum):
     def label(self) -> str:
         return self.value.capitalize()
 
+    @property
+    def position(self) -> int:
+        """Where the member stands among its own, from 0."""
+        return list(type(self)).index(self)
+
 
 class Standing(Word):
     """A tier of Ball Season's standing: a character's, a Danger's or a test's target's."""
@@ -175,7 +183,7 @@ class Standing(Word):
 
     @property
     def rank(self) -> int:
-        return list(Standing).index(self)
+        return self.position
 
 
 # Ball Season's Standing track, from left to right; the game starts on the centre dot.
@@ -712,13 +720,12 @@ class RollSession(BaseModel):
         effect = RESOURCE_EFFECT.validate_python(effect)
         if self.require_pool() < RESOURCES_MAX:
             raise ValueError(f"Spending needs a full pool of {RESOURCES_MAX} Resources.")
-        gain = {
+        spend = {
             ResourceEffect.EXTRA_DIE: self._arm_resource_die,
             ResourceEffect.AUTO_PASS: lambda _rng: ResourceSpend(effect=ResourceEffect.AUTO_PASS),
             ResourceEffect.CRAFT_ITEM: self._craft_item,
             ResourceEffect.RECOVER_STRAIN: self._recover_strain,
-        }[effect]
-        spend = gain(rng)
+        }[effect](rng)
         self.resources = self.attribute_rank(CHARITY)
         return spend
 
@@ -854,8 +861,7 @@ class RollSession(BaseModel):
             dice=tuple(DieResult(raw=roll_d6(rng)) for _ in range(request.pool_size)),
             strain_delta=request.power.cost,
         )
-        next_strain = self.strain.take(candidate.strain_delta)
-        self.strain = next_strain
+        self.strain = self.strain.take(candidate.strain_delta)
         if request.resource_die:
             self.resource_die = False
         self.total_strain += candidate.strain_delta

@@ -11,12 +11,13 @@ def package_version() -> str:
 
 
 def port_number(text: str) -> int:
+    refusal = argparse.ArgumentTypeError(f"{text!r} is not a port (use 0 to 65535)")
     try:
         port = int(text)
     except ValueError:
-        port = None
-    if port is None or not 0 <= port <= 65535:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a port (use 0 to 65535)")
+        raise refusal from None
+    if not 0 <= port <= 65535:
+        raise refusal
     return port
 
 

@@ -54,6 +54,8 @@ def _target_mode(path: Path) -> int:
     try:
         return stat.S_IMODE(path.stat().st_mode)
     except FileNotFoundError:
+        # The only way to read the umask is to set it. Another thread could create a file in
+        # between; wid writes its own files one at a time, so that is left as it is.
         umask = os.umask(0)
         os.umask(umask)
         return 0o666 & ~umask

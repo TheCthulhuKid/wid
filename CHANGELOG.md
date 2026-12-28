@@ -20,6 +20,9 @@ What changed in each release of wid, newest first. The format follows
 - On a narrow browser page, the GM's **Scenario** comes after the scene and the activation.
 - In the browser, Enter on **Upload a save** or **Upload a scenario** opens the file picker.
 - In the browser, **Ctrl+Shift+R** reloads the page as usual. Only **Ctrl+R** repeats the roll.
+- Oldheart: after ticking or unticking **Wound recovered**, **Undo** says "Undid the last Wound
+  recovered change." It used to say "wound recovery", the same as for a recovered wound.
+- For the GM, **Activate** with no Danger says "Add a Danger first.", like the other buttons.
 - Loading a save of the other role says to switch to the player or the GM and load it there. It
   used to say to restart wid with or without `--gm`.
 - For the GM, changing the kit and keeping the scene clears the last activation, which could name

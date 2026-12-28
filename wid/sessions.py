@@ -1,6 +1,5 @@
 import os
 import re
-import sys
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
@@ -20,6 +19,7 @@ from wid.history import HistoryEntry
 from wid.profiles import CULTURE, MUSCLE, PROFILES, SCIENCE, Feature, Genre
 from wid.rolls import STANDING_START, FrozenModel, Index, RollRequest, RollSession
 from wid.scenario import Scenario
+from wid.settings import IS_WINDOWS
 from wid.storage import write_text
 
 # wid run inside WSL, with the browser in Windows, is given Windows paths that WSL keeps
@@ -30,7 +30,7 @@ WINDOWS_PATH = re.compile(r"([A-Za-z]):[\\/](.*)")
 
 def example_path() -> str:
     """A save's path in this computer's own form, for the hint by the browser's path boxes."""
-    if sys.platform == "win32" or IN_WSL:
+    if IS_WINDOWS or IN_WSL:
         return r"C:\Users\you\Documents\friday.json"
     return "~/Documents/friday.json"
 

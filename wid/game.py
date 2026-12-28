@@ -368,7 +368,9 @@ class Game(BaseGame[RollSession, SavedSession]):
         return self.notice(strain_notice("Recovered a wound", self.session.strain))
 
     def set_wound_recovered(self, recovered: bool) -> str:
-        with self.undoable("wound recovery"):
+        if recovered == self.session.wound_recovered:
+            return ""
+        with self.undoable("Wound recovered change"):
             self.session.set_wound_recovered(recovered)
         if recovered:
             return self.notice("Ticked Wound recovered.")
