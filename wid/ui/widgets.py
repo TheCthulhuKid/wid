@@ -30,16 +30,15 @@ from wid.dangers import (
     PC_START,
     REVELATIONS_DEFAULT,
     REVELATIONS_MAX,
+    THRESHOLD_AMOUNTS,
     Complexity,
     DangerClass,
     Difficulty,
 )
 from wid.formatting import (
-    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
     CLASS_REFERENCE_COLUMNS,
-    CORRUPTION_AMOUNTS,
     DIFFICULTY_REFERENCE_COLUMNS,
     INCITEMENT_ROLLS,
     LOADOUT_COLUMNS,
@@ -51,11 +50,12 @@ from wid.formatting import (
     REFERENCE_DICE,
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
-    THRESHOLD_AMOUNTS,
     strain_box_name,
 )
 from wid.profiles import PROFILES, Genre
 from wid.rolls import (
+    BARRICADE_SPENDS,
+    CORRUPTION_AMOUNTS,
     MANIFESTATION_LIMIT,
     OLDHEART_MAX_POOL,
     POWERS,

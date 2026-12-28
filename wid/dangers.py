@@ -229,6 +229,8 @@ PC_MAX = 8
 PC_START = 4
 DANGERS_MAX = 4
 BARRICADE_MAX = 6
+# The hits the GM commits to the threshold, or raises it by, at once.
+THRESHOLD_AMOUNTS = range(1, 7)
 # Oldheart: a revelation every 4 spots advanced, 3 revelations unless the GM sets otherwise.
 REVELATION_STEP = 4
 REVELATIONS_DEFAULT = 3

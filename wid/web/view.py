@@ -16,6 +16,7 @@ from wid.dangers import (
     PC_MAX,
     PC_MIN,
     REVELATIONS_MAX,
+    THRESHOLD_AMOUNTS,
     Complexity,
     Danger,
     DangerClass,
@@ -23,11 +24,9 @@ from wid.dangers import (
     classes_for,
 )
 from wid.formatting import (
-    BARRICADE_SPENDS,
     BONUS_LABELS,
     CHARACTER_LABELS,
     CLASS_REFERENCE_COLUMNS,
-    CORRUPTION_AMOUNTS,
     DIFFICULTY_REFERENCE_COLUMNS,
     INCITEMENT_ROLLS,
     LOADOUT_COLUMNS,
@@ -39,7 +38,6 @@ from wid.formatting import (
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
     SPEND_LABELS,
-    THRESHOLD_AMOUNTS,
     activation_line,
     attribute_label,
     barricade_text,
@@ -70,6 +68,8 @@ from wid.gm import GmGame
 from wid.history import history_statistics
 from wid.profiles import PROFILES, Genre
 from wid.rolls import (
+    BARRICADE_SPENDS,
+    CORRUPTION_AMOUNTS,
     RANKS,
     RESOURCES_MAX,
     RESOURCES_MIN,

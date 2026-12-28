@@ -112,6 +112,9 @@ RANKS = range(1, RANK_MAX + 1)
 SCARED_MAX = 3
 RESOURCES_MIN = 1
 RESOURCES_MAX = 6
+# What This Isn't Happening's barricade can be built or strengthened with: a full pool can't be
+# spent, as it never falls below 1.
+BARRICADE_SPENDS = range(RESOURCES_MIN, RESOURCES_MAX)
 # This Isn't Happening: what a sacrificed item is worth.
 SACRIFICE_RESOURCES = 3
 
@@ -120,6 +123,8 @@ def roll_d6(rng: Random) -> int:
     return rng.randint(1, 6)
 
 
+# Oldheart: corruption gained by hand at once. A reroll gains one per die, so it can gain more.
+CORRUPTION_AMOUNTS = range(1, 7)
 # Oldheart: the third manifestation means the character succumbs to corruption.
 MANIFESTATION_LIMIT = 3
 # Dice each manifestation adds to (or takes from) tests of these attributes.

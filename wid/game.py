@@ -9,7 +9,6 @@ from wid.base_game import BaseGame
 from wid.dangers import Difficulty, recovery_amount
 from wid.formatting import (
     BONUS_LABELS,
-    CORRUPTION_AMOUNTS,
     check_summary,
     counted,
     recovery_notice,
@@ -23,6 +22,7 @@ from wid.formatting import (
 from wid.history import ROLL_ACTION, HistoryEntry
 from wid.profiles import PROFILES, Genre, Recovers, WiDProfile
 from wid.rolls import (
+    CORRUPTION_AMOUNTS,
     SACRIFICE_RESOURCES,
     SCARED_MAX,
     BonusKind,
