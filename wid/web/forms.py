@@ -105,8 +105,17 @@ class SheetForm:
     def text(self, name: str) -> str:
         return self.get(name) or ""
 
+    def take(self, name: str, apply: Callable[[str], object]) -> None:
+        """Pass the field to ``apply``, when the request sent it."""
+        if (value := self.get(name)) is not None:
+            apply(value)
+
     def number(self, name: str) -> int:
         return as_number(name, self.text(name))
+
+    def number_or[T](self, name: str, default: T) -> int | T:
+        """The field's number, or ``default`` when it was not sent or is empty."""
+        return self.number(name) if self.get(name) else default
 
     def numbers(self, name: str) -> list[int]:
         return [as_number(name, value) for value in self.fields.get(name, [])]
@@ -123,8 +132,7 @@ class SheetForm:
 def take_numbered(form: SheetForm, prefix: str, count: int, apply: Callable[[int, str], object]) -> None:
     """Pass the fields ``prefix-0``, ``prefix-1``... to ``apply``, one per numbered slot."""
     for index in range(count):
-        if (value := form.get(f"{prefix}-{index}")) is not None:
-            apply(index, value)
+        form.take(f"{prefix}-{index}", partial(apply, index))
 
 
 # The session block's fields, the same on both pages, and the game's attribute for each.
@@ -133,8 +141,7 @@ SESSION_FIELDS = {"session-name": "name", "session-path": "path", "notes": "note
 
 def collect_session(game: BaseGame, form: SheetForm) -> None:
     for field, attribute in SESSION_FIELDS.items():
-        if (value := form.get(field)) is not None:
-            setattr(game, attribute, value)
+        form.take(field, partial(setattr, game, attribute))
 
 
 def collect(game: Game, form: SheetForm) -> None:
@@ -145,11 +152,6 @@ def collect(game: Game, form: SheetForm) -> None:
     """
     if not form.has_sheet:
         return
-
-    def take(name: str, apply: Callable[[str], object]) -> None:
-        if (value := form.get(name)) is not None:
-            apply(value)
-
     session = game.session
     details = {field: form.get(f"character-{field}") for field in CharacterDetails.model_fields}
     game.character = game.character.model_copy(
@@ -157,7 +159,7 @@ def collect(game: Game, form: SheetForm) -> None:
     )
     collect_session(game, form)
     for kind in BonusKind:
-        take(f"name-{kind}", partial(game.rename, "bonus", kind))
+        form.take(f"name-{kind}", partial(game.rename, "bonus", kind))
     # The counts come from the character, so a kit's slots exist only where it has them (Tech in
     # Second Contact, manifestations in Oldheart), and the page sends only its kit's fields.
     slots: dict[NameField, int] = {
@@ -171,12 +173,12 @@ def collect(game: Game, form: SheetForm) -> None:
 
     options = game.next_test
     game.set_test_options(
-        fear_level=form.number("fear") if form.get("fear") else options.fear_level,
+        fear_level=form.number_or("fear", options.fear_level),
         assisted=form.ticked("assisted"),
         expertise=form.ticked("expertise"),
         power=PowerMode(form.get("power") or options.power),
         reroll=form.numbers("reroll"),
-        item_target=form.number("die") if form.get("die") is not None else options.item_target,
+        item_target=form.number_or("die", options.item_target),
         target_standing=target_standing(form, game),
     )
 
@@ -367,9 +369,8 @@ def roll_on(game: GmGame, form: SheetForm) -> str:
 def upload_scenario(game: GmGame, form: SheetForm) -> str:
     """A sheet of several scenarios asks which, carrying the file's text to the answer."""
     text = form.text("scenario-file")
-    choice = form.number("scenario-choice") if form.get("scenario-choice") else None
     try:
-        return game.import_scenario(text, choice)
+        return game.import_scenario(text, form.number_or("scenario-choice", None))
     except ChooseScenario as asked:
         answers = [Answer(title, "scenario-choice", str(index)) for index, title in enumerate(asked.titles)]
         raise NeedsConfirmation(
@@ -383,8 +384,7 @@ def collect_gm(game: GmGame, form: SheetForm) -> None:
     if not form.has_sheet:
         return
     collect_session(game, form)
-    if (notes := form.get("scene-notes")) is not None:
-        game.type_scene_notes(notes)
+    form.take("scene-notes", game.type_scene_notes)
     take_numbered(form, "danger-name", len(game.scene.dangers), game.rename_danger)
     typed = {slot: form.get(slot_field(slot)) for slot in game.scenario.typed()}
     game.type_into_scenario({slot: text for slot, text in typed.items() if text is not None})
@@ -413,12 +413,12 @@ GM_ACTIONS: dict[str, Callable[[GmGame, SheetForm], str]] = {
     "upload-scenario": upload_scenario,
     "commit-hits": lambda game, form: game.commit_hits(form.number("amount")),
     "raise-threshold": lambda game, form: game.raise_threshold(form.number("amount")),
-    "acting": lambda game, form: game.choose_acting(form.number("acting") if form.get("acting") else None),
+    "acting": lambda game, form: game.choose_acting(form.number_or("acting", None)),
     "hostile": lambda game, form: game.set_hostile(form.ticked("hostile")),
     "activate": lambda game, form: game.activate(),
     "clash": lambda game, form: game.clash(),
     "task-strain": lambda game, form: game.task_strain(
-        Complexity(form.text("task")), form.number("mismatched") if form.get("mismatched") else 0
+        Complexity(form.text("task")), form.number_or("mismatched", 0)
     ),
     "barricade": lambda game, form: game.move_barricade(form.number("step")),
     "hits-spent": lambda game, form: game.spend_hits(form.number("amount")),
