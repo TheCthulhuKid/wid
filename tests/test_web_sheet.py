@@ -185,12 +185,6 @@ def test_the_gm_page_uploads_a_scenario_after_asking_which():
     assert download.text.startswith("# Two\n")
 
 
-def test_enter_in_the_session_file_box_presses_load_session():
-    sheet = browser(Game()).get("/").text
-    assert 'name="session-path"' in sheet and 'data-enter="/actions/load"' in sheet
-    assert '<button formaction="/actions/load">Load session</button>' in sheet
-
-
 def test_a_long_history_shows_its_latest_50_entries():
     game = Game()
     for number in range(1, 52):

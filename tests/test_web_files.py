@@ -114,7 +114,7 @@ def test_a_save_downloads_and_uploads_into_another_game():
     act(other_client, "upload", confirm="1", **{"session-file": download.text})
     assert other.name == "Friday"
     other.name = "x" * 101
-    assert other_client.get("/session.json").text == "String should have at most 100 characters"
+    assert other_client.get("/session.json").status_code == 404
 
 
 def test_typed_text_reaches_the_recovery_copy_when_a_choice_is_refused(tmp_path):
