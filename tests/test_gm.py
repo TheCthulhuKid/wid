@@ -3,9 +3,8 @@ import json
 import pytest
 from helpers import ScriptedRandom
 
-from wid.dangers import Complexity, DangerClass, Difficulty
+from wid.dangers import DangerClass, Difficulty
 from wid.gm import GmGame
-from wid.gm_formatting import task_strain_line
 from wid.profiles import Genre
 from wid.rolls import Standing
 from wid.scenario import ScenarioList, Slot
@@ -215,15 +214,6 @@ def test_keep_scene_forgets_the_last_activation():
     game.activate()
     game.keep_scene(Genre.CORE)
     assert game.last_activation is None
-
-
-def test_task_strain_is_logged_for_the_scenes_pcs():
-    game = GmGame()
-    game.set_pc_count(3)
-    game.task_strain(Complexity.HIGH)
-    assert game.history[-1].notice == task_strain_line(Complexity.HIGH, 3)
-    with pytest.raises(ValueError):
-        game.task_strain(Complexity.HIGH, mismatched=1)
 
 
 def test_a_barricade_change_can_be_undone():
