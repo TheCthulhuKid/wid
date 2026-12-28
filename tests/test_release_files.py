@@ -1,6 +1,7 @@
 import ast
 import struct
 import sys
+import types
 from pathlib import Path
 
 RELEASE = Path(__file__).resolve().parents[1] / "release"
@@ -61,9 +62,6 @@ class Recorder:
 
 def run_spec(monkeypatch, tmp_path, platform, onedir=None):
     """Execute release/wid.spec with PyInstaller's build classes replaced by recorders."""
-    import sys
-    import types
-
     hooks = types.ModuleType("PyInstaller.utils.hooks")
     hooks.collect_data_files = lambda package: [(f"{package}.data", package)]
     hooks.collect_submodules = lambda package: [f"{package}.sub"]

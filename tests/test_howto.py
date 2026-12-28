@@ -1,6 +1,11 @@
 import re
 from pathlib import Path
 
+from wid.gm import GmGame
+from wid.profiles import PROFILES
+from wid.ui.app import RollerApp
+from wid.ui.gm_app import GmApp
+
 ROOT = Path(__file__).resolve().parents[1]
 HOWTO = (ROOT / "HOWTO.md").read_text(encoding="utf-8")
 # The program's own words: the terminal's code and the browser's templates.
@@ -122,15 +127,11 @@ def test_every_label_the_how_to_uses_exists_in_the_program():
 
 
 def test_every_genre_kit_is_described():
-    from wid.profiles import PROFILES
-
     assert set(KIT_NAMES) == {profile.name for profile in PROFILES.values()}
     assert all(f"**{kit}**" in HOWTO for kit in KIT_NAMES)
 
 
 def test_every_kits_attributes_are_listed():
-    from wid.profiles import PROFILES
-
     for profile in PROFILES.values():
         row = next(line for line in HOWTO.splitlines() if f"**{profile.name}**" in line)
         for attribute in profile.attributes:
@@ -138,11 +139,8 @@ def test_every_kits_attributes_are_listed():
 
 
 def test_every_shortcut_in_the_how_to_is_a_real_binding():
-    from wid.ui.app import RollerApp
-    from wid.ui.gm_app import GmApp
-
     keys = {binding[0] for binding in RollerApp.BINDINGS + GmApp.BINDINGS}
-    documented = re.findall(r"^\| \*\*(?:Ctrl\+)?([A-Z])\*\*(?: / \*\*([A-Z])\*\*)? \|", HOWTO, re.M)
+    documented = re.findall(r"^\| \*\*(?:Ctrl\+)?([A-Z])\*\*(?: / \*\*([A-Z])\*\*)? \|", HOWTO, re.MULTILINE)
     letters = {letter.lower() for pair in documented for letter in pair if letter}
 
     # Ctrl+R and Ctrl+L are the app's; Ctrl+Q and Ctrl+P (the command palette) are Textual's.
@@ -156,7 +154,5 @@ def test_the_how_to_is_about_using_the_program_not_the_rules():
 
 
 def test_the_scenario_file_example_imports():
-    from wid.gm import GmGame
-
     example = re.search(r"```markdown\n(.*?)```", HOWTO, re.DOTALL).group(1)
     assert GmGame().import_scenario(example) == "Imported the scenario The Night Ferry."

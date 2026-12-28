@@ -138,6 +138,6 @@ def run(exe: str) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv[1:]) != 1:
         sys.exit(__doc__)
     sys.exit(run(sys.argv[1]))
