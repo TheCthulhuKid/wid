@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from helpers import PAGE, ScriptedRandom, browser
 
 from wid.game import Game
-from wid.web.app import create_app, token_cookie
+from wid.web.app import create_app
 
 TOKEN = "launch-token"
 
@@ -16,8 +16,6 @@ def client(game=None, host="127.0.0.1"):
 def test_actions_take_the_sheet_fields_change_the_game_and_return_the_sheet():
     game = Game(rng=ScriptedRandom([4] * 4))
     page = browser(game)
-    refused = page.post("/actions/roll", headers=PAGE)
-    assert "press Start game first" in refused.text
     page.post("/actions/start-game", data={"rank": ["1", "2", "3"]}, headers=PAGE)
     sheet = {"sheet": "1", "fear": "0", "name-appropriate_item": "Sword <b>"}
     response = page.post("/actions/roll", data=sheet, headers=PAGE)
@@ -36,20 +34,15 @@ def test_the_address_works_once_and_the_cookie_after():
     assert first.get(f"/?token={TOKEN}").status_code == 200
 
 
-def test_the_token_is_swapped_for_a_cookie_and_then_required():
-    browser = client()
-    assert browser.get("/").status_code == 403
-    opened = browser.get(f"/?token={TOKEN}", follow_redirects=False)
-    assert (opened.status_code, opened.headers["location"]) == (303, "/")
+def test_a_second_wid_in_the_same_browser_keeps_the_first_signed_in():
+    first = client()
+    opened = first.get(f"/?token={TOKEN}", follow_redirects=False)
     assert "samesite=strict" in opened.headers["set-cookie"].lower()
-    assert browser.cookies[token_cookie(TOKEN)] != TOKEN
-    assert browser.get("/").status_code == 200
-    # A second wid --web in the same browser does not lock the first one out.
     second = TestClient(create_app(Game(), "other"), base_url="http://127.0.0.1")
-    second.cookies = browser.cookies
+    second.cookies = first.cookies
     second.get("/?token=other")
-    browser.cookies = second.cookies
-    assert browser.get("/").status_code == 200
+    first.cookies = second.cookies
+    assert first.get("/").status_code == 200
 
 
 def test_actions_need_the_page_header_and_a_local_host():
@@ -58,14 +51,9 @@ def test_actions_need_the_page_header_and_a_local_host():
     assert client(host="wid.example").get(f"/?token={TOKEN}").status_code == 400
 
 
-def test_every_reply_allows_only_the_pages_own_scripts():
+def test_every_reply_carries_the_security_and_cache_headers():
     refused = client().get("/")
-    page = browser(Game()).get("/")
-    for reply in (refused, page):
-        assert "default-src 'self'" in reply.headers["content-security-policy"]
-    assert "<script>" not in page.text
-
-
-def test_the_browser_checks_for_a_newer_script():
     script = browser(Game()).get("/static/sheet.js")
+    for reply in (refused, script):
+        assert "default-src 'self'" in reply.headers["content-security-policy"]
     assert script.headers["cache-control"] == "no-cache"

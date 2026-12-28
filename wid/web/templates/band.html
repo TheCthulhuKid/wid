@@ -1,5 +1,4 @@
-{#- The title band: the link to the other page, the colours switch and the kit picker, on both
-    pages. -#}
+{#- On both pages. -#}
   <header class="band">
     <h1>We're in Danger</h1>
     <div class="band-tools">
@@ -13,11 +12,11 @@
               title="Switch between your browser's colours (Auto), light and dark">
         Colours: <span class="theme-auto">Auto</span><span class="theme-light">Light</span><span class="theme-dark">Dark</span>
       </button>
-      <label class="kit-picker">
+      <label>
         <span class="visually-hidden">Genre kit</span>
         <select name="genre" data-action="change-kit">
           {% for genre, profile in kits.items() %}
-          <option value="{{ genre }}" {% if genre == game.profile.genre %}selected{% endif %}>{{ profile.name }}</option>
+          <option value="{{ genre }}" {% if genre == kit.genre %}selected{% endif %}>{{ profile.name }}</option>
           {% endfor %}
         </select>
       </label>

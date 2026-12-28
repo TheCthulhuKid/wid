@@ -6,6 +6,7 @@ and the GM's page each have their own ``collect`` and action table, sharing the 
 """
 
 from collections.abc import Callable, Sequence
+from enum import StrEnum
 from functools import partial
 from typing import NamedTuple
 from urllib.parse import parse_qs
@@ -31,6 +32,17 @@ from wid.scenario_sheet import ChooseScenario
 from wid.sessions import CharacterDetails
 
 
+class Flag(StrEnum):
+    """The form fields an answer sets when its action is sent again."""
+
+    CONFIRM = "confirm"
+    OVERWRITE = "overwrite"
+    SAVE_FIRST = "save-first"
+    NEW_GAME = "confirm-genre"
+    KEEP_SCENE = "keep-scene"
+    START_NEW = "start-new"
+
+
 class Answer(NamedTuple):
     """One button of a question: its label, and the field it sends with the action again."""
 
@@ -39,29 +51,30 @@ class Answer(NamedTuple):
     value: str = "1"
 
 
+REPLACE = (Answer("Replace", Flag.CONFIRM),)
+OVERWRITE = (Answer("Replace", Flag.OVERWRITE),)
+
+
 class NeedsConfirmation(Exception):
     """An action that would replace something; the sheet asks, then sends ``action`` again
     with the chosen answer's field set (the browser's version of the terminal's questions).
 
-    A single ``flag`` makes a yes-or-no question; ``answers`` gives one button per answer.
+    Each of ``answers`` is a button, and ``cancel`` labels the one that only closes the question.
     """
 
     def __init__(
         self,
         question: str,
         action: str,
-        flag: str = "confirm",
-        value: str = "1",
+        answers: Sequence[Answer],
         *,
-        confirm: str = "Replace",
         cancel: str = "Cancel",
-        answers: Sequence[Answer] = (),
         carry: dict[str, str] | None = None,
     ):
         super().__init__(question)
         self.question = question
         self.action = action
-        self.answers = tuple(answers) or (Answer(confirm, flag, value),)
+        self.answers = tuple(answers)
         self.cancel = cancel
         # Fields the page no longer holds that the confirmed action needs again (an upload).
         self.carry = carry or {}
@@ -92,8 +105,17 @@ class SheetForm:
     def text(self, name: str) -> str:
         return self.get(name) or ""
 
+    def take(self, name: str, apply: Callable[[str], object]) -> None:
+        """Pass the field to ``apply``, when the request sent it."""
+        if (value := self.get(name)) is not None:
+            apply(value)
+
     def number(self, name: str) -> int:
         return as_number(name, self.text(name))
+
+    def number_or[T](self, name: str, default: T) -> int | T:
+        """The field's number, or ``default`` when it was not sent or is empty."""
+        return self.number(name) if self.get(name) else default
 
     def numbers(self, name: str) -> list[int]:
         return [as_number(name, value) for value in self.fields.get(name, [])]
@@ -110,8 +132,7 @@ class SheetForm:
 def take_numbered(form: SheetForm, prefix: str, count: int, apply: Callable[[int, str], object]) -> None:
     """Pass the fields ``prefix-0``, ``prefix-1``... to ``apply``, one per numbered slot."""
     for index in range(count):
-        if (value := form.get(f"{prefix}-{index}")) is not None:
-            apply(index, value)
+        form.take(f"{prefix}-{index}", partial(apply, index))
 
 
 # The session block's fields, the same on both pages, and the game's attribute for each.
@@ -120,8 +141,7 @@ SESSION_FIELDS = {"session-name": "name", "session-path": "path", "notes": "note
 
 def collect_session(game: BaseGame, form: SheetForm) -> None:
     for field, attribute in SESSION_FIELDS.items():
-        if (value := form.get(field)) is not None:
-            setattr(game, attribute, value)
+        form.take(field, partial(setattr, game, attribute))
 
 
 def collect(game: Game, form: SheetForm) -> None:
@@ -132,11 +152,6 @@ def collect(game: Game, form: SheetForm) -> None:
     """
     if not form.has_sheet:
         return
-
-    def take(name: str, apply: Callable[[str], object]) -> None:
-        if (value := form.get(name)) is not None:
-            apply(value)
-
     session = game.session
     details = {field: form.get(f"character-{field}") for field in CharacterDetails.model_fields}
     game.character = game.character.model_copy(
@@ -144,7 +159,7 @@ def collect(game: Game, form: SheetForm) -> None:
     )
     collect_session(game, form)
     for kind in BonusKind:
-        take(f"name-{kind}", partial(game.rename, "bonus", kind))
+        form.take(f"name-{kind}", partial(game.rename, "bonus", kind))
     # The counts come from the character, so a kit's slots exist only where it has them (Tech in
     # Second Contact, manifestations in Oldheart), and the page sends only its kit's fields.
     slots: dict[NameField, int] = {
@@ -158,12 +173,12 @@ def collect(game: Game, form: SheetForm) -> None:
 
     options = game.next_test
     game.set_test_options(
-        fear_level=form.number("fear") if form.get("fear") else options.fear_level,
+        fear_level=form.number_or("fear", options.fear_level),
         assisted=form.ticked("assisted"),
         expertise=form.ticked("expertise"),
         power=PowerMode(form.get("power") or options.power),
         reroll=form.numbers("reroll"),
-        item_target=form.number("die") if form.get("die") is not None else options.item_target,
+        item_target=form.number_or("die", options.item_target),
         target_standing=target_standing(form, game),
     )
 
@@ -177,24 +192,21 @@ def target_standing(form: SheetForm, game: Game) -> Standing | None:
     return Standing(chosen) if chosen else None
 
 
-SAVE_FIRST = "save-first"
-
-
-def chosen_kit(form: SheetForm, answers: dict[str, str]) -> tuple[Genre, str | None]:
+def chosen_kit(form: SheetForm, answers: dict[Flag, str]) -> tuple[Genre, Flag | None]:
     """The kit picked, and the answer to the kit question when one was given.
 
     The sheet shows the old kit again while asking, so each answer carries the new one.
     """
-    for name in (SAVE_FIRST, *answers):
+    for name in (Flag.SAVE_FIRST, *answers):
         if (value := form.get(name)) is not None:
             return Genre(value), name
     return Genre(form.text("genre")), None
 
 
-def kit_question(question: str, genre: Genre, answers: dict[str, str], cancel: str) -> NeedsConfirmation:
-    buttons = [Answer("Save first", SAVE_FIRST, genre)]
+def kit_question(question: str, genre: Genre, answers: dict[Flag, str], cancel: str) -> NeedsConfirmation:
+    buttons = [Answer("Save first", Flag.SAVE_FIRST, genre)]
     buttons += [Answer(label, name, genre) for name, label in answers.items()]
-    return NeedsConfirmation(question, "change-kit", answers=buttons, cancel=cancel)
+    return NeedsConfirmation(question, "change-kit", buttons, cancel=cancel)
 
 
 def save_first(game: BaseGame, form: SheetForm, genre: Genre) -> str:
@@ -203,11 +215,11 @@ def save_first(game: BaseGame, form: SheetForm, genre: Genre) -> str:
         return save(game, form)
     except NeedsConfirmation as question:
         raise NeedsConfirmation(
-            question.question, "change-kit", "overwrite", carry={SAVE_FIRST: genre}
+            question.question, "change-kit", OVERWRITE, carry={Flag.SAVE_FIRST: genre}
         ) from None
 
 
-PLAYER_KIT_ANSWERS = {"confirm-genre": "Start new game"}
+PLAYER_KIT_ANSWERS = {Flag.NEW_GAME: "Start new game"}
 
 
 def change_kit(game: Game, form: SheetForm) -> str:
@@ -216,11 +228,11 @@ def change_kit(game: Game, form: SheetForm) -> str:
         return ""
     if answer is None and game.has_unsaved_state():
         raise kit_question(NEW_GAME_QUESTION, genre, PLAYER_KIT_ANSWERS, "Keep current game")
-    saved = save_first(game, form, genre) if answer == SAVE_FIRST else ""
+    saved = save_first(game, form, genre) if answer == Flag.SAVE_FIRST else ""
     return f"{saved} {game.change_kit(genre)}".strip()
 
 
-GM_KIT_ANSWERS = {"keep-scene": "Keep scene", "start-new": "Start new"}
+GM_KIT_ANSWERS = {Flag.KEEP_SCENE: "Keep scene", Flag.START_NEW: "Start new"}
 
 
 def change_gm_kit(game: GmGame, form: SheetForm) -> str:
@@ -230,8 +242,8 @@ def change_gm_kit(game: GmGame, form: SheetForm) -> str:
         return ""
     if answer is None and game.has_unsaved_state():
         raise kit_question(GM_KIT_QUESTION, genre, GM_KIT_ANSWERS, "Cancel")
-    saved = save_first(game, form, genre) if answer == SAVE_FIRST else ""
-    changed = game.start_new(genre) if answer == "start-new" else game.keep_scene(genre)
+    saved = save_first(game, form, genre) if answer == Flag.SAVE_FIRST else ""
+    changed = game.start_new(genre) if answer == Flag.START_NEW else game.keep_scene(genre)
     return f"{saved} {changed}".strip()
 
 
@@ -240,48 +252,48 @@ def recovery_question(game: BaseGame) -> NeedsConfirmation | None:
     if not game.recovery_available():
         return None
     decline = recovery_decline(opened=bool(game.path))
-    return NeedsConfirmation(RECOVERY_QUESTION, "restore", "confirm", confirm="Restore", cancel=decline)
+    restore = [Answer("Restore", Flag.CONFIRM)]
+    return NeedsConfirmation(RECOVERY_QUESTION, "restore", restore, cancel=decline)
 
 
 def new_character(game: Game, form: SheetForm) -> str:
-    if not form.ticked("confirm") and game.has_unsaved_state():
-        raise NeedsConfirmation(NEW_CHARACTER_QUESTION, "new-character", "confirm")
+    if not form.ticked(Flag.CONFIRM) and game.has_unsaved_state():
+        raise NeedsConfirmation(NEW_CHARACTER_QUESTION, "new-character", REPLACE)
     return game.new_character()
 
 
 def save(game: BaseGame, form: SheetForm) -> str:
     try:
-        return game.save(overwrite=form.ticked("overwrite"))
+        return game.save(overwrite=form.ticked(Flag.OVERWRITE))
     except FileExistsError as error:
         question = replace_question("save", error.filename)
-        raise NeedsConfirmation(question, "save", "overwrite") from error
+        raise NeedsConfirmation(question, "save", OVERWRITE) from error
 
 
 def load(game: BaseGame, form: SheetForm) -> str:
     saved, path = game.read_save(form.text("session-path"))
-    if game.has_unsaved_state() and not form.ticked("confirm"):
-        raise NeedsConfirmation(load_question(saved.name), "load", "confirm")
+    if game.has_unsaved_state() and not form.ticked(Flag.CONFIRM):
+        raise NeedsConfirmation(load_question(saved.name), "load", REPLACE)
     return game.load(saved, path)
 
 
 def upload(game: BaseGame, form: SheetForm) -> str:
     text = form.text("session-file")
     saved = game.read_save_text(text)
-    if game.has_unsaved_state() and not form.ticked("confirm"):
+    if game.has_unsaved_state() and not form.ticked(Flag.CONFIRM):
         question = load_question(saved.name)
-        raise NeedsConfirmation(question, "upload", "confirm", carry={"session-file": text})
+        raise NeedsConfirmation(question, "upload", REPLACE, carry={"session-file": text})
     return game.load(saved, None)
 
 
 def export(game: BaseGame, form: SheetForm) -> str:
     try:
-        return game.export_history(form.text("export-path"), overwrite=form.ticked("overwrite"))
+        return game.export_history(form.text("export-path"), overwrite=form.ticked(Flag.OVERWRITE))
     except FileExistsError as error:
         question = replace_question("file", error.filename)
-        raise NeedsConfirmation(question, "export", "overwrite") from error
+        raise NeedsConfirmation(question, "export", OVERWRITE) from error
 
 
-# The route names both pages have, as in ``POST /actions/<name>``, and the game call each makes.
 SESSION_ACTIONS: dict[str, Callable[[BaseGame, SheetForm], str]] = {
     "undo": lambda game, form: game.undo(),
     "roll-d6": lambda game, form: game.roll_one_die(),
@@ -357,16 +369,12 @@ def roll_on(game: GmGame, form: SheetForm) -> str:
 def upload_scenario(game: GmGame, form: SheetForm) -> str:
     """A sheet of several scenarios asks which, carrying the file's text to the answer."""
     text = form.text("scenario-file")
-    choice = form.number("scenario-choice") if form.get("scenario-choice") else None
     try:
-        return game.import_scenario(text, choice)
+        return game.import_scenario(text, form.number_or("scenario-choice", None))
     except ChooseScenario as asked:
         answers = [Answer(title, "scenario-choice", str(index)) for index, title in enumerate(asked.titles)]
         raise NeedsConfirmation(
-            SCENARIO_CHOICE_QUESTION,
-            "upload-scenario",
-            answers=answers,
-            carry={"scenario-file": text},
+            SCENARIO_CHOICE_QUESTION, "upload-scenario", answers, carry={"scenario-file": text}
         ) from None
 
 
@@ -376,8 +384,7 @@ def collect_gm(game: GmGame, form: SheetForm) -> None:
     if not form.has_sheet:
         return
     collect_session(game, form)
-    if (notes := form.get("scene-notes")) is not None:
-        game.type_scene_notes(notes)
+    form.take("scene-notes", game.type_scene_notes)
     take_numbered(form, "danger-name", len(game.scene.dangers), game.rename_danger)
     typed = {slot: form.get(slot_field(slot)) for slot in game.scenario.typed()}
     game.type_into_scenario({slot: text for slot, text in typed.items() if text is not None})
@@ -406,12 +413,12 @@ GM_ACTIONS: dict[str, Callable[[GmGame, SheetForm], str]] = {
     "upload-scenario": upload_scenario,
     "commit-hits": lambda game, form: game.commit_hits(form.number("amount")),
     "raise-threshold": lambda game, form: game.raise_threshold(form.number("amount")),
-    "acting": lambda game, form: game.choose_acting(form.number("acting") if form.get("acting") else None),
+    "acting": lambda game, form: game.choose_acting(form.number_or("acting", None)),
     "hostile": lambda game, form: game.set_hostile(form.ticked("hostile")),
     "activate": lambda game, form: game.activate(),
     "clash": lambda game, form: game.clash(),
     "task-strain": lambda game, form: game.task_strain(
-        Complexity(form.text("task")), form.number("mismatched") if form.get("mismatched") else 0
+        Complexity(form.text("task")), form.number_or("mismatched", 0)
     ),
     "barricade": lambda game, form: game.move_barricade(form.number("step")),
     "hits-spent": lambda game, form: game.spend_hits(form.number("amount")),

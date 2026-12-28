@@ -1,10 +1,11 @@
-"""``wid --web``: serve the game to a browser on this machine only."""
+"""``wid``: serve the games to a browser on this machine only."""
 
 import os
 import secrets
 import socket
 import sys
 import webbrowser
+from contextlib import suppress
 from typing import Any
 
 import uvicorn
@@ -78,10 +79,7 @@ def serve(
     greeting = game.open_file(open_path) if open_path else ""
     app = create_app(game, token, greeting=greeting, other=other)
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    with sock:
-        try:
-            server.run(sockets=[sock])
-        except KeyboardInterrupt:
-            pass
+    with sock, suppress(KeyboardInterrupt):
+        server.run(sockets=[sock])
     print("wid stopped.")
     return 0

@@ -1,9 +1,10 @@
 // Posts the sheet to the action its button names and swaps the reply in. wid/web/app.py refuses
-// actions without the HX-Request header, which pages from other sites cannot add.
+// actions without the X-Wid-Page header, which pages from other sites cannot add.
 
 const sheet = () => document.getElementById("sheet");
 
-// Typed since the last reply, so the game has not seen it yet.
+// Typed since the last reply. Sending it to /typed leaves this set: only a reply redraws the
+// sheet's data-unsaved, so until then this is what makes the page ask before it closes.
 let typed = false;
 // Anything sent while a request waits is dropped, so a double click rolls once.
 let pending = false;
@@ -16,19 +17,21 @@ let typing;
 
 const feedback = (text) => { sheet().querySelector(".feedback").textContent = text; };
 
+const post = (url, data) => fetch(url, {
+  method: "POST",
+  headers: { "X-Wid-Page": "true", "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams(data),
+});
+
 async function send(url, data) {
   if (pending) return;
   pending = true;
   let response, text;
   try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(data),
-    });
+    response = await post(url, data);
     text = await response.text();
   } catch {
-    // A failed fetch means nothing answered: the window running wid --web was closed.
+    // A failed fetch means nothing answered: the window running wid was closed.
     feedback(STOPPED);
     missed = false;
     return;
@@ -86,8 +89,14 @@ document.addEventListener("submit", (event) => {
 // text in the field the box names, so the game needs no file upload handling. The box has no
 // name, so the file itself is not sent.
 async function upload(control, file) {
+  const text = await file.text();
+  // Something else may have been sent while the file was read.
+  if (pending) {
+    missed = true;
+    return;
+  }
   const data = new FormData(sheet());
-  data.set(control.dataset.field, await file.text());
+  data.set(control.dataset.field, text);
   send(`/actions/${control.dataset.upload}`, data);
 }
 
@@ -121,9 +130,8 @@ document.addEventListener("input", (event) => {
 // A download is the server's game, so what was typed goes first; a refusal shows in the
 // feedback line, where a failed download alone would show nothing.
 let following = false;
-document.addEventListener("click", async (event) => {
-  const link = event.target.closest("a[download]");
-  if (!link || following || !sheet().contains(link)) return;
+async function download(link, event) {
+  if (following || !sheet().contains(link)) return;
   event.preventDefault();
   if (typed) {
     clearTimeout(typing);
@@ -143,17 +151,13 @@ document.addEventListener("click", async (event) => {
   following = true;
   link.click();
   following = false;
-});
+}
 
 // Whether wid answered. A request already waiting carries the same fields, so that counts too.
 async function keepTyped() {
   if (pending) return true;
   try {
-    const response = await fetch("/typed", {
-      method: "POST",
-      headers: { "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(new FormData(sheet())),
-    });
+    const response = await post("/typed", new FormData(sheet()));
     const text = await response.text();
     if (text) feedback(text);
   } catch {
@@ -166,9 +170,8 @@ async function keepTyped() {
 // The link to the other page: wid keeps this game while the other is shown, so what was typed
 // goes first and the page does not ask before leaving.
 let leaving = false;
-document.addEventListener("click", async (event) => {
-  const link = event.target.closest("a[data-switch]");
-  if (!link || !sheet().contains(link)) return;
+async function switchPage(link, event) {
+  if (!sheet().contains(link)) return;
   event.preventDefault();
   if (typed) {
     clearTimeout(typing);
@@ -176,7 +179,7 @@ document.addEventListener("click", async (event) => {
   }
   leaving = true;
   location.assign(link.href);
-});
+}
 
 // Closing or reloading the page asks first while something would be lost, as Ctrl+Q does in
 // the terminal.
@@ -190,8 +193,9 @@ window.addEventListener("beforeunload", (event) => {
 document.addEventListener("keydown", (event) => {
   // Enter in a text field would press the form's first button (a Roll button once the game
   // has started). It presses the button the field names in data-enter, or only sends what was
-  // typed.
-  if (event.key === "Enter" && event.target.tagName === "INPUT" && sheet().contains(event.target)) {
+  // typed. A file box is left alone, as Enter opens its file picker.
+  const field = event.target.tagName === "INPUT" && event.target.type !== "file";
+  if (event.key === "Enter" && field && sheet().contains(event.target)) {
     event.preventDefault();
     const named = event.target.dataset.enter;
     const button = named && sheet().querySelector(`button[formaction="${named}"]`);
@@ -199,8 +203,8 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   // Ctrl+R repeats the last roll (or activates the GM's Danger), as in the terminal, instead
-  // of reloading the page.
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "r") return;
+  // of reloading the page. With Shift it is the browser's full reload, which stays.
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "r") return;
   event.preventDefault();
   // While the game asks a question, the answer comes first, as in the terminal.
   if (sheet().querySelector("dialog[open]")) return;
@@ -254,14 +258,7 @@ async function copyResult(button) {
   }
 }
 
-document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-theme-toggle]")) toggleTheme();
-  const copy = event.target.closest("[data-copy]");
-  if (copy) copyResult(copy);
-  const close = event.target.closest("[data-close]");
-  if (close) close.closest("dialog").close();
-  const button = event.target.closest("[data-format]");
-  if (!button) return;
+function formatNotes(button) {
   const notes = sheet().elements.notes;
   const format = button.dataset.format;
   const selected = notes.value.slice(notes.selectionStart, notes.selectionEnd);
@@ -270,5 +267,21 @@ document.addEventListener("click", (event) => {
   // insertText keeps the change in the browser's undo history; setRangeText is the fallback.
   if (!document.execCommand("insertText", false, replacement)) {
     notes.setRangeText(replacement, notes.selectionStart, notes.selectionEnd, "end");
+  }
+}
+
+const CLICKS = {
+  "a[download]": download,
+  "a[data-switch]": switchPage,
+  "[data-theme-toggle]": toggleTheme,
+  "[data-copy]": copyResult,
+  "[data-close]": (button) => button.closest("dialog").close(),
+  "[data-format]": formatNotes,
+};
+
+document.addEventListener("click", (event) => {
+  for (const [selector, handle] of Object.entries(CLICKS)) {
+    const target = event.target.closest(selector);
+    if (target) handle(target, event);
   }
 });

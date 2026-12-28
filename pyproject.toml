@@ -96,6 +96,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # A test writes its values out, and a scenario takes the app and pilot it is called with.
 "tests/*" = ["PLR2004", "ARG"]
+# Every entry of the action tables takes the game and the form, used or not.
+"wid/web/forms.py" = ["ARG005"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["wid"]

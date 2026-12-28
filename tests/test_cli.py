@@ -9,6 +9,7 @@ import pytest
 from wid.cli import main, package_version
 from wid.gm import GmGame
 from wid.settings import gm_recovery_path, recovery_path
+from wid.web import server
 
 ENTRY_SCRIPT = Path(__file__).resolve().parents[1] / "release" / "wid_entry.py"
 
@@ -33,6 +34,47 @@ def test_gm_flag_and_a_gm_file_launch_the_gm_app(tmp_path):
         call(recovery_path=gm_recovery_path(), open_path=str(gm_file)),
     ]
     roller.assert_not_called()
+
+
+def test_wid_opens_the_browser_by_default():
+    with (
+        patch("wid.ui.app.RollerApp") as app,
+        patch.object(server, "serve", return_value=0) as serve,
+        pytest.raises(SystemExit) as stop,
+    ):
+        main([])
+
+    assert stop.value.code == 0
+    serve.assert_called_once_with(port=None, open_browser=True, open_path=None, gm=False)
+    app.assert_not_called()
+
+
+def test_a_port_is_refused_with_no_web():
+    with patch("wid.ui.app.RollerApp") as app, pytest.raises(SystemExit) as refused:
+        main(["--no-web", "--port", "9000"])
+
+    assert refused.value.code == 2
+    app.assert_not_called()
+
+
+def test_the_command_line_flags_start_the_server_instead_of_the_terminal():
+    with (
+        patch("wid.ui.app.RollerApp") as app,
+        patch.object(server, "serve", return_value=0) as serve,
+        pytest.raises(SystemExit) as stop,
+    ):
+        main(["--web", "--port", "9000", "--no-browser"])
+
+    assert stop.value.code == 0
+    serve.assert_called_once_with(port=9000, open_browser=False, open_path=None, gm=False)
+    app.assert_not_called()
+
+
+def test_a_port_out_of_range_is_a_usage_error():
+    with pytest.raises(SystemExit) as refused:
+        main(["--web", "--port", "70000"])
+
+    assert refused.value.code == 2
 
 
 def test_installed_command_entry_point():

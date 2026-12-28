@@ -1,6 +1,7 @@
 """What the browser sheet shows: its colours, the notes preview and the template context."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
 from markdown_it.common.utils import escapeHtml
@@ -16,6 +17,7 @@ from wid.dangers import (
     PC_MIN,
     REVELATIONS_MAX,
     Complexity,
+    Danger,
     DangerClass,
     Difficulty,
     classes_for,
@@ -77,15 +79,14 @@ from wid.rolls import (
     STRAIN_ENDINGS,
     BonusKind,
     PowerMode,
+    RollSession,
     Standing,
 )
 from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
 from wid.sessions import NAME_MAX, example_path
 from wid.web.forms import NeedsConfirmation, slot_field
 
-# The terminal's Danger theme on paper, and a dark variant for dark mode or the page's switch;
-# the highlight is the kit's (below). The outcome colours are checked against the paper the dice
-# sit on (tests/test_web_sheet.py).
+HISTORY_SHOWN = 50
 COLOURS = {
     "light": {
         "paper": "#FBF8F1",
@@ -167,7 +168,13 @@ def open_links_elsewhere(
     return renderer.renderToken(tokens, index, options, env)
 
 
-def image_as_text(renderer, tokens, index, options, env) -> str:
+def image_as_text(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
     return escapeHtml(renderer.renderInlineAsText(tokens[index].children, options, env))
 
 
@@ -179,69 +186,79 @@ def notes_html(text: str) -> str:
     return MARKDOWN.render(text)
 
 
-# Only the newest entries are drawn, as every action redraws the page and a long game would slow
-# it down. Export history and Download history have them all.
-HISTORY_SHOWN = 50
+@dataclass(frozen=True)
+class Reply:
+    """What one reply shows besides the game itself."""
+
+    message: str = ""
+    preview: bool = False
+    ask: NeedsConfirmation | None = None
+    export_path: str = ""
+    other_page: str = ""
 
 
-def session_context(
-    game: BaseGame,
-    message: str,
-    *,
-    preview: bool,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-) -> dict[str, object]:
+def session_context(game: BaseGame, reply: Reply) -> dict[str, object]:
     """What the session block, the history and the question dialog read, on either page."""
     return {
         "game": game,
         "kit": game.profile,
         "kits": PROFILES,
-        "message": message,
+        "message": reply.message,
         "name_max": NAME_MAX,
         "path_example": example_path(),
-        "savable": game.savable,
         "history": [str(entry) for entry in reversed(game.history[-HISTORY_SHOWN:])],
         "history_count": len(game.history),
         "statistics": history_statistics(game.history),
-        "preview": preview,
-        "ask": ask,
+        "preview": reply.preview,
+        "ask": reply.ask,
         # What the player typed stays; the suggestion only fills an empty box.
-        "export_path": export_path or game.default_export_path(),
-        "notes_html": notes_html(game.notes) if preview else "",
+        "export_path": reply.export_path or game.default_export_path(),
+        "notes_html": notes_html(game.notes) if reply.preview else "",
+        "other_page": reply.other_page,
     }
 
 
-def sheet_context(
-    game: Game,
-    message: str,
-    *,
-    preview: bool,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-) -> dict[str, object]:
-    """Everything the sheet template reads, worded by the same functions the terminal uses."""
-    session = game.session
+NO_RESULT: dict[str, object] = {
+    "result": None,
+    "tested_attribute": "",
+    "resources": "",
+    "reminder": "",
+    "result_text": "",
+    "totals": [],
+    "extra_hits": "",
+}
+
+
+def result_context(session: RollSession) -> dict[str, object]:
+    """What the sheet shows of the last roll, or ``NO_RESULT`` before the first one."""
     result = session.current_result
-    resources = ""
-    if result is not None:
-        resources = costs_line(
+    if result is None:
+        return NO_RESULT
+    return {
+        "result": result,
+        "tested_attribute": attribute_label(result),
+        "resources": costs_line(
             result,
             total_strain=session.total_strain,
             total_corruption=session.total_corruption,
             tech_pieces=session.tech.pieces if session.tech else None,
-        )
+        ),
+        "reminder": resources_reminder(result),
+        "result_text": result_text(result),
+        # The totals, each with its outcome for colour; the browser spaces them out instead of "|".
+        "totals": [(text, outcome) for text, outcome in summary_parts(result) if outcome],
+        "extra_hits": extra_hits_text(result.request.extra_hits),
+    }
+
+
+def sheet_context(game: Game, reply: Reply) -> dict[str, object]:
+    """Everything the sheet template reads, worded by the same functions the terminal uses."""
+    session = game.session
     return {
-        **session_context(game, message, preview=preview, ask=ask, export_path=export_path),
+        **session_context(game, reply),
+        **result_context(session),
         "sheet_template": "sheet.html",
         "session": session,
-        "result": result,
-        "tested_attribute": attribute_label(result) if result is not None else "",
-        "resources": resources,
-        "reminder": resources_reminder(result) if result is not None else "",
-        "result_text": result_text(result) if result is not None else "",
-        # The totals, each with its outcome for colour; the browser spaces them out instead of "|".
-        "totals": [part for part in summary_parts(result) if part[1]] if result is not None else [],
         "pool": pool_line(game.draft_request(preview=True)),
         "strain_title": strain_summary(session.strain),
         "strain_status": strain_status(session.strain),
@@ -266,7 +283,6 @@ def sheet_context(
         "difficulties": tuple(Difficulty),
         "default_difficulty": Difficulty.HEAVY,
         "standings": tuple(Standing),
-        "extra_hits": extra_hits_text(result.request.extra_hits) if result is not None else "",
         "ranks_hint": RANKS_HINT,
         "no_result_hint": NO_RESULT_HINT,
         "tech_slot_label": tech_slot_label,
@@ -274,25 +290,32 @@ def sheet_context(
     }
 
 
-def gm_context(
-    game: GmGame,
-    message: str,
-    *,
-    preview: bool,
-    ask: NeedsConfirmation | None = None,
-    export_path: str = "",
-) -> dict[str, object]:
+@dataclass(frozen=True)
+class DangerRow:
+    """One Danger as the GM's page lists it: its line in the scene and its title in a picker."""
+
+    danger: Danger
+    summary: str
+    title: str
+
+
+def danger_rows(dangers: Sequence[Danger], pc_count: int) -> list[DangerRow]:
+    return [
+        DangerRow(danger, danger_summary(danger, index, pc_count), danger_title(danger, index))
+        for index, danger in enumerate(dangers)
+    ]
+
+
+def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
     """Everything the GM page reads: the scene, its Dangers and the last activation."""
     scene = game.scene
     activation = game.last_activation
     return {
-        **session_context(game, message, preview=preview, ask=ask, export_path=export_path),
+        **session_context(game, reply),
         "sheet_template": "gm.html",
         "scene": scene,
         "barricade": barricade_text(scene.barricade),
-        "dangers": [
-            danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)
-        ],
+        "dangers": danger_rows(scene.dangers, scene.pc_count),
         "scene_summary": scene_summary(scene),
         "activation": activation_line(activation) if activation else NO_ACTIVATION_HINT,
         "loadout_columns": LOADOUT_COLUMNS,
@@ -303,7 +326,6 @@ def gm_context(
             (DIFFICULTY_REFERENCE_COLUMNS, difficulty_reference_rows(scene.pc_count)),
         ),
         "loadout_rows": loadout_rows(scene.loadout, game.genre),
-        "danger_titles": [danger_title(danger, index) for index, danger in enumerate(scene.dangers)],
         "classes": classes_for(game.genre),
         "difficulties": tuple(Difficulty),
         "complexities": tuple(Complexity),
@@ -320,14 +342,8 @@ def gm_context(
         "amounts": THRESHOLD_AMOUNTS,
         "scene_full": len(scene.dangers) >= DANGERS_MAX,
         "scenario": game.scenario,
-        "scenario_dangers": [
-            danger_summary(danger, index, scene.pc_count)
-            for index, danger in enumerate(game.scenario.dangers)
-        ],
+        "scenario_dangers": danger_rows(game.scenario.dangers, scene.pc_count),
         "scenario_lists": SCENARIO_LIST_LABELS,
-        "scenario_titles": [
-            danger_title(danger, index) for index, danger in enumerate(game.scenario.dangers)
-        ],
         "next_scenario_index": game.next_scenario_index,
         "roll_on_labels": ROLL_ON_LABELS,
         "scene_danger_text": scenario_danger_text(game.scene_from_scenario),
