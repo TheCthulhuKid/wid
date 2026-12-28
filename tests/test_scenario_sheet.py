@@ -83,7 +83,8 @@ def test_markdown_in_a_scenario_survives_export_and_import():
         danger_class=DangerClass.BRUTE,
         description=typed,
     )
-    scenario = Scenario(title="Fen", pitch=typed, dangers=(danger,), next_id=1)
+    incitement = ("a | b", "", "")
+    scenario = Scenario(title="Fen", pitch=typed, incitement=incitement, dangers=(danger,), next_id=1)
     assert read_sheets(write_sheet(scenario, Genre.CORE)) == (scenario,)
 
 

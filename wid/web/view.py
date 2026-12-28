@@ -82,7 +82,7 @@ from wid.rolls import (
     RollSession,
     Standing,
 )
-from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
+from wid.scenario import SCENARIO_DANGERS_MAX
 from wid.sessions import NAME_MAX, example_path
 from wid.web.forms import NeedsConfirmation, slot_field
 
@@ -348,7 +348,7 @@ def gm_context(game: GmGame, reply: Reply) -> dict[str, object]:
         "roll_on_labels": ROLL_ON_LABELS,
         "scene_danger_text": scenario_danger_text(game.scene_from_scenario),
         "incitement_rolls": INCITEMENT_ROLLS,
-        "scenario_empty": game.scenario == Scenario(),
+        "scenario_empty": game.scenario.empty,
         "scenario_full": len(game.scenario.dangers) >= SCENARIO_DANGERS_MAX,
         "field": slot_field,
     }

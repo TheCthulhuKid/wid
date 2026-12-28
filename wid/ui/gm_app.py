@@ -43,7 +43,6 @@ from wid.scenario import (
     INCITEMENTS,
     SCENARIO_DANGERS_MAX,
     SCENARIO_TEXTS,
-    Scenario,
     ScenarioList,
     Slot,
     TypedSlot,
@@ -294,7 +293,7 @@ class GmApp(BaseApp[GmGame]):
             row.display = profile.has_standing
         full = len(scenario.dangers) >= SCENARIO_DANGERS_MAX
         self.query_one("#add-scenario-danger", Button).disabled = full
-        self.query_one("#clear-scenario", Button).disabled = scenario == Scenario()
+        self.query_one("#clear-scenario", Button).disabled = scenario.empty
 
     def show_reference(self) -> None:
         """The kit's classes, and the difficulties for the scene's PCs."""

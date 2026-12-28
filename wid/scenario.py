@@ -187,3 +187,10 @@ class Scenario(Replaceable):
 
     def fits(self, genre: Genre) -> bool:
         return self.in_kit(genre) == (self, [])
+
+    def cleared(self) -> Self:
+        return type(self)(next_id=self.next_id)
+
+    @property
+    def empty(self) -> bool:
+        return self == self.cleared()

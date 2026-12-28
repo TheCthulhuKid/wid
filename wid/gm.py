@@ -160,7 +160,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         scene has no line."""
         scene = self.scene
         lines = [f"Kit: {self.profile.name}"]
-        if self.scenario != Scenario():
+        if not self.scenario.empty:
             lines.append(scenario_line(self.scenario))
         lines.append(f"PCs: {scene.pc_count}")
         lines += [danger_summary(danger, index, scene.pc_count) for index, danger in enumerate(scene.dangers)]
@@ -355,10 +355,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.notice(f"Removed {label} from the scenario.")
 
     def clear_scenario(self) -> str:
-        if self.scenario == Scenario():
+        if self.scenario.empty:
             return ""
         with self.undoable("scenario cleared"):
-            self.scenario = Scenario()
+            self.scenario = self.scenario.cleared()
         return self.notice("Scenario cleared.")
 
     def import_scenario(self, text: str, choice: int | None = None) -> str:
@@ -377,7 +377,7 @@ class GmGame(BaseGame[GmState, GmSave]):
 
     def scenario_text(self) -> str:
         """The scenario as a sheet, for an export."""
-        if self.scenario == Scenario():
+        if self.scenario.empty:
             raise ValueError("The scenario is empty: write or import one first.")
         return write_sheet(self.scenario, self.genre)
 

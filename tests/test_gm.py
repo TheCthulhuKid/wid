@@ -147,6 +147,14 @@ def test_the_next_scene_is_offered_the_next_scenario_danger():
     assert game.scene_from_scenario is None
 
 
+def test_a_running_scene_does_not_take_a_danger_added_after_clear_scenario():
+    game = scenario_game()
+    game.start_scene(0)
+    game.clear_scenario()
+    game.add_scenario_danger("Stray dog", DangerClass.BRUTE, Difficulty.PETTY)
+    assert game.scene_from_scenario is None
+
+
 def test_a_lost_scene_is_recorded_and_undone():
     game = scenario_game()
     game.start_scene(1)
