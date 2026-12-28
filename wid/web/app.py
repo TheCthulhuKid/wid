@@ -97,6 +97,41 @@ def matches(offered: str, token: str) -> bool:
     return secrets.compare_digest(offered.encode(), token.encode())
 
 
+class TokenGate:
+    """Lets in the one browser that opened the address wid printed."""
+
+    def __init__(self, token: str) -> None:
+        self.token = token
+        self.cookie = token_cookie(token)
+        self.session = secrets.token_urlsafe(16)
+        self.opened = False
+
+    def refused(self) -> Response:
+        return PlainTextResponse(ADDRESS_USED if self.opened else OPEN_FROM_ADDRESS, 403)
+
+    def open_address(self, offered: str, signed_in: bool, path: str) -> Response:
+        """Swap the address's token for the cookie, the first time only."""
+        if signed_in:
+            return RedirectResponse(path, status_code=303)
+        if self.opened or not matches(offered, self.token):
+            return self.refused()
+        self.opened = True
+        response = RedirectResponse(path, status_code=303)
+        response.set_cookie(self.cookie, self.session, httponly=True, samesite="strict")
+        return response
+
+    async def require_token(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        signed_in = matches(request.cookies.get(self.cookie, ""), self.session)
+        if (offered := request.query_params.get("token")) is not None:
+            rest = request.url.remove_query_params("token")
+            return self.open_address(offered, signed_in, str(URL(path=rest.path, query=rest.query)))
+        if not signed_in:
+            return self.refused()
+        if request.method != "GET" and request.headers.get("HX-Request") != "true":
+            return PlainTextResponse("Actions only come from the wid page.", 403)
+        return await call_next(request)
+
+
 def attachment(text: str, media_type: str, name: str) -> Response:
     """A download of ``text`` saved as ``name``."""
     # The name goes into a response header, which only carries ASCII, so anything else
@@ -134,9 +169,6 @@ def create_app(
     # No interactive API docs: this app serves one local player, not API clients.
     app = FastAPI(title="wid", docs_url=None, redoc_url=None, openapi_url=None)
     lock = asyncio.Lock()
-    cookie = token_cookie(token)
-    session = secrets.token_urlsafe(16)
-    opened = False
     games = {game.role: game}
     if other is not None:
         games[other.role] = other
@@ -156,32 +188,7 @@ def create_app(
             return ""
         return PAGES[shown.role.other]
 
-    def refused() -> Response:
-        return PlainTextResponse(ADDRESS_USED if opened else OPEN_FROM_ADDRESS, 403)
-
-    def open_address(offered: str, signed_in: bool, path: str) -> Response:
-        """Swap the address's token for the cookie, the first time only."""
-        nonlocal opened
-        if signed_in:
-            return RedirectResponse(path, status_code=303)
-        if opened or not matches(offered, token):
-            return refused()
-        opened = True
-        response = RedirectResponse(path, status_code=303)
-        response.set_cookie(cookie, session, httponly=True, samesite="strict")
-        return response
-
-    @app.middleware("http")
-    async def require_token(request: Request, call_next: RequestResponseEndpoint) -> Response:
-        signed_in = matches(request.cookies.get(cookie, ""), session)
-        if (offered := request.query_params.get("token")) is not None:
-            rest = request.url.remove_query_params("token")
-            return open_address(offered, signed_in, str(URL(path=rest.path, query=rest.query)))
-        if not signed_in:
-            return refused()
-        if request.method != "GET" and request.headers.get("HX-Request") != "true":
-            return PlainTextResponse("Actions only come from the wid page.", 403)
-        return await call_next(request)
+    app.middleware("http")(TokenGate(token).require_token)
 
     @app.middleware("http")
     async def reply_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
