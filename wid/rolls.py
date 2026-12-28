@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from enum import StrEnum
-from functools import cached_property
 from random import Random
 from typing import Annotated, Self
 
@@ -294,8 +293,7 @@ class RollResult(FrozenModel):
             raise ValueError("Result must contain the complete dice pool.")
         return self
 
-    # A result never changes, and the history's statistics count every roll on each action.
-    @cached_property
+    @property
     def totals(self) -> RollTotals:
         outcomes = [die.classify(self.request) for die in self.dice]
         return RollTotals(

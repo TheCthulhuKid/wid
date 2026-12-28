@@ -7,6 +7,8 @@ What changed in each release of wid, newest first. The format follows
 
 ### Fixed
 
+- After **+1 value** from an item or Tech, or **+1 hit** from Expertise, the result shows the new
+  hits, misses and fumbles. Since 0.7.0 it kept the numbers from before the bonus.
 - In the terminal, the GM's screen no longer starts with "No such Danger." on the message line.
 - In the terminal, the kit question and the question about which scenario to import open in the
   middle of the screen, like the other dialogs.
