@@ -126,7 +126,7 @@ class Game(BaseGame[RollSession, SavedSession]):
         result = self.session.current_result
         return len(result.dice) if result is not None else 0
 
-    def set_test_options(
+    def set_test_options(  # noqa: PLR0913 one keyword option for each control of the next test
         self,
         *,
         fear_level: int,
