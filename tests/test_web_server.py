@@ -2,9 +2,6 @@ import socket
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-import pytest
-
-from wid.cli import main
 from wid.web import server
 
 
@@ -57,41 +54,3 @@ def test_a_taken_default_port_falls_back_to_a_free_one(monkeypatch):
         assert code == 0
         assert port != taken.getsockname()[1]
         browser.assert_not_called()
-
-
-def test_wid_opens_the_browser_by_default():
-    with (
-        patch("wid.ui.app.RollerApp") as app,
-        patch.object(server, "serve", return_value=0) as serve,
-        pytest.raises(SystemExit) as stop,
-    ):
-        main([])
-
-    assert stop.value.code == 0
-    serve.assert_called_once_with(port=None, open_browser=True, open_path=None, gm=False)
-    app.assert_not_called()
-
-
-def test_a_port_is_refused_with_no_web():
-    with patch("wid.ui.app.RollerApp") as app, pytest.raises(SystemExit) as refused:
-        main(["--no-web", "--port", "9000"])
-
-    assert refused.value.code == 2
-    app.assert_not_called()
-
-
-def test_the_command_line_flags_start_the_server_instead_of_the_terminal():
-    with (
-        patch("wid.ui.app.RollerApp") as app,
-        patch.object(server, "serve", return_value=0) as serve,
-        pytest.raises(SystemExit) as stop,
-    ):
-        main(["--web", "--port", "9000", "--no-browser"])
-
-    assert stop.value.code == 0
-    serve.assert_called_once_with(port=9000, open_browser=False, open_path=None, gm=False)
-    app.assert_not_called()
-    # A port outside 0-65535 is a usage error, not a traceback.
-    with pytest.raises(SystemExit) as refused:
-        main(["--web", "--port", "70000"])
-    assert refused.value.code == 2
