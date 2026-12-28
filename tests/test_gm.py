@@ -210,6 +210,13 @@ def test_keep_scene_drops_what_the_kit_lacks_then_start_new():
     ]
 
 
+def test_keep_scene_forgets_the_last_activation():
+    game = heckboy_scene()
+    game.activate()
+    game.keep_scene(Genre.CORE)
+    assert game.last_activation is None
+
+
 def test_task_strain_is_logged_for_the_scenes_pcs():
     game = GmGame()
     game.set_pc_count(3)

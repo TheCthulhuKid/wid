@@ -294,6 +294,7 @@ class GmGame(BaseGame[GmState, GmSave]):
         kit lacks."""
         if genre == self.genre:
             return ""
+        self.last_activation = None
         with self.undoable("kit change", options=True):
             self.scene, dropped = self.scene.in_kit(genre)
             self.scenario, dropped_from_scenario = self.scenario.in_kit(genre)

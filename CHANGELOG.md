@@ -20,6 +20,8 @@ What changed in each release of wid, newest first. The format follows
 - On a narrow browser page, the GM's **Scenario** comes after the scene and the activation.
 - In the browser, Enter on **Upload a save** or **Upload a scenario** opens the file picker.
 - In the browser, **Ctrl+Shift+R** reloads the page as usual. Only **Ctrl+R** repeats the roll.
+- For the GM, changing the kit and keeping the scene clears the last activation, which could name
+  an attribute the new kit does not have.
 - The history says "1 PC" and "1 empty Tech slot" where it said "1 PCs" and "1 empty Tech slot(s)".
 - A test rolled with **Expertise** ticked and no name no longer leaves an empty "Expertise name:"
   line in the history.
