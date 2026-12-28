@@ -49,8 +49,7 @@ from wid.web.view import COLOURS, KIT_RULES, Reply, css_variables, gm_context, s
 
 HOSTS = ["127.0.0.1", "localhost"]
 HERE = Path(__file__).parent
-# The page's colours as CSS variables, worked out once (only page.html uses them).
-COLOUR_VARIABLES = {scheme: css_variables(scheme) for scheme in COLOURS} | {"kit_rules": KIT_RULES}
+PAGE_STYLE = {scheme: css_variables(scheme) for scheme in COLOURS} | {"kit_rules": KIT_RULES}
 TEMPLATES = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -155,8 +154,10 @@ async def download(
     return attachment(body, media_type, filename)
 
 
-def render(request: Request, template: str, mode: Mode, game: BaseGame, reply: Reply) -> Response:
-    return TEMPLATES.TemplateResponse(request, template, mode.context(game, reply) | COLOUR_VARIABLES)
+def render(
+    request: Request, template: str, mode: Mode[Any], game: BaseGame[Any, Any], reply: Reply
+) -> Response:
+    return TEMPLATES.TemplateResponse(request, template, mode.context(game, reply) | PAGE_STYLE)
 
 
 def chosen(games: Games, role: str | None) -> tuple[BaseGame[Any, Any], Mode[Any]]:
@@ -215,7 +216,11 @@ def run_action(
 
 
 def create_app(
-    game: BaseGame, token: str, *, greeting: str = "", other: BaseGame[Any, Any] | None = None
+    game: BaseGame[Any, Any],
+    token: str,
+    *,
+    greeting: str = "",
+    other: BaseGame[Any, Any] | None = None,
 ) -> FastAPI:
     """The app for ``game``, a player's or a GM's, and for ``other``, the other role's game, when
     given. Each game has its own page (see ``PAGES``), and a request names its game in ``role``.

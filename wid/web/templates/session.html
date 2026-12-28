@@ -17,7 +17,7 @@
 
       <h3>Your browser</h3>
       <div class="row named">
-        {% if savable %}<a class="button" href="/session.json?role={{ game.role }}" download>Download save</a>{% endif %}
+        {% if game.savable %}<a class="button" href="/session.json?role={{ game.role }}" download>Download save</a>{% endif %}
         <label class="field grow">Upload a save
           <input type="file" accept=".json,application/json" data-upload="upload" data-field="session-file">
         </label>

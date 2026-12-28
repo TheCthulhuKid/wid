@@ -86,9 +86,7 @@ from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
 from wid.sessions import NAME_MAX, example_path
 from wid.web.forms import NeedsConfirmation, slot_field
 
-# The terminal's Danger theme on paper, and a dark variant for dark mode or the page's switch;
-# the highlight is the kit's (below). The outcome colours are checked against the paper the dice
-# sit on (tests/test_web_sheet.py).
+HISTORY_SHOWN = 50
 COLOURS = {
     "light": {
         "paper": "#FBF8F1",
@@ -170,7 +168,13 @@ def open_links_elsewhere(
     return renderer.renderToken(tokens, index, options, env)
 
 
-def image_as_text(renderer, tokens, index, options, env) -> str:
+def image_as_text(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
     return escapeHtml(renderer.renderInlineAsText(tokens[index].children, options, env))
 
 
@@ -180,11 +184,6 @@ MARKDOWN.add_render_rule("image", image_as_text)
 
 def notes_html(text: str) -> str:
     return MARKDOWN.render(text)
-
-
-# Only the newest entries are drawn, as every action redraws the page and a long game would slow
-# it down. Export history and Download history have them all.
-HISTORY_SHOWN = 50
 
 
 @dataclass(frozen=True)
@@ -207,7 +206,6 @@ def session_context(game: BaseGame, reply: Reply) -> dict[str, object]:
         "message": reply.message,
         "name_max": NAME_MAX,
         "path_example": example_path(),
-        "savable": game.savable,
         "history": [str(entry) for entry in reversed(game.history[-HISTORY_SHOWN:])],
         "history_count": len(game.history),
         "statistics": history_statistics(game.history),
