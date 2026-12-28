@@ -38,19 +38,21 @@ from wid.dangers import (
 from wid.formatting import (
     BONUS_LABELS,
     CHARACTER_LABELS,
+    NO_RESULT_HINT,
+    POWER_LABELS,
+    RANKS_HINT,
+    strain_box_name,
+)
+from wid.gm_formatting import (
     CLASS_REFERENCE_COLUMNS,
     DIFFICULTY_REFERENCE_COLUMNS,
     INCITEMENT_ROLLS,
     LOADOUT_COLUMNS,
     NO_ACTIVATION_HINT,
     NO_DANGER_HINT,
-    NO_RESULT_HINT,
-    POWER_LABELS,
-    RANKS_HINT,
     REFERENCE_DICE,
     ROLL_ON_LABELS,
     SCENARIO_LIST_LABELS,
-    strain_box_name,
 )
 from wid.profiles import PROFILES, Genre
 from wid.rolls import (

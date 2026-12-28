@@ -146,7 +146,8 @@ wid/
 ├── scenario.py         # A scenario sheet: its fields, lists, incitement and Dangers
 ├── scenario_sheet.py   # A scenario sheet in Markdown, read and written for import and export
 ├── formatting.py       # Plain-text renderings: dice, pools, statuses, history lines
-├── base_game.py        # What every mode shares: history, save, load, export, undo, recovery
+├── gm_formatting.py    # Plain-text renderings of the GM's game: the scene, Dangers, the scenario
+├── base_game.py        # What both roles share: history, save, load, export, undo, recovery
 ├── game.py             # The player's game: the character sheet and its actions
 ├── gm.py               # The GM's game: the kit, the scene and an action for each control
 ├── export.py           # Markdown export: the sheet, the notes and the action history

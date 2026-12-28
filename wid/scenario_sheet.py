@@ -12,13 +12,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from wid.dangers import DangerClass, Difficulty, renamed
-from wid.formatting import (
-    INCITEMENT_ROLLS,
-    SCENARIO_LIST_LABELS,
-    danger_kind,
-    loadout_rows,
-    one_line,
-)
+from wid.formatting import one_line
+from wid.gm_formatting import INCITEMENT_ROLLS, SCENARIO_LIST_LABELS, danger_kind, loadout_rows
 from wid.profiles import Genre
 from wid.rolls import Standing
 from wid.scenario import (

@@ -12,7 +12,7 @@ from wid.dangers import (
     activate,
     classes_for,
 )
-from wid.formatting import (
+from wid.gm_formatting import (
     NO_DANGER_HINT,
     activation_line,
     class_reference_rows,

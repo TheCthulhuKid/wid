@@ -23,14 +23,13 @@ from wid.dangers import (
     activate,
     danger_at,
 )
-from wid.formatting import (
+from wid.formatting import counted, one_line
+from wid.gm_formatting import (
     acting_notice,
     activation_line,
     barricade_text,
-    counted,
     danger_kind,
     danger_summary,
-    one_line,
     revelations_line,
     roll_on_line,
     scenario_line,

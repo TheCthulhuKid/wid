@@ -4,8 +4,8 @@ import pytest
 from helpers import ScriptedRandom
 
 from wid.dangers import Complexity, DangerClass, Difficulty
-from wid.formatting import task_strain_line
 from wid.gm import GmGame
+from wid.gm_formatting import task_strain_line
 from wid.profiles import Genre
 from wid.rolls import Standing
 from wid.scenario import ScenarioList, Slot
