@@ -188,7 +188,8 @@ writes its strength to the history. Because the pool never drops below 1, a buil
 pay for is refused.
 
 **Sacrifice** beside a named item gives it up for 3 Resources. For a crafted item that also
-frees the slot, as **Lose** does.
+frees the slot, as **Lose** does. With the pool full at 6 a sacrifice is refused, and the item
+stays.
 
 ## Strain tracker
 

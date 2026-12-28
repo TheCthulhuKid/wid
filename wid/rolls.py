@@ -87,7 +87,6 @@ Count = Annotated[int, Field(strict=True, ge=0)]
 Index = Count
 Die = Annotated[int, Field(strict=True, ge=1, le=6)]
 Amount = Annotated[int, Field(strict=True, ge=1)]
-# Built once: pydantic advises against building an adapter on every call.
 INDEX = TypeAdapter(Index)
 INDICES = TypeAdapter(set[Index])
 AMOUNT = TypeAdapter(Amount)
@@ -105,7 +104,6 @@ def checked_index(index: int, size: int, message: str) -> int:
 
 RANK_MAX = 3
 Rank = Annotated[int, Field(strict=True, ge=1, le=RANK_MAX)]
-# The ranks an attribute can have, as the start screens offer them.
 RANKS = range(1, RANK_MAX + 1)
 SCARED_MAX = 3
 RESOURCES_MIN = 1
@@ -662,11 +660,13 @@ class RollSession(BaseModel):
     def sacrifice_item(self, kind: BonusKind) -> int:
         """Give up the named item for ``SACRIFICE_RESOURCES``; returns what the pool took."""
         kind = BONUS_KIND.validate_python(kind)
-        self.require_pool()
+        pool = self.require_pool()
         if kind == BonusKind.EXPERTISE:
             raise ValueError("Expertise is not an item to sacrifice.")
         if not self.bonuses.name(kind).strip():
             raise ValueError("Name the item before sacrificing it.")
+        if pool >= RESOURCES_MAX:
+            raise ValueError("The pool is full: a sacrifice would gain nothing.")
         if kind == BonusKind.CRAFTED_ITEM:
             self.lose_crafted_item()
         else:
