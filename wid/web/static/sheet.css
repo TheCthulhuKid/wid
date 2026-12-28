@@ -108,7 +108,7 @@ h3 {
 .row .field { margin-bottom: 0; }
 .field.grow { flex: 1 1 14rem; }
 .field.narrow { flex: 0 0 auto; }
-.details .field { flex: 1 1 10rem; }
+.character-details .field { flex: 1 1 10rem; }
 
 /* Fields are shaded boxes with an inked baseline, like the blanks on a paper sheet. */
 input:not([type]), input[type="text"], select, textarea {
@@ -365,12 +365,12 @@ button:disabled, input:disabled, select:disabled {
 }
 
 .loadout th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.loadout td:first-child { font-weight: 800; font-variant-numeric: tabular-nums; }
 
 .reference { margin-top: 1rem; }
 .reference summary { cursor: pointer; font-weight: 700; }
 .scenario > summary { cursor: pointer; }
 .scenario > summary h2 { display: inline; }
-.loadout td:first-child { font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* Narrow screens: one column, with the dice right after the next-test options so a roll's
    outcome shows beside the button that made it (on the GM's page, the activation after the

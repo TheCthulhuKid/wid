@@ -13,7 +13,7 @@
 
     <section class="block character" aria-labelledby="character-title">
       <h2 id="character-title">Character</h2>
-      <div class="row details">
+      <div class="row character-details">
         {% for field, label in character_labels.items() %}
         <label class="field">{{ label }}
           <input name="character-{{ field }}" value="{{ game.character[field] }}">
@@ -40,7 +40,7 @@
         </div>
         {% endfor %}
       </div>
-      <div class="row actions">
+      <div class="row">
         {% if not session.attributes %}
         <p class="hint">{{ ranks_hint }}</p>
         <button class="primary" formaction="/actions/start-game">Start game</button>
@@ -68,7 +68,7 @@
         </label>
         {% endif %}
       </div>
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Expertise
           <input name="name-expertise" value="{{ session.bonuses.expertise }}" placeholder="Describe expertise">
         </label>
@@ -77,10 +77,10 @@
       </div>
 
       {% if kit.has_powers %}
-      <div class="kit-controls powers">
+      <div class="kit-controls">
         <label class="tick"><input type="radio" name="power" value="none" data-action="update" {% if game.next_test.power == PowerMode.NONE %}checked{% endif %}> No power</label>
         {% for mode, label in power_labels.items() %}
-        <div class="row named">
+        <div class="row">
           <label class="field grow">{{ label }}
             <input name="power-name-{{ loop.index0 }}" value="{{ session.power_names[loop.index0] }}">
           </label>
@@ -91,7 +91,7 @@
       {% endif %}
 
       {% if kit.has_corruption %}
-      <div class="kit-controls corruption">
+      <div class="kit-controls">
         <p class="status">{{ corruption_status }}</p>
         <div class="row">
           <label class="field narrow">Gain
@@ -117,7 +117,7 @@
       {% endif %}
 
       {% if kit.has_standing %}
-      <div class="kit-controls standing" role="group" aria-label="Standing">
+      <div class="kit-controls" role="group" aria-label="Standing">
         <span class="field-label">Standing: {{ standing_labels[session.standing] }}</span>
         <div class="dots">
           {% for label in standing_labels %}
@@ -130,7 +130,7 @@
       {% endif %}
 
       {% if kit.has_resources %}
-      <div class="kit-controls resources">
+      <div class="kit-controls">
         <div class="row">
           <span class="field-label">Resources</span>
           <button formaction="/actions/resources" name="amount" value="-1" aria-label="Take 1 from Resources"
@@ -187,7 +187,7 @@
 
       {% if kit.uses_items %}
       {% for kind in item_kinds %}
-      <div class="row named">
+      <div class="row">
         <label class="field grow">{{ bonus_labels[kind] }}
           <input name="name-{{ kind }}" value="{{ session.bonuses.name(kind) }}">
         </label>
@@ -200,7 +200,7 @@
       </div>
       {% endfor %}
       {% if kit.has_resources %}
-      <div class="row named">
+      <div class="row">
         <label class="field grow">{{ bonus_labels[BonusKind.CRAFTED_ITEM] }}
           <input name="name-crafted_item" value="{{ session.bonuses.crafted_item }}"
                  placeholder="Spend {{ resources_max }} Resources to craft" {% if not session.item_crafted %}disabled{% endif %}>
@@ -217,7 +217,7 @@
       {% if kit.has_tech %}
       <p class="hint">{{ tech_line }}</p>
       {% for piece in (session.tech.pieces if session.tech else ()) %}
-      <div class="row named">
+      <div class="row">
         <label class="field grow">{{ tech_slot_label(loop.index0, piece.strength) }}
           <input name="tech-name-{{ loop.index0 }}" value="{{ piece.name }}" placeholder="Empty: name it when you use it">
         </label>

@@ -4,7 +4,7 @@
       <label class="field">Session name
         <input name="session-name" value="{{ game.name }}" maxlength="{{ name_max }}">
       </label>
-      <div class="row notes-tools">
+      <div class="row">
         <button type="button" data-format="bold" {% if preview %}disabled{% endif %}>Bold</button>
         <button type="button" data-format="italic" {% if preview %}disabled{% endif %}>Italic</button>
         <button type="button" data-format="heading" {% if preview %}disabled{% endif %}>Heading</button>
@@ -16,7 +16,7 @@
       {% if preview %}<div class="notes-preview">{{ notes_html | safe }}</div>{% endif %}
 
       <h3>Your browser</h3>
-      <div class="row named">
+      <div class="row">
         {% if game.savable %}<a class="button" href="/session.json?role={{ game.role }}" download>Download save</a>{% endif %}
         <label class="field grow">Upload a save
           <input type="file" accept=".json,application/json" data-upload="upload" data-field="session-file">
@@ -26,14 +26,14 @@
 
       <h3>Files wid saves itself</h3>
       <p class="hint">A path on the computer running wid, such as {{ path_example }}</p>
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Session file
           <input name="session-path" value="{{ game.path }}" placeholder="{{ path_example }}" data-enter="/actions/load">
         </label>
         <button class="primary" formaction="/actions/save">Save session</button>
         <button formaction="/actions/load">Load session</button>
       </div>
-      <div class="row named">
+      <div class="row">
         <label class="field grow">History file
           <input name="export-path" value="{{ export_path }}">
         </label>

@@ -30,7 +30,7 @@
         </label>
       </div>
       {% if scenario.dangers %}
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Scenario Danger
           <select name="scenario-scene">
             {% for row in scenario_dangers %}<option value="{{ loop.index0 }}" {% if loop.index0 == next_scenario_index %}selected{% endif %}>{{ row.title }}</option>{% endfor %}
@@ -39,7 +39,7 @@
         <button class="primary" formaction="/actions/start-scene" {% if scene.dangers %}disabled{% endif %}>Start scene</button>
       </div>
       {% endif %}
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Name
           <input name="new-danger-name" placeholder="Optional">
         </label>
@@ -52,7 +52,7 @@
       {% for row in dangers %}
       <div class="danger">
         <p class="status">{{ row.summary }}</p>
-        <div class="row named">
+        <div class="row">
           <label class="field grow"><span class="visually-hidden">Name of Danger {{ loop.index }}</span>
             <input name="danger-name-{{ loop.index0 }}" value="{{ row.danger.name }}" placeholder="Danger {{ loop.index }}">
           </label>
@@ -76,7 +76,7 @@
         <button formaction="/actions/lose-scene" {% if not scene.dangers or scene.overcome %}disabled{% endif %}>They're dead. They're all dead!</button>
       </div>
 
-      <div class="row named">
+      <div class="row">
         <label class="field narrow">Amount
           <select name="amount">{% for amount in amounts %}<option>{{ amount }}</option>{% endfor %}</select>
         </label>
@@ -88,7 +88,7 @@
         <button formaction="/actions/clash" title="End of round: 1d6 off the threshold"
                 {% if not (scene.dangers and scene.hostile) %}disabled{% endif %}>Dangers clash</button>
       </div>
-      <div class="row named">
+      <div class="row">
         <label class="field narrow">Task
           <select name="task">
             {% for complexity in complexities %}<option value="{{ complexity }}">{{ complexity.label }}</option>{% endfor %}
@@ -113,7 +113,7 @@
       {% if kit.has_revelations %}
       <div class="kit-controls">
         <p class="status">{{ revelations_line }}</p>
-        <div class="row named">
+        <div class="row">
           <label class="field narrow">Revelations
             <select name="revelations" data-action="set-revelations">
               {% for count in revelation_counts %}<option {% if count == scene.revelations %}selected{% endif %}>{{ count }}</option>{% endfor %}
@@ -125,7 +125,7 @@
       </div>
       {% endif %}
 
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Roll on
           <select name="roll-on">
             {% for kind, label in roll_on_labels.items() %}<option value="{{ kind }}">{{ label }}</option>{% endfor %}
@@ -151,7 +151,7 @@
 
     <details class="block scenario" id="scenario-section">
       <summary><h2>Scenario</h2></summary>
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Upload a scenario
           <input type="file" accept=".md,.markdown,text/markdown,text/plain" data-upload="upload-scenario" data-field="scenario-file">
         </label>
@@ -188,7 +188,7 @@
       {% set index = loop.index0 %}
       <div class="danger">
         <p class="status">{{ row.summary }}</p>
-        <div class="row named">
+        <div class="row">
           <label class="field grow"><span class="visually-hidden">Name of scenario Danger {{ loop.index }}</span>
             <input name="{{ field(('danger', danger.id, 'name')) }}" value="{{ danger.name }}" placeholder="Danger {{ loop.index }}">
           </label>
@@ -207,7 +207,7 @@
       </div>
       {% endfor %}
 
-      <div class="row named">
+      <div class="row">
         <label class="field grow">Name
           <input name="new-scenario-danger-name" placeholder="Optional">
         </label>
