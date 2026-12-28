@@ -23,7 +23,7 @@ from wid.export import history_markdown
 from wid.history import HistoryEntry, history_statistics
 from wid.profiles import WiDProfile
 from wid.rolls import roll_d6
-from wid.sessions import NAME_MAX, CharacterDetails, Recovery, Role, SaveFile, session_file_path
+from wid.sessions import NAME_MAX, CharacterDetails, Recovery, Role, SaveFile, parse_save, session_file_path
 from wid.storage import write_text
 
 
@@ -74,9 +74,12 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     """What both roles share.
 
     A role supplies its state (``state``, the names typed into it, ``restore``), what a save
-    keeps (``snapshot``, ``saved_session``, ``parse_save``, ``take_over``) and the sheet an
+    keeps (``save_model``, ``snapshot``, ``saved_session``, ``take_over``) and the sheet an
     export lists.
     """
+
+    # The kind of save this role writes and reads. The role itself follows from it.
+    save_model: type[Save]
 
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         self.rng = rng if rng is not None else Random()
@@ -99,11 +102,6 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
 
     @property
     @abstractmethod
-    def save_model(self) -> type[Save]:
-        """The kind of save this role writes and reads."""
-
-    @property
-    @abstractmethod
     def profile(self) -> WiDProfile:
         """The genre kit the game is played in."""
 
@@ -113,9 +111,9 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
         """Whether the state has anything to lose, apart from the history and typed text."""
 
     @property
-    @abstractmethod
     def role(self) -> Role:
         """Whose game this is: the player's or the GM's."""
+        return self.save_model.role
 
     @property
     def savable(self) -> bool:
@@ -141,9 +139,9 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
     def saved_session(self, name: str) -> Save:
         """The game as a save file holds it, under ``name``."""
 
-    @abstractmethod
     def parse_save(self, text: str) -> Save:
         """A save of this role from its JSON; a ``ValueError`` says why one cannot be read."""
+        return parse_save(text, self.save_model)
 
     @abstractmethod
     def sheet_lines(self) -> list[str]:

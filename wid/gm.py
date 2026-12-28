@@ -48,7 +48,7 @@ from wid.scenario import (
     TypedSlot,
 )
 from wid.scenario_sheet import chosen_sheet, write_sheet
-from wid.sessions import GmSave, Role, parse_save, session_file_path
+from wid.sessions import GmSave, session_file_path
 from wid.storage import write_text
 
 
@@ -81,10 +81,6 @@ class GmGame(BaseGame[GmState, GmSave]):
     @property
     def profile(self) -> WiDProfile:
         return PROFILES[self.genre]
-
-    @property
-    def role(self) -> Role:
-        return Role.GM
 
     @property
     def scene_from_scenario(self) -> ScenarioDanger | None:
@@ -149,9 +145,6 @@ class GmGame(BaseGame[GmState, GmSave]):
             notes=self.notes,
             history=tuple(self.history),
         )
-
-    def parse_save(self, text: str) -> GmSave:
-        return parse_save(text, Role.GM)
 
     def take_over(self, saved: GmSave) -> None:
         super().take_over(saved)

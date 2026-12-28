@@ -40,10 +40,10 @@ def test_invalid_or_corrupt_files_are_rejected(tmp_path, saved_session_factory):
     with pytest.raises(ValueError, match="saved by a newer wid"):
         SavedSession.model_validate(data)
     with pytest.raises(ValueError, match="unknown save kind"):
-        parse_save('{"kind": "referee"}', Role.PLAYER)
+        parse_save('{"kind": "referee"}', SavedSession)
     del data["version"]
     with pytest.raises(ValueError, match="has no version"):
-        parse_save(json.dumps(data), Role.PLAYER)
+        parse_save(json.dumps(data), SavedSession)
 
 
 def test_an_older_save_loads_without_notes(tmp_path, saved_session_factory):

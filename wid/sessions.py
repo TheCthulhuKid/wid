@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self, overload
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -113,7 +113,19 @@ NAME_MAX = 100
 SessionName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX)]
 
 
+class Role(StrEnum):
+    """Who a game belongs to. The values are what a save file's ``kind`` holds."""
+
+    PLAYER = "player"
+    GM = "gm"
+
+    @property
+    def other(self) -> Self:
+        return Role.GM if self is Role.PLAYER else Role.PLAYER
+
+
 class SaveFile(FrozenModel):
+    role: ClassVar[Role]
     upgrades: ClassVar[Upgrades]
     # Each kind of save declares these itself, so a save file's keys keep their order.
     if TYPE_CHECKING:
@@ -173,6 +185,7 @@ SAVED_FEATURES: tuple[tuple[Feature, Callable[[RollSession], object]], ...] = (
 
 
 class SavedSession(SaveFile):
+    role = Role.PLAYER
     upgrades = UPGRADES
     version: Literal[3] = 3
     name: SessionName
@@ -261,6 +274,7 @@ class GmSave(SaveFile):
     ``kind`` tells it from a player's save, which has none. Its version counts on its own.
     """
 
+    role = Role.GM
     upgrades = GM_UPGRADES
     kind: Literal["gm"] = "gm"
     version: Literal[2] = 2
@@ -288,21 +302,6 @@ class SaveHeader(BaseModel):
     kind: str = "player"
 
 
-class Role(StrEnum):
-    """Who a game belongs to. The values are what a save file's ``kind`` holds."""
-
-    PLAYER = "player"
-    GM = "gm"
-
-    @property
-    def other(self) -> Self:
-        return Role.GM if self is Role.PLAYER else Role.PLAYER
-
-
-SAVE_MODELS: dict[Role, type[SavedSession] | type[GmSave]] = {
-    Role.PLAYER: SavedSession,
-    Role.GM: GmSave,
-}
 OTHER_ROLE = {
     Role.PLAYER: "This file holds a player's game. Switch to the player and load it there.",
     Role.GM: "This file holds a GM's game. Switch to the GM and load it there.",
@@ -321,18 +320,14 @@ def file_role(path: str) -> Role | None:
         return None
 
 
-@overload
-def parse_save(text: str, role: Literal[Role.PLAYER]) -> SavedSession: ...
-@overload
-def parse_save(text: str, role: Literal[Role.GM]) -> GmSave: ...
-def parse_save(text: str, role: Role) -> SavedSession | GmSave:
-    """A save for ``role`` from its JSON; a file of the other role says where to load it."""
+def parse_save[Save: SaveFile](text: str, model: type[Save]) -> Save:
+    """A ``model`` save from its JSON; a file of the other role says where to load it."""
     found = SaveHeader.model_validate_json(text).kind
-    if found not in SAVE_MODELS:
+    if found not in Role:
         raise ValueError(f"This file has an unknown save kind ({found!r}).")
-    if found != role:
+    if found != model.role:
         raise ValueError(OTHER_ROLE[Role(found)])
-    return SAVE_MODELS[role].model_validate_json(text, context=FROM_FILE)
+    return model.model_validate_json(text, context=FROM_FILE)
 
 
 class Recovery(FrozenModel):

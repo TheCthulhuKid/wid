@@ -35,7 +35,7 @@ from wid.rolls import (
     Standing,
     StrainTracker,
 )
-from wid.sessions import CharacterDetails, Role, SavedSession, parse_save
+from wid.sessions import CharacterDetails, SavedSession
 
 type NameField = Literal["bonus", "power", "manifestation", "tech", "strain"]
 
@@ -101,10 +101,6 @@ class Game(BaseGame[RollSession, SavedSession]):
     @property
     def profile(self) -> WiDProfile:
         return PROFILES[self.session.profile_id]
-
-    @property
-    def role(self) -> Role:
-        return Role.PLAYER
 
     def log_result(self, result: RollResult, action: str, *, charged: bool = True) -> None:
         session = self.session
@@ -431,9 +427,6 @@ class Game(BaseGame[RollSession, SavedSession]):
             reroll_indices=self.next_test.reroll_selection,
             item_target=self.next_test.item_target,
         )
-
-    def parse_save(self, text: str) -> SavedSession:
-        return parse_save(text, Role.PLAYER)
 
     def take_over(self, saved: SavedSession) -> None:
         """Replace this game with ``saved``: the sheet, history, name, notes and options."""
