@@ -1,9 +1,10 @@
-"""The Game Master's sitting: the genre kit, the scenario and the scene, with an action for
-each control.
+"""The Game Master's sitting, with an action for each control.
 
-Like ``Game``, each action returns the feedback to show and refuses with ``ValueError``. An
-activation changes nothing, so like **Roll 1d6** it is logged and not undone; a clash moves the
-threshold, so it is undoable like a player's roll, and taking it back gives no die back.
+It holds the genre kit, the scenario and the scene. Like ``Game``, each action returns the
+feedback to show and refuses with ``ValueError``.
+
+An activation changes nothing, so like **Roll 1d6** it is logged and not undone. A clash moves
+the threshold, so it is undoable like a player's roll, and taking it back gives no die back.
 """
 
 from pathlib import Path
@@ -92,8 +93,11 @@ class GmGame(BaseGame[GmState, GmSave]):
 
     @property
     def next_scenario_index(self) -> int:
-        """The scenario Danger to offer for the next scene: the one after the Danger the last
-        scene started from, or the first after the last or when there is none."""
+        """The scenario Danger to offer for the next scene.
+
+        That is the one after the Danger the last scene started from. It is the first one after
+        the last, or when no scene started from the scenario.
+        """
         ids = [danger.id for danger in self.scenario.dangers]
         if self.scene.scenario_danger_id not in ids:
             return 0
@@ -156,8 +160,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         self.last_activation = None
 
     def sheet_lines(self) -> list[str]:
-        """The kit, the scenario, the PC count, each Danger and the scene; an empty scenario or
-        scene has no line."""
+        """The kit, the scenario, the PC count, each Danger and the scene.
+
+        An empty scenario or scene has no line.
+        """
         scene = self.scene
         lines = [f"Kit: {self.profile.name}"]
         if not self.scenario.empty:
@@ -290,8 +296,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.notice(f"Revelations to find: {count}. {revelations_line(self.scene)}.")
 
     def keep_scene(self, genre: Genre) -> str:
-        """Change kit and keep the scene and the scenario, less the Dangers of a class the new
-        kit lacks."""
+        """Change kit and keep the scene and the scenario.
+
+        Dangers of a class the new kit lacks are dropped.
+        """
         if genre == self.genre:
             return ""
         self.last_activation = None
@@ -363,8 +371,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.notice("Scenario cleared.")
 
     def import_scenario(self, text: str, choice: int | None = None) -> str:
-        """Replace the scenario with one read from a sheet; with several, ``choice`` says which,
-        and without it ``ChooseScenario`` names them."""
+        """Replace the scenario with one read from a sheet.
+
+        With several in the sheet, ``choice`` says which. Without it ``ChooseScenario`` names them.
+        """
         sheet = chosen_sheet(text, choice)
         scenario = self.scenario.replaced_by(sheet, self.genre)
         with self.undoable("scenario import"):
@@ -418,8 +428,10 @@ class GmGame(BaseGame[GmState, GmSave]):
         return self.close_scene(SceneEnd.LOST)
 
     def close_scene(self, end: SceneEnd) -> str:
-        """Record the scene and its notes in the history and empty it; the feedback leaves the
-        notes out."""
+        """Record the scene and its notes in the history and empty it.
+
+        The feedback leaves the notes out.
+        """
         record = scene_record(self.scene, end)
         with self.undoable(f"{end} scene"):
             self.scene = self.scene.cleared()

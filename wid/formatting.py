@@ -255,8 +255,11 @@ def replace_question(kind: Literal["save", "file"], path: object) -> str:
 
 
 def quit_question(here: bool, other_screen: str = "") -> str:
-    """What quitting asks. ``other_screen`` names the screen waiting behind this one when it has
-    unsaved changes, and ``here`` says whether this one has them too."""
+    """What quitting asks.
+
+    ``other_screen`` names the screen waiting behind this one when it has unsaved changes.
+    ``here`` says whether this one has them too.
+    """
     if not other_screen:
         return QUIT_QUESTION
     if here:

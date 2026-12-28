@@ -397,8 +397,10 @@ class Game(BaseGame[RollSession, SavedSession]):
         return f"New {PROFILES[genre].name} game started."
 
     def snapshot(self) -> dict[str, object]:
-        """What a save keeps. The dice picked for a reroll or an item are left out: they are not
-        worth a question."""
+        """What a save keeps.
+
+        The dice picked for a reroll or an item are left out, as they are not worth a question.
+        """
         return {
             **super().snapshot(),
             "session": self.session.model_dump(),

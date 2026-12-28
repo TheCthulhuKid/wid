@@ -68,8 +68,11 @@ def classes_for(genre: Genre) -> tuple[DangerClass, ...]:
 
 
 class DifficultyRule(FrozenModel):
-    """What a difficulty gives a Danger: the ability on die 6, the hits a PC needs to pass a
-    test, and the threshold as a multiple of the PC count plus an addend."""
+    """What a difficulty gives a Danger.
+
+    That is the ability on die 6, the hits a PC needs to pass a test, and the threshold as a
+    multiple of the PC count plus an addend.
+    """
 
     ability: Ability
     hits_to_pass: int
@@ -204,8 +207,10 @@ def require_own_ids(dangers: tuple[Danger, ...], next_id: int) -> None:
 
 
 def dangers_in_kit[D: Danger](dangers: tuple[D, ...], genre: Genre) -> tuple[tuple[D, ...], list[str]]:
-    """The Dangers ``genre`` has a class for, without a standing it lacks, and the labels of
-    the ones dropped."""
+    """The Dangers ``genre`` has a class for, and the labels of the ones dropped.
+
+    A kit without standings takes the standing off the Dangers it keeps.
+    """
     allowed = classes_for(genre)
     has_standing = PROFILES[genre].has_standing
     kept = tuple(
@@ -290,8 +295,10 @@ class Scene(Replaceable):
 
     @property
     def acting_index(self) -> int | None:
-        """The index of the Danger whose loadout the scene rolls on: the chosen one, or the
-        strongest."""
+        """The index of the Danger whose loadout the scene rolls on.
+
+        That is the chosen one, or else the strongest.
+        """
         if not self.dangers:
             return None
         if self.acting is None:
@@ -323,8 +330,10 @@ class Scene(Replaceable):
         return self._kept_within(pc_count=pc_count)
 
     def with_danger(self, danger: Danger, genre: Genre) -> Self:
-        """The scene with ``danger`` added under the next id; refused when ``genre`` lacks its
-        class or standing."""
+        """The scene with ``danger`` added under the next id.
+
+        Refused when ``genre`` lacks its class or standing.
+        """
         require_fits(danger, genre)
         if len(self.dangers) >= DANGERS_MAX:
             raise ValueError(f"A scene holds up to {DANGERS_MAX} Dangers.")
@@ -338,9 +347,11 @@ class Scene(Replaceable):
         )
 
     def cleared(self) -> Self:
-        """An empty scene. The PC count and the revelations to find stay, and so does the id
-        counter, so Undo never takes a new Danger for an old one; the scenario Danger it was
-        started from stays, so the next scene can start from the one after."""
+        """An empty scene that keeps the PC count and the revelations to find.
+
+        The id counter stays, so Undo never takes a new Danger for an old one. The scenario Danger
+        the scene was started from stays too, so the next scene can start from the one after.
+        """
         return type(self)(
             pc_count=self.pc_count,
             revelations=self.revelations,
@@ -394,8 +405,10 @@ class Scene(Replaceable):
         return self.dangers[index]
 
     def in_kit(self, genre: Genre) -> tuple[Self, list[str]]:
-        """The scene as ``genre`` can hold it: only the Dangers it has a class for (the labels
-        of the rest are returned), and only the trackers it has."""
+        """The scene as ``genre`` can hold it, and the labels of the Dangers dropped.
+
+        It keeps only the Dangers the kit has a class for, and only the trackers the kit has.
+        """
         profile = PROFILES[genre]
         kept, dropped = dangers_in_kit(self.dangers, genre)
         scene = self._with_dangers(kept)
@@ -441,8 +454,11 @@ def defending_attribute(genre: Genre, die: int) -> str:
 
 
 class Activation(FrozenModel):
-    """One roll of 3d6 on a Danger's loadout: the ability, the target and the defending
-    attribute each die picked, and the Danger as it was, with its index in the scene."""
+    """One roll of 3d6 on a Danger's loadout.
+
+    It holds the ability, the target and the defending attribute each die picked, and the Danger
+    as it was, with its index in the scene.
+    """
 
     dice: tuple[Die, Die, Die]
     ability: Ability

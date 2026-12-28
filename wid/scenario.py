@@ -34,8 +34,11 @@ type TypedSlot = tuple[str | int, ...]
 
 
 class Slot(StrEnum):
-    """What a ``TypedSlot`` starts with: (TEXT, field), (INCITEMENT, row), (DANGER, id, field),
-    (SCENE_DANGER, id) or (SCENE_NOTES,); a list's slot starts with the list instead."""
+    """What a ``TypedSlot`` starts with.
+
+    The slots are (TEXT, field), (INCITEMENT, row), (DANGER, id, field), (SCENE_DANGER, id) and
+    (SCENE_NOTES,). A list's slot starts with the list instead.
+    """
 
     TEXT = "text"
     INCITEMENT = "incitement"
@@ -89,8 +92,10 @@ class Scenario(Replaceable):
         return self
 
     def with_danger(self, danger: ScenarioDanger, genre: Genre) -> Self:
-        """The scenario with ``danger`` added under the next id; refused when ``genre`` lacks
-        its class or standing."""
+        """The scenario with ``danger`` added under the next id.
+
+        Refused when ``genre`` lacks its class or standing.
+        """
         require_fits(danger, genre)
         if len(self.dangers) >= SCENARIO_DANGERS_MAX:
             raise ValueError(f"A scenario holds up to {SCENARIO_DANGERS_MAX} Dangers.")
@@ -98,9 +103,11 @@ class Scenario(Replaceable):
         return self.replace(dangers=(*self.dangers, added), next_id=self.next_id + 1)
 
     def replaced_by(self, sheet: Self, genre: Genre) -> Self:
-        """``sheet`` in this scenario's place. Its Dangers are numbered on from this one's, so
-        a scene never takes a new Danger for the one it started from; one ``genre`` cannot
-        hold is refused by name."""
+        """``sheet`` in this scenario's place.
+
+        Its Dangers are numbered on from this one's, so a scene never takes a new Danger for the
+        one it started from. A Danger that ``genre`` cannot hold is refused by name.
+        """
         scenario = sheet.replace(dangers=(), next_id=self.next_id)
         for danger in sheet.dangers:
             try:
@@ -122,8 +129,10 @@ class Scenario(Replaceable):
         standing: Standing | None,
         genre: Genre,
     ) -> Self:
-        """The Danger at ``index`` with a new class, difficulty and standing; its id, name,
-        description and notes stay."""
+        """The Danger at ``index`` with a new class, difficulty and standing.
+
+        Its id, name, description and notes stay.
+        """
         danger = self.danger_at(index).replace(
             danger_class=danger_class, difficulty=difficulty, standing=standing
         )

@@ -83,8 +83,10 @@ def add_wound_recovery(data: SaveData) -> SaveData:
 
 
 def upgrade_dangers(data: SaveData) -> SaveData:
-    """Version 2 gives each Danger an id, in the order the scene lists them, and calls the
-    competent difficulty heavy, as the game's creator renamed it."""
+    """Version 2 gives each Danger an id, in the order the scene lists them.
+
+    It also calls the competent difficulty heavy, as the game's creator renamed it.
+    """
     scene = data["scene"]
     dangers = [
         {**danger, "id": index, "difficulty": renamed(danger["difficulty"])}
@@ -269,8 +271,10 @@ class SavedSession(SaveFile):
 
 
 class GmSave(SaveFile):
-    """A GM's game: the kit, the scene and the scenario. ``kind`` tells it from a player's
-    save, which has none, and its version counts on its own."""
+    """A GM's game: the kit, the scene and the scenario.
+
+    ``kind`` tells it from a player's save, which has none. Its version counts on its own.
+    """
 
     upgrades = GM_UPGRADES
     kind: Literal["gm"] = "gm"
@@ -314,16 +318,17 @@ SAVE_MODELS: dict[Role, type[SavedSession] | type[GmSave]] = {
     Role.PLAYER: SavedSession,
     Role.GM: GmSave,
 }
-# What a file of the other role says: the flag that opens it.
 OTHER_ROLE = {
-    Role.PLAYER: "This file holds a player's game; start wid without --gm to open it.",
-    Role.GM: "This file holds a GM's game; start wid with --gm to open it.",
+    Role.PLAYER: "This file holds a player's game. Switch to the player and load it there.",
+    Role.GM: "This file holds a GM's game. Switch to the GM and load it there.",
 }
 
 
 def file_role(path: str) -> Role | None:
-    """The role the save at ``path`` belongs to, or None when it cannot be read or names no
-    role: the app started then reports why."""
+    """The role the save at ``path`` belongs to.
+
+    None when it cannot be read or names no role. The app started then reports why.
+    """
     try:
         text = session_file_path(path).read_text(encoding="utf-8")
         return Role(SaveHeader.model_validate_json(text).kind)
@@ -336,7 +341,7 @@ def parse_save(text: str, role: Literal[Role.PLAYER]) -> SavedSession: ...
 @overload
 def parse_save(text: str, role: Literal[Role.GM]) -> GmSave: ...
 def parse_save(text: str, role: Role) -> SavedSession | GmSave:
-    """A save for ``role`` from its JSON; a file of the other role says which flag opens it."""
+    """A save for ``role`` from its JSON; a file of the other role says where to load it."""
     found = SaveHeader.model_validate_json(text).kind
     if found not in SAVE_MODELS:
         raise ValueError(f"This file has an unknown save kind ({found!r}).")

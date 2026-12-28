@@ -1,5 +1,7 @@
-"""What both roles share: the history, the session name, notes and file path, Undo, saving,
-loading, exporting and the recovery copy.
+"""What both roles share.
+
+That is the history, the session name, notes and file path, Undo, saving, loading, exporting and
+the recovery copy.
 
 Each action returns the feedback to show (empty when there is nothing to say), and a refused
 action raises ``ValueError`` with a message for the player. Saving and exporting raise
@@ -69,9 +71,12 @@ class Before[State](NamedTuple):
 
 
 class BaseGame[State: BaseModel, Save: SaveFile](ABC):
-    """What both roles share. A role supplies its state (``state``, the names typed into it,
-    ``restore``), what a save keeps (``snapshot``, ``saved_session``, ``parse_save``,
-    ``take_over``) and the sheet an export lists."""
+    """What both roles share.
+
+    A role supplies its state (``state``, the names typed into it, ``restore``), what a save
+    keeps (``snapshot``, ``saved_session``, ``parse_save``, ``take_over``) and the sheet an
+    export lists.
+    """
 
     def __init__(self, *, rng: Random | None = None, recovery_path: Path | None = None):
         self.rng = rng if rng is not None else Random()
@@ -325,7 +330,7 @@ class BaseGame[State: BaseModel, Save: SaveFile](ABC):
             text = self.recovery_path.read_text(encoding="utf-8")
             recovery = Recovery.read(text)
             if not isinstance(recovery.game, self.save_model):
-                raise ValueError("The recovery copy holds the other mode's game.")
+                raise ValueError("The recovery copy holds the other role's game.")
         self.take_over(recovery.game)
         self.name, self.path = recovery.name, recovery.path
         self.saved_snapshot = None

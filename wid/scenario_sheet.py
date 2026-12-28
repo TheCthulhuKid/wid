@@ -101,8 +101,10 @@ def read_sheets(text: str) -> tuple[Scenario, ...]:
 
 
 def chosen_sheet(text: str, choice: int | None = None) -> Scenario:
-    """The one scenario in a sheet, or the one at ``choice``; several with no choice raise
-    ``ChooseScenario`` with their titles."""
+    """The one scenario in a sheet, or the one at ``choice``.
+
+    Several with no choice raise ``ChooseScenario`` with their titles.
+    """
     sheets = read_sheets(text)
     if not sheets:
         raise ValueError("This file has no scenario: each starts with a line such as # Title.")
@@ -115,8 +117,11 @@ def chosen_sheet(text: str, choice: int | None = None) -> Scenario:
 
 
 def read_line(draft: ScenarioDraft, line: str) -> None:
-    """Take one line into the scenario being read: the first reader whose pattern matches and
-    that takes the line, or else the field being written."""
+    """Take one line into the scenario being read.
+
+    It goes to the first reader whose pattern matches and that takes the line, or else to the
+    field being written.
+    """
     for pattern, read in LINE_READERS:
         if (match := pattern.match(line)) and read(draft, match):
             return
@@ -142,8 +147,10 @@ def read_author(draft: ScenarioDraft, match: re.Match[str]) -> bool:
 
 
 def read_text_label(draft: ScenarioDraft, match: re.Match[str]) -> bool:
-    """``**Notes:**`` is the Danger's under a Danger and the scenario's above them; another
-    label starts a section wid skips."""
+    """``**Notes:**`` is the Danger's under a Danger and the scenario's above them.
+
+    Another label starts a section wid skips.
+    """
     label, danger = match.group(1).strip().lower(), draft.danger
     draft.target = None
     if label == "notes" and danger is not None:
@@ -274,8 +281,10 @@ def require_loadout(danger: ScenarioDanger, abilities: list[str], where: str) ->
 
 
 def write_sheet(scenario: Scenario, genre: Genre) -> str:
-    """One scenario as a sheet, with wid's hits, threshold and loadout for ``genre``; a field
-    left empty is left out, and the lists and incitement are always written."""
+    """One scenario as a sheet, with wid's hits, threshold and loadout for ``genre``.
+
+    A field left empty is left out. The lists and the incitement are always written.
+    """
     lines = [f"# {one_line(scenario.title) or 'Untitled'}", ""]
     if author := one_line(scenario.author):
         lines += [f"*By {author}*", ""]
