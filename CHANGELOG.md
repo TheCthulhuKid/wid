@@ -20,6 +20,8 @@ What changed in each release of wid, newest first. The format follows
 - On a narrow browser page, the GM's **Scenario** comes after the scene and the activation.
 - In the browser, Enter on **Upload a save** or **Upload a scenario** opens the file picker.
 - In the browser, **Ctrl+Shift+R** reloads the page as usual. Only **Ctrl+R** repeats the roll.
+- A test rolled with **Expertise** ticked and no name no longer leaves an empty "Expertise name:"
+  line in the history.
 - This Isn't Happening: **Sacrifice** is refused when the pool is full at 6, so the item is not
   given up for nothing.
 - A `|` in an **Incitement** entry survives **Export scenario** and **Import scenario**. The entry

@@ -57,7 +57,7 @@ class HistoryEntry(FrozenModel):
             return self.notice
         request = result.request
         text = f"{self.action}: {roll_line(result)}\n"
-        if request.expertise:
+        if request.expertise and self.expertise_name.strip():
             text += f"Expertise name: {self.expertise_name}\n"
         if request.resource_die:
             text += "Resources die: +1d6\n"
