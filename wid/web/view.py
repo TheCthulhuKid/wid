@@ -78,6 +78,7 @@ from wid.rolls import (
     STRAIN_ENDINGS,
     BonusKind,
     PowerMode,
+    RollSession,
     Standing,
 )
 from wid.scenario import SCENARIO_DANGERS_MAX, Scenario
@@ -218,29 +219,47 @@ def session_context(game: BaseGame, reply: Reply) -> dict[str, object]:
     }
 
 
-def sheet_context(game: Game, reply: Reply) -> dict[str, object]:
-    """Everything the sheet template reads, worded by the same functions the terminal uses."""
-    session = game.session
+NO_RESULT: dict[str, object] = {
+    "result": None,
+    "tested_attribute": "",
+    "resources": "",
+    "reminder": "",
+    "result_text": "",
+    "totals": [],
+    "extra_hits": "",
+}
+
+
+def result_context(session: RollSession) -> dict[str, object]:
+    """What the sheet shows of the last roll, or ``NO_RESULT`` before the first one."""
     result = session.current_result
-    resources = ""
-    if result is not None:
-        resources = costs_line(
+    if result is None:
+        return NO_RESULT
+    return {
+        "result": result,
+        "tested_attribute": attribute_label(result),
+        "resources": costs_line(
             result,
             total_strain=session.total_strain,
             total_corruption=session.total_corruption,
             tech_pieces=session.tech.pieces if session.tech else None,
-        )
+        ),
+        "reminder": resources_reminder(result),
+        "result_text": result_text(result),
+        # The totals, each with its outcome for colour; the browser spaces them out instead of "|".
+        "totals": [(text, outcome) for text, outcome in summary_parts(result) if outcome],
+        "extra_hits": extra_hits_text(result.request.extra_hits),
+    }
+
+
+def sheet_context(game: Game, reply: Reply) -> dict[str, object]:
+    """Everything the sheet template reads, worded by the same functions the terminal uses."""
+    session = game.session
     return {
         **session_context(game, reply),
+        **result_context(session),
         "sheet_template": "sheet.html",
         "session": session,
-        "result": result,
-        "tested_attribute": attribute_label(result) if result is not None else "",
-        "resources": resources,
-        "reminder": resources_reminder(result) if result is not None else "",
-        "result_text": result_text(result) if result is not None else "",
-        # The totals, each with its outcome for colour; the browser spaces them out instead of "|".
-        "totals": [part for part in summary_parts(result) if part[1]] if result is not None else [],
         "pool": pool_line(game.draft_request(preview=True)),
         "strain_title": strain_summary(session.strain),
         "strain_status": strain_status(session.strain),
@@ -265,7 +284,6 @@ def sheet_context(game: Game, reply: Reply) -> dict[str, object]:
         "difficulties": tuple(Difficulty),
         "default_difficulty": Difficulty.HEAVY,
         "standings": tuple(Standing),
-        "extra_hits": extra_hits_text(result.request.extra_hits) if result is not None else "",
         "ranks_hint": RANKS_HINT,
         "no_result_hint": NO_RESULT_HINT,
         "tech_slot_label": tech_slot_label,
