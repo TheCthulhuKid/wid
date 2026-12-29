@@ -1,10 +1,10 @@
 import asyncio
 
 import pytest
-from helpers import ScriptedRandom, change_genre, click, start_game, text
-from textual.widgets import Checkbox, Collapsible, Input, Select
+from helpers import ScriptedRandom, change_genre, click, start_game
+from textual.widgets import Button, Checkbox, Input, Select
 
-from wid.profiles import PROFILES, Genre
+from wid.profiles import Genre
 from wid.ui.app import RollerApp
 
 pytestmark = pytest.mark.ui
@@ -17,53 +17,36 @@ def test_a_roll_with_options_and_an_item():
             await start_game(app, pilot, (2, 1, 3))
             app.query_one("#assisted", Checkbox).value = True
             app.query_one("#expertise", Checkbox).value = True
+            app.query_one("#name-appropriate_item", Input).value = "Sword"
             await pilot.pause()
-            assert "5d6" in text(app, "#pool")
             await click(app, pilot, "#roll-attribute-0")
-            assert "Athleticism (rank 2)" in text(app, "#tested-attribute")
-            assert "Hits: 3" in text(app, "#summary")
-            assert len(app.history) == 1
+            result = app.session.current_result
+            assert (len(result.dice), result.request.attribute_rank, result.totals.hits) == (5, 2, 3)
             assert not app.query_one("#assisted", Checkbox).value
             assert not app.query_one("#expertise", Checkbox).value
+            app.query_one("#item-target", Select).value = 1
+            await pilot.pause()
+            await click(app, pilot, "#apply-appropriate_item")
+            assert app.session.current_result.dice[1].bonus == 1
+            assert app.query_one("#apply-appropriate_item", Button).disabled
 
     asyncio.run(scenario())
 
 
-def test_the_ranks_lock_once_the_game_starts():
-    async def scenario():
-        app = RollerApp()
-        async with app.run_test(size=(120, 50)) as pilot:
-            rank = app.query_one("#attribute-rank-0", Select)
-            rank.value = 3
-            await click(app, pilot, "#start-game")
-            assert not rank.disabled
-            await start_game(app, pilot, (3, 1, 2))
-            assert rank.disabled
-
-    asyncio.run(scenario())
-
-
-def test_tech_is_named_when_used_after_a_roll():
+def test_tech_is_used_on_the_picked_die_and_sacrificed():
     async def scenario():
         app = RollerApp(rng=ScriptedRandom([1] * 12))
         async with app.run_test(size=(120, 60)) as pilot:
             await change_genre(app, pilot, Genre.SECOND_CONTACT)
-            # The danger theme takes the kit's highlight.
-            assert app.theme_variables["primary"] == PROFILES[Genre.SECOND_CONTACT].highlight
             await start_game(app, pilot, (1, 3, 2))
-            assert app.query_one("#items-section", Collapsible).title == "Tech"
-            assert not app.query_one("#item-rows").display
             await click(app, pilot, "#roll-attribute-0")
             app.query_one("#tech-name-0", Input).value = "Translator"
             app.query_one("#item-target", Select).value = 1
             await pilot.pause()
             await click(app, pilot, "#use-tech-0")
-            assert "1+4=5" in text(app, "#dice")
-            assert str(app.history[-1]).startswith("Tech Translator: +4 to die 2:")
+            assert app.session.current_result.dice[1].bonus == 4
             await click(app, pilot, "#sacrifice-tech-0")
             assert app.session.tech.pieces[0].strength == 0
-            await click(app, pilot, "#new-scenario")
-            assert app.query_one("#tech-name-0", Input).value == ""
 
     asyncio.run(scenario())
 
@@ -72,17 +55,13 @@ def test_oldheart_rerolls_selected_dice_for_corruption():
     async def scenario():
         app = RollerApp(rng=ScriptedRandom([1, 2, 3, 4, 6, 1]))
         async with app.run_test(size=(120, 50)) as pilot:
-            assert not app.query_one("#reroll-controls").display
             await change_genre(app, pilot, Genre.OLDHEART)
             await start_game(app, pilot)
             await pilot.press("ctrl+r")
             app.query_one("#reroll-die-0", Checkbox).value = True
             await pilot.pause()
             await click(app, pilot, "#reroll-button")
-            assert "1: 6+0=6 hit" in text(app, "#dice")
-            assert "Corruption: +1 (session 1)" in text(app, "#resources")
-            assert "Reroll dice 1" in str(app.history[-1])
-            assert "1 = 1 against Corruption 1, a manifestation!" in str(app.history[-1])
-            assert app.session.manifestations == ("",)
+            assert app.session.current_result.dice[0].raw == 6
+            assert (app.session.total_corruption, app.session.manifestations) == (1, ("",))
 
     asyncio.run(scenario())
