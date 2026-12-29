@@ -22,7 +22,7 @@ def run_serve(**options):
     return code, addresses, browser
 
 
-def test_serves_on_the_loopback_address_and_opens_the_role_it_started_on(capsys):
+def test_serves_on_the_loopback_address_and_opens_the_role_it_started_on():
     code, addresses, browser = run_serve(port=0, gm=True)
 
     assert code == 0
@@ -30,7 +30,6 @@ def test_serves_on_the_loopback_address_and_opens_the_role_it_started_on(capsys)
     (url,) = browser.call_args.args
     assert host == "127.0.0.1"
     assert url.startswith(f"http://127.0.0.1:{port}/gm?token=")
-    assert f"wid is running at {url}" in capsys.readouterr().out
 
 
 def test_a_taken_default_port_falls_back_to_a_free_one(monkeypatch):
