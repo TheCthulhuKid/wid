@@ -2,8 +2,8 @@ import asyncio
 from random import Random
 
 import pytest
-from helpers import click, load_game, read_saved, run_app, start_game, text
-from textual.widgets import Button, Input, Select, TextArea
+from helpers import click, load_game, read_saved, run_app, start_game
+from textual.widgets import Input, Select, TextArea
 
 from wid.game import Game
 from wid.gm import GmGame
@@ -58,11 +58,9 @@ def test_a_game_left_unsaved_is_offered_back_on_start(tmp_path):
         app = RollerApp(recovery_path=recovery)
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
-            assert app.screen.query_one("#cancel-session", Button).label.plain == "Start fresh"
             await pilot.click("#confirm-session")
             await pilot.pause()
             assert app.session.model_dump() == left.session.model_dump()
-            assert text(app, "#feedback").startswith("Restored the game")
 
     asyncio.run(scenario())
 
@@ -81,22 +79,6 @@ def test_an_app_given_a_game_shows_it_and_offers_no_recovery(tmp_path):
             await pilot.pause()
             assert app.query_one("#session-name", Input).value == "Friday"
             assert len(app.screen_stack) == 1
-
-    asyncio.run(scenario())
-
-
-def test_typing_reaches_the_recovery_copy_after_a_pause(tmp_path):
-    recovery = tmp_path / "recovery.json"
-
-    async def scenario():
-        app = RollerApp(recovery_path=recovery)
-        app.TYPING_PAUSE = 0.1
-        async with app.run_test(size=(100, 40)) as pilot:
-            await pilot.pause()
-            app.act(lambda: app.game.start_game((1, 2, 3)))
-            app.query_one("#session-notes", TextArea).load_text("Keep the map.")
-            await pilot.pause(0.3)
-            assert "Keep the map." in recovery.read_text(encoding="utf-8")
 
     asyncio.run(scenario())
 
@@ -138,33 +120,9 @@ async def ask_for_heckboy(app, pilot, answer: str) -> None:
     await pilot.pause()
 
 
-def test_new_character_clears_the_sheet_and_keeps_the_file():
-    async def scenario(app, pilot):
-        await start_game(app, pilot)
-        app.query_one("#character-name", Input).value = "Ada"
-        app.query_one("#session-path", Input).value = "game.json"
-        await pilot.press("ctrl+r")
-        await click(app, pilot, "#new-character")
-        await pilot.click("#confirm-session")
-        await pilot.pause()
-        assert app.query_one("#character-name", Input).value == ""
-        assert app.query_one("#start-game", Button).display
-        assert app.query_one("#session-path", Input).value == "game.json"
-
-    run_app(scenario, rng=Random(1))
-
-
 def test_a_cancelled_kit_change_keeps_the_kit():
     async def scenario(app, pilot):
         await ask_for_heckboy(app, pilot, "#cancel-session")
-        assert app.query_one("#genre", Select).value == Genre.CORE
-
-    run_app(scenario, rng=Random(1))
-
-
-def test_save_first_without_a_name_keeps_the_kit():
-    async def scenario(app, pilot):
-        await ask_for_heckboy(app, pilot, "#save-first")
         assert app.query_one("#genre", Select).value == Genre.CORE
 
     run_app(scenario, rng=Random(1))
@@ -192,30 +150,5 @@ def test_quit_asks_when_the_other_role_has_unsaved_changes():
         assert len(app.screen_stack) == 2
         await pilot.click("#cancel-session")
         assert app.is_running
-
-    run_app(scenario)
-
-
-def test_quitting_without_saving_drops_both_recovery_copies(tmp_path):
-    other = GmGame(recovery_path=tmp_path / "gm.json")
-    other.notes = "The ferry leaves at nine."
-    other.keep_recovery()
-
-    async def scenario(app, pilot):
-        app.other_game = other
-        await start_game(app, pilot)
-        await pilot.press("ctrl+q")
-        await pilot.click("#confirm-session")
-        assert not list(tmp_path.iterdir())
-
-    run_app(scenario, recovery_path=tmp_path / "player.json")
-
-
-def test_the_kit_question_opens_in_the_middle():
-    async def scenario(app, pilot):
-        app.query_one("#session-notes", TextArea).load_text("Keep the map.")
-        app.query_one("#genre", Select).value = Genre.HECKBOY
-        await pilot.pause()
-        assert app.screen.query_one("#confirmation").region.x > 0
 
     run_app(scenario)

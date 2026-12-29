@@ -41,7 +41,7 @@ def _write_via_temporary(path: Path, text: str, *, overwrite: bool) -> None:
                 os.chmod(temporary, mode)
             os.fsync(output.fileno())
         if overwrite:
-            os.replace(temporary, path)
+            temporary.replace(path)
         else:
             _publish_new(temporary, path)
     finally:
@@ -72,7 +72,7 @@ def _publish_new(temporary: Path, path: Path) -> None:
         # rename over the empty reservation so the path never holds a partial file.
         path.open("xb").close()
         try:
-            os.replace(temporary, path)
+            temporary.replace(path)
         except BaseException:
             path.unlink(missing_ok=True)
             raise

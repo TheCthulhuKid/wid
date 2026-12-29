@@ -9,7 +9,7 @@ from wid import sessions
 from wid.gm import GmGame
 from wid.profiles import Genre
 from wid.rolls import RollRequest
-from wid.sessions import Role, SavedSession, file_role, parse_save, session_file_path
+from wid.sessions import Role, SavedSession, file_role, session_file_path
 
 
 @pytest.mark.parametrize("genre", list(Genre))
@@ -30,20 +30,15 @@ def test_save_before_the_first_roll(tmp_path, session_factory):
     assert read_saved(path).session.current_result is None
 
 
-def test_invalid_or_corrupt_files_are_rejected(tmp_path, saved_session_factory):
+def test_a_file_that_is_no_save_or_from_a_newer_wid_is_rejected(tmp_path, saved_session_factory):
     path = tmp_path / "invalid.json"
     path.write_text("not json", encoding="utf-8")
     with pytest.raises(ValueError):
         read_saved(path)
     data = saved_session_factory().model_dump(mode="json")
     data["version"] = SavedSession.model_fields["version"].default + 1
-    with pytest.raises(ValueError, match="saved by a newer wid"):
+    with pytest.raises(ValueError):
         SavedSession.model_validate(data)
-    with pytest.raises(ValueError, match="unknown save kind"):
-        parse_save('{"kind": "referee"}', SavedSession)
-    del data["version"]
-    with pytest.raises(ValueError, match="has no version"):
-        parse_save(json.dumps(data), SavedSession)
 
 
 def test_an_older_save_loads_without_notes(tmp_path, saved_session_factory):

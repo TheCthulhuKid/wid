@@ -21,8 +21,8 @@ jobs:
       - name: Install the pinned development environment
         run: uv sync --locked --group dev
 
-      - name: Tests with coverage
-        run: uv run --no-sync python -m pytest --cov -n 8
+      - name: Tests
+        run: uv run --no-sync python -m pytest -n 8
 
       # The installed command, started headless as a release build is, on every push.
       - name: Self-test

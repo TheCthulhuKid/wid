@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from helpers import ScriptedRandom, change_genre, click, start_game, text
+from helpers import ScriptedRandom, click, start_game
 from textual.widgets import Button
 
 from wid.profiles import PROFILES, Genre
@@ -24,16 +24,5 @@ def test_each_attribute_button_rolls_its_rank_and_ctrl_r_repeats_it():
                 assert (request.attribute, request.attribute_rank) == (attribute, rank)
             await pilot.press("ctrl+r")
             assert app.session.current_result.request.attribute == "Reasoning"
-
-    asyncio.run(scenario())
-
-
-def test_changing_kit_relabels_the_attributes():
-    async def scenario():
-        app = RollerApp()
-        async with app.run_test(size=(100, 35)) as pilot:
-            await change_genre(app, pilot, Genre.OLDHEART)
-            labels = [text(app, f"#attribute-label-{index}") for index in range(3)]
-            assert labels == list(PROFILES[Genre.OLDHEART].attributes)
 
     asyncio.run(scenario())

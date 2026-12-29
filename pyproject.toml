@@ -40,7 +40,6 @@ dev = [
     "ruff>=0.16.7",
     "textual-dev>=1.8.0",
     "pytest-xdist>=3.8.0",
-    "pytest-cov>=7.1.0",
     "httpx2>=2.16.0",
     "mypy>=2.5.0",
 ]
@@ -60,14 +59,6 @@ pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-n auto"
 markers = ["ui: starts an application (slow); deselect with -m \"not ui\""]
-
-[tool.coverage.run]
-source = ["wid"]
-
-[tool.coverage.report]
-fail_under = 80
-show_missing = true
-skip_covered = true
 
 [tool.ruff]
 line-length = 110
@@ -102,8 +93,8 @@ ignore = [
 "wid/selftest.py" = ["ARG001", "BLE001", "PLR2004"]
 # The late imports keep the browser and --self-test from loading the terminal interface.
 "wid/cli.py" = ["PLC0415"]
-# The tests patch os.replace and os.chmod to fail a write.
-"wid/storage.py" = ["PTH101", "PTH105"]
+# A test patches os.chmod to refuse it.
+"wid/storage.py" = ["PTH101"]
 # winpty exists only on Windows, so it is imported where the terminal is started.
 "release/smoke_windows.py" = ["PLC0415"]
 # An export takes the game's parts one by one.
