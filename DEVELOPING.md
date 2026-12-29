@@ -47,7 +47,7 @@ Run the checks above before you commit. CI runs the same ones.
 
 ### Code
 
-- Python 3.13, lines up to 100, Ruff rules `E`, `F`, `I` and `UP`, and mypy on `wid/`. Public
+- Python 3.13, lines up to 110, the Ruff rules in `pyproject.toml`, and mypy on `wid/`. Public
   functions have type hints.
 - The rules live in `rolls.py` and `dangers.py`. The state and its wording live in
   `base_game.py`, `game.py` and `gm.py`. The terminal and the browser only read input and show
