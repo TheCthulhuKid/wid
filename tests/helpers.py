@@ -1,8 +1,6 @@
 import asyncio
-import sys
 from random import Random
 
-import pytest
 from fastapi.testclient import TestClient
 from textual.errors import NoWidget
 from textual.widget import Widget
@@ -145,7 +143,3 @@ def browser(game):
 def act(client, action, **fields):
     """Post an action with the sheet's fields, as the page does for every button."""
     return client.post(f"/actions/{action}", data={"sheet": "1", **fields}, headers=PAGE)
-
-
-# Windows has no POSIX permission bits, umask or ``~user`` lookup; tests of those are skipped there.
-posix_only = pytest.mark.skipif(sys.platform == "win32", reason="POSIX-only behaviour")

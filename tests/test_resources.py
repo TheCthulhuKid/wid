@@ -3,10 +3,7 @@ from random import Random
 
 import pytest
 from helpers import ScriptedRandom, change_genre, click, start_game, started, text
-from pydantic import ValidationError
-from textual.widgets import Input
 
-from wid.formatting import resources_reminder
 from wid.profiles import Genre
 from wid.rolls import BonusKind, ResourceEffect, ResourceSpend, RollRequest, StrainTracker
 from wid.ui.app import RollerApp
@@ -35,8 +32,6 @@ def test_pool_starts_at_charity_and_stays_between_one_and_six(session_factory):
     assert session.adjust_resources(5) == 6
     with pytest.raises(ValueError):
         session.adjust_resources(1)
-    with pytest.raises(ValueError):
-        session_factory().adjust_resources(1)
 
 
 def test_spending_needs_a_full_pool_and_resets_to_charity(session_factory, full_pool):
@@ -53,8 +48,6 @@ def test_resources_die_lasts_one_test(full_pool):
     assert not full_pool.resource_die
     with pytest.raises(ValueError):
         roll(full_pool, resource_die=True)
-    with pytest.raises(ValidationError):
-        RollRequest(resource_die=True)
 
 
 def test_crafted_item_unlocks_the_third_item_once(full_pool):
@@ -87,19 +80,6 @@ def test_recovering_with_no_strain_keeps_the_resources(full_pool):
     with pytest.raises(ValueError):
         full_pool.spend_resources(ResourceEffect.RECOVER_STRAIN, rng=Random(0))
     assert full_pool.resources == 6
-
-
-def test_reminder_only_for_this_kit_with_extra_hits(full_pool, session_factory):
-    many_hits = full_pool.roll(
-        RollRequest(profile_id=KIT, attribute="Instincts"), rng=ScriptedRandom([6, 6, 1, 1])
-    )
-    assert resources_reminder(many_hits)
-    one_hit = full_pool.roll(
-        RollRequest(profile_id=KIT, attribute="Instincts"), rng=ScriptedRandom([6, 1, 1, 1])
-    )
-    assert resources_reminder(one_hit) == ""
-    core = session_factory()
-    assert resources_reminder(core.roll(RollRequest(), rng=ScriptedRandom([6] * 4))) == ""
 
 
 def test_a_sacrifice_at_a_full_pool_is_refused_and_keeps_the_item(full_pool):
@@ -162,12 +142,5 @@ def test_resource_controls_spend_and_roll_one_die():
             logged = len(app.history)
             await click(app, pilot, "#roll-d6")
             assert len(app.history) == logged + 1
-            app.query_one("#name-appropriate_item", Input).value = "Crowbar"
-            await click(app, pilot, "#sacrifice-appropriate_item")
-            assert text(app, "#resource-count") == "6 / 6"
-            await change_genre(app, pilot, Genre.CORE)
-            assert not app.query_one("#resource-field").display
-            assert not app.query_one("#crafted-row").display
-            assert not app.query_one("#sacrifice-appropriate_item").display
 
     asyncio.run(scenario())

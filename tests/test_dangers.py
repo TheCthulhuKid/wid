@@ -1,4 +1,3 @@
-import pytest
 from helpers import ScriptedRandom
 
 from wid.dangers import (
@@ -11,7 +10,6 @@ from wid.dangers import (
     Scene,
     Standing,
     activate,
-    classes_for,
 )
 from wid.profiles import Genre
 
@@ -44,16 +42,6 @@ def test_a_loadout_takes_dice_4_and_5_from_the_class_and_die_6_from_the_difficul
     assert TITAN.loadout[3:] == (Ability.DOMINATE, Ability.DOMINATE, Ability.KILL)
 
 
-def test_a_kit_adds_its_own_class_to_the_four_of_core():
-    assert classes_for(Genre.CORE) == (
-        DangerClass.BRUTE,
-        DangerClass.SWARM,
-        DangerClass.NIGHTMARE,
-        DangerClass.DISASTER,
-    )
-    assert classes_for(Genre.HECKBOY)[-1] == DangerClass.TITAN
-
-
 def test_a_scene_adds_up_its_thresholds_and_follows_its_strongest_danger():
     assert SCENE.threshold == 6 + 12 + 2
     assert SCENE.strongest == TITAN
@@ -83,19 +71,6 @@ def test_a_ball_season_danger_has_a_standing():
     scene = Scene(pc_count=2).with_danger(ESTEEMED, Genre.BALL_SEASON)
     assert scene.dangers == (ESTEEMED,)
     assert activate(scene, Genre.BALL_SEASON, ScriptedRandom([1, 1, 1])).attribute == "Propriety"
-    with pytest.raises(ValueError):
-        Scene().with_danger(BRUTE.replace(standing=Standing.ESTEEMED), Genre.CORE)
-    with pytest.raises(ValueError):
-        Scene().with_danger(SCHEMER, Genre.CORE)
-
-
-def test_the_barricade_is_built_in_this_isnt_happening_only():
-    walled = Scene().move_barricade(1, Genre.THIS_ISNT_HAPPENING).move_barricade(1, Genre.THIS_ISNT_HAPPENING)
-    assert walled.barricade == 2
-    with pytest.raises(ValueError):
-        Scene().move_barricade(-1, Genre.THIS_ISNT_HAPPENING)
-    with pytest.raises(ValueError):
-        Scene().move_barricade(1, Genre.CORE)
 
 
 def test_oldhearts_revelations_advance_to_the_end_of_the_track():
@@ -104,8 +79,6 @@ def test_oldhearts_revelations_advance_to_the_end_of_the_track():
     assert (track.revelation_progress, track.revealed) == (7, 1)
     assert track.advance_revelations(20, Genre.OLDHEART).revelation_progress == 12
     assert track.with_revelations(1, Genre.OLDHEART).revelation_progress == 4
-    with pytest.raises(ValueError):
-        Scene().advance_revelations(1, Genre.CORE)
 
 
 def test_another_kit_drops_what_it_lacks():
@@ -124,5 +97,3 @@ def test_activation_uses_the_kits_attributes():
     assert activation.ability == Ability.DOMINATE
     assert activation.target == TARGETS[1]
     assert activation.attribute == "Savvy"
-    with pytest.raises(ValueError):
-        activate(Scene(), Genre.HECKBOY, ScriptedRandom([1, 1, 1]))

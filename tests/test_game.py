@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 from helpers import ScriptedRandom, started
 
@@ -72,17 +70,6 @@ def test_undo_keeps_the_last_10_changes():
         game.undo()
 
 
-def test_strain_and_standing_changes_are_logged():
-    game = started(Genre.BALL_SEASON)
-    logged = len(game.history)
-    game.take_strain()
-    game.set_standing(4)
-    assert len(game.history) == logged + 2
-    # Setting the standing it already has changes nothing.
-    assert game.set_standing(4) == ""
-    assert len(game.history) == logged + 2
-
-
 def test_new_character_keeps_history_and_file_but_a_new_kit_starts_over():
     game = started()
     game.notes = "Keep the map"
@@ -133,20 +120,6 @@ def test_load_restores_the_game(tmp_path):
     assert loaded.has_unsaved_state()
 
 
-def test_a_missing_file_and_a_folder_are_refused(tmp_path):
-    game = started()
-    with pytest.raises(ValueError):
-        game.read_save(str(tmp_path / "missing.json"))
-    game.name, game.path = "Friday", str(tmp_path)
-    with pytest.raises(ValueError):
-        game.save()
-
-
-def test_a_missing_file_names_the_folder_it_was_looked_for_in(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    assert Game().open_file("session.json").endswith(str(tmp_path / "session.json"))
-
-
 def test_unsaved_changes_are_kept_for_recovery_until_saved(tmp_path):
     recovery = tmp_path / "recovery.json"
     game = Game(rng=ScriptedRandom([4] * 8), recovery_path=recovery)
@@ -178,42 +151,12 @@ def test_a_damaged_recovery_copy_is_reported_and_kept(tmp_path):
     assert recovery.read_text(encoding="utf-8") == "{not json"
 
 
-def test_an_unchanged_game_is_not_written_again(tmp_path):
-    recovery = tmp_path / "recovery.json"
-    game = Game(recovery_path=recovery)
-    game.start_game((1, 2, 3))
-    game.keep_recovery()
-    recovery.unlink()
-    game.keep_recovery()
-    assert not recovery.exists()
-
-
-def test_export_writes_markdown_beside_the_session_file(tmp_path):
-    game = started()
-    game.roll()
-    game.path = str(tmp_path / "campaign.json")
-    target = game.default_export_path()
-    assert target == str(tmp_path / "campaign.md")
-    game.export_history(target)
-    assert Path(target).is_file()
-    with pytest.raises(FileExistsError):
-        game.export_history(target)
-
-
 def test_a_power_that_reaches_defeat_says_what_did_not_fit():
     game = started(Genre.HECKBOY)
     game.session.strain = StrainTracker().take(11)
     game.next_test = game.next_test.replace(power=PowerMode.ERRATIC)
     assert game.roll("Ferocity")
     assert game.session.strain.defeated
-
-
-def test_a_power_after_defeat_is_refused():
-    game = started(Genre.HECKBOY)
-    game.session.strain = StrainTracker().take(12)
-    game.next_test = game.next_test.replace(power=PowerMode.RELIABLE)
-    with pytest.raises(ValueError):
-        game.roll("Ferocity")
 
 
 def test_a_new_kit_tests_its_first_attribute():

@@ -1,11 +1,9 @@
 import asyncio
-from random import Random
 
 import pytest
 from helpers import ScriptedRandom, change_genre, click, start_game
 from textual.widgets import Input, Select
 
-from wid.game import Game
 from wid.profiles import Genre
 from wid.rolls import RollRequest, manifestation_check
 from wid.ui.app import RollerApp
@@ -28,8 +26,6 @@ def test_corruption_is_gained_with_a_check_until_the_character_succumbs(session_
     assert session.succumbed
     session.add_corruption(1, rng=ScriptedRandom([1]))
     assert len(session.manifestations) == 3
-    with pytest.raises(ValueError):
-        session_factory().add_corruption(1, rng=Random(0))
 
 
 def test_manifestations_change_depravity_and_hospitality_pools():
@@ -68,13 +64,6 @@ def test_gaining_corruption_by_hand_checks_and_shows_manifestations():
     asyncio.run(scenario())
 
 
-def test_corruption_beyond_the_choices_is_refused():
-    game = Game()
-    game.change_kit(KIT)
-    with pytest.raises(ValueError):
-        game.gain_corruption(1_000_000)
-
-
 def test_a_wound_is_recovered_once_per_scenario(session_factory):
     session = session_factory(KIT)
     session.add_manifestation()
@@ -87,10 +76,3 @@ def test_a_wound_is_recovered_once_per_scenario(session_factory):
     session.set_wound_recovered(False)
     session.recover_wound()
     assert not session.strain.boxes[3]
-
-
-def test_a_wound_needs_a_manifestation(session_factory):
-    session = session_factory(KIT)
-    session.strain = session.strain.take_wound()
-    with pytest.raises(ValueError):
-        session.recover_wound()

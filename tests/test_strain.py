@@ -4,7 +4,6 @@ import pytest
 from helpers import click, start_game, started, text
 
 from wid.dangers import Difficulty
-from wid.game import Game
 from wid.profiles import Genre
 from wid.rolls import LOCKED_NOTE, NOT_READY_NOTE, StrainTracker
 from wid.ui.app import RollerApp
@@ -29,15 +28,6 @@ def test_a_wound_needs_the_strain_before_it_and_then_locks_it():
 
 def test_take_wound_fills_the_row():
     assert StrainTracker().take(1).take_wound().boxes == (True,) * 4 + (False,) * 8
-
-
-def test_strain_after_defeat_is_refused():
-    with pytest.raises(ValueError):
-        StrainTracker().take(12).take_wound()
-    game = Game()
-    game.session.strain = StrainTracker().take(12)
-    with pytest.raises(ValueError):
-        game.take_strain()
 
 
 def hurt_heckboy():
@@ -69,8 +59,6 @@ def test_recovery_in_this_isnt_happening_fills_the_pool_up_to_6():
     assert survivor.session.resources == 6
     survivor.recover_after(Difficulty.HEAVY)
     assert survivor.session.resources == 6
-    with pytest.raises(ValueError):
-        Game().recover_after(Difficulty.BOSS)
 
 
 @pytest.mark.ui

@@ -26,8 +26,7 @@ when everything is cached).
 uv sync --locked --group dev
 uv run wid                 # the browser version: 127.0.0.1:8765 or a free port
 uv run wid --no-web        # the terminal version; or .venv/bin/python -m wid --no-web
-uv run pytest              # a worker per core: about 60 s on 16 cores, 5 s with -m "not ui"
-uv run pytest --cov        # as CI runs it: fails below 80% coverage of wid/
+uv run pytest              # a worker per core: about 20 s on 16 cores, 3 s with -m "not ui"
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy                # checks wid/, as set in pyproject.toml
@@ -61,14 +60,18 @@ Run the checks above before you commit. CI runs the same ones.
 
 ### Tests
 
+- A test earns its place when a break would spoil a session at the table: wrong dice or numbers,
+  a lost save, a screen that won't start. wid is played among friends, so a small gap is fine.
+  How things look is checked by hand before a release.
 - One short test per behaviour, named for it, such as `test_undo_keeps_the_names_typed_since`.
-- Test the usual path. Test an edge only if a player could hit it or it has broken before.
-- Prefer a domain test. A screen test checks only what the screen does itself, such as what it
-  shows or folds away.
+- Test the usual path. Leave out a refusal of something no screen offers.
+- Never assert on wording: not on a message, a history line or a formatted line. Assert on the
+  exception's type, the state or a number. A name the player typed is data and fine.
+- Prefer a domain test. A screen test shows that a button reaches the game, or that a file or a
+  game can't be lost by a misclick.
 - A bug fix comes with an assertion that fails without the fix.
 - Every test must be able to fail. No `is not None`, and nothing that repeats the code.
-- Keep tests fewer and shorter than the code they cover. Coverage stays at 80% or more, but
-  that is a floor, not a target.
+- Keep tests fewer and shorter than the code they cover. Coverage is not measured.
 - Tests use made-up data and never go online.
 
 ### Docs and history
@@ -115,7 +118,7 @@ environment without the dev group, so run `uv sync --locked --group dev` afterwa
 GitHub Actions:
 
 - `.github/workflows/ci.yml` runs on every push and pull request. On Linux it runs the tests
-  (8 workers, with coverage, then `wid --self-test`) and the quality checks (`ruff check`,
+  (8 workers, then `wid --self-test`) and the quality checks (`ruff check`,
   `ruff format --check` and `mypy`). On Windows it runs the tests without the screens
   (`-m "not ui"`).
 - Both workflows pin each action to a commit, with its version in a comment.

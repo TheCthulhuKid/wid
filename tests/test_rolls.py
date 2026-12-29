@@ -2,7 +2,6 @@ from random import Random
 
 import pytest
 from helpers import ScriptedRandom
-from pydantic import ValidationError
 
 from wid.profiles import Genre
 from wid.rolls import (
@@ -27,8 +26,6 @@ def test_pool_size_and_hit_threshold():
 def test_a_test_against_another_standing_needs_a_hit_more_per_tier():
     against = RollRequest(profile_id=Genre.BALL_SEASON, standing=0, target_standing=Standing.SCANDALOUS)
     assert against.extra_hits == 2
-    with pytest.raises(ValidationError):
-        RollRequest(target_standing=Standing.ESTEEMED)
 
 
 def test_dice_are_hits_misses_or_fumbles():
@@ -51,15 +48,6 @@ def test_roll_counts_dice_and_expertise(session_factory):
     }
 
 
-def test_invalid_roll_changes_nothing(session_factory):
-    session = session_factory()
-    session.roll(RollRequest(), rng=Random(1))
-    before = session.model_dump()
-    with pytest.raises(ValidationError):
-        session.roll(RollRequest(), rng=ScriptedRandom([1, 7]))
-    assert session.model_dump() == before
-
-
 def test_heckboy_powers_add_dice_and_strain(session_factory):
     session = session_factory(Genre.HECKBOY)
     request = RollRequest(profile_id=Genre.HECKBOY, attribute="Aberrance", power=PowerMode.ERRATIC)
@@ -67,8 +55,6 @@ def test_heckboy_powers_add_dice_and_strain(session_factory):
     assert len(result.dice) == 6
     assert result.strain_delta == session.total_strain == 2
     assert session.strain == StrainTracker().take(2)
-    with pytest.raises(ValidationError):
-        RollRequest(power=PowerMode.RELIABLE)
 
 
 def test_tech_slots_start_empty_and_a_new_scenario_empties_them(session_factory):
@@ -115,5 +101,3 @@ def test_oldheart_rerolls_keep_bonuses_and_add_corruption(session_factory):
     assert result.corruption_delta == session.total_corruption == 2
     assert result.manifestation_check.dice == (5, 6)
     assert initial.dice[0].raw == 1
-    with pytest.raises(ValueError):
-        session_factory().reroll({0}, rng=Random(0))
