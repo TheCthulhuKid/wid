@@ -1,7 +1,8 @@
 """Structured action history; text is produced only when an entry is rendered."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Self
 
 from pydantic import model_validator
@@ -18,6 +19,36 @@ from wid.rolls import Count, FrozenModel, RollResult, TechPiece
 
 # The action of an entry for a new test, as opposed to a reroll, bonus or undo that changes one.
 ROLL_ACTION = "Roll"
+
+
+@dataclass(frozen=True)
+class Statistics:
+    """The dice of every new test, counted as first rolled.
+
+    Hits are the dice that hit, without the hit an Expertise adds. Pools map a pool's size to
+    how many tests rolled it. The text is empty with no tests yet.
+    """
+
+    tests: int
+    dice: int
+    hits: int
+    misses: int
+    fumbles: int
+    pools: Mapping[int, int]
+
+    def __str__(self) -> str:
+        if not self.tests:
+            return ""
+        sizes = ", ".join(f"{size}d6 ×{count}" for size, count in sorted(self.pools.items()))
+        outcomes = ", ".join(
+            (
+                counted(self.hits, "hit", "hits"),
+                counted(self.misses, "miss", "misses"),
+                counted(self.fumbles, "fumble", "fumbles"),
+            )
+        )
+        tests = counted(self.tests, "test", "tests")
+        return f"{tests}, {counted(self.dice, 'die', 'dice')} as first rolled: {outcomes}. Pools: {sizes}."
 
 
 class HistoryEntry(FrozenModel):
@@ -78,29 +109,23 @@ class HistoryEntry(FrozenModel):
         return "\n".join(line for line in lines if line)
 
 
-def history_statistics(entries: Sequence[HistoryEntry]) -> str:
+def count_statistics(entries: Sequence[HistoryEntry]) -> Statistics:
     """How the dice have fallen: each test's dice as first rolled, and how big the pools were.
 
     Only new tests count, and an undone test still counts as first rolled. A reroll's entry
     repeats the dice it kept, and bonuses and undos repeat a whole result, so counting those would
-    count the same dice twice. Empty with no rolls yet.
+    count the same dice twice.
     """
     rolls = [entry.result for entry in entries if entry.action == ROLL_ACTION and entry.result]
-    if not rolls:
-        return ""
     totals = [result.totals for result in rolls]
     dice = sum(len(result.dice) for result in rolls)
     hits = sum(total.dice_hits for total in totals)
     misses = sum(total.misses for total in totals)
     fumbles = sum(total.fumbles for total in totals)
     pools = Counter(len(result.dice) for result in rolls)
-    sizes = ", ".join(f"{size}d6 ×{count}" for size, count in sorted(pools.items()))
-    outcomes = ", ".join(
-        (
-            counted(hits, "hit", "hits"),
-            counted(misses, "miss", "misses"),
-            counted(fumbles, "fumble", "fumbles"),
-        )
-    )
-    tests = counted(len(rolls), "test", "tests")
-    return f"{tests}, {counted(dice, 'die', 'dice')} as first rolled: {outcomes}. Pools: {sizes}."
+    return Statistics(tests=len(rolls), dice=dice, hits=hits, misses=misses, fumbles=fumbles, pools=pools)
+
+
+def history_statistics(entries: Sequence[HistoryEntry]) -> str:
+    """The statistics as the one sentence the screens and the export show, or "" with no tests."""
+    return str(count_statistics(entries))
