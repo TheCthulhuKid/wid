@@ -5,6 +5,8 @@ What changed in each release of wid, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-29
+
 ### Fixed
 
 - After **+1 value** from an item or Tech, or **+1 hit** from Expertise, the result shows the new
@@ -312,7 +314,8 @@ What changed in each release of wid, newest first. The format follows
 - Themes, remembered with your settings.
 - A Windows program that needs no Python, and installing with uv.
 
-[Unreleased]: https://github.com/TheCthulhuKid/wid/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/TheCthulhuKid/wid/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/TheCthulhuKid/wid/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/TheCthulhuKid/wid/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TheCthulhuKid/wid/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TheCthulhuKid/wid/compare/v0.4.2...v0.5.0
