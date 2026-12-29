@@ -1,21 +1,13 @@
 from pathlib import Path
 
 import pytest
-from helpers import ScriptedRandom
+from helpers import ScriptedRandom, started
 
 from wid.game import Game
 from wid.history import ROLL_ACTION
 from wid.profiles import Genre
 from wid.rolls import BonusKind, PowerMode, StrainTracker
 from wid.sessions import CharacterDetails
-
-
-def started(genre=Genre.CORE, faces=(4,) * 40):
-    game = Game(rng=ScriptedRandom(faces))
-    if genre != Genre.CORE:
-        game.change_kit(genre)
-    game.start_game((1, 2, 3))
-    return game
 
 
 def test_a_roll_is_logged_and_clears_the_one_test_options():

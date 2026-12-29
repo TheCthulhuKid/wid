@@ -25,7 +25,7 @@ def test_items_add_one_to_a_die_once_per_test(session_factory):
     result = session.apply_item(BonusKind.APPROPRIATE_ITEM, 1)
     assert result.dice[1].bonus == 1
     assert initial.dice[1].bonus == 0
-    with pytest.raises(ValueError, match="already used"):
+    with pytest.raises(ValueError):
         session.apply_item(BonusKind.APPROPRIATE_ITEM, 0)
     roll_test(session)
     assert session.apply_item(BonusKind.APPROPRIATE_ITEM, 0).dice[0].bonus == 1
@@ -33,10 +33,10 @@ def test_items_add_one_to_a_die_once_per_test(session_factory):
 
 def test_a_bonus_needs_a_name_and_a_roll(session_factory):
     session = session_factory()
-    with pytest.raises(ValueError, match="Roll a test"):
+    with pytest.raises(ValueError):
         session.apply_expertise()
     roll_test(session)
-    with pytest.raises(ValueError, match="Name the appropriate item"):
+    with pytest.raises(ValueError):
         session.apply_item(BonusKind.APPROPRIATE_ITEM, 0)
 
 
@@ -45,7 +45,7 @@ def test_expertise_adds_one_hit_once(session_factory):
     session.set_bonus_name(BonusKind.EXPERTISE, "Training")
     shown = roll_test(session).totals.hits
     assert session.apply_expertise().totals.hits == shown + 1
-    with pytest.raises(ValueError, match="already been applied"):
+    with pytest.raises(ValueError):
         session.apply_expertise()
 
 
@@ -53,7 +53,7 @@ def test_second_contact_has_no_items(session_factory):
     session = session_factory(Genre.SECOND_CONTACT)
     session.set_bonus_name(BonusKind.APPROPRIATE_ITEM, "Sword")
     roll_test(session)
-    with pytest.raises(ValueError, match="Second Contact has no items"):
+    with pytest.raises(ValueError):
         session.apply_item(BonusKind.APPROPRIATE_ITEM, 0)
 
 

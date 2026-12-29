@@ -8,6 +8,8 @@ from textual.errors import NoWidget
 from textual.widget import Widget
 from textual.widgets import Collapsible, Input, Select, Static, TabbedContent, TabPane
 
+from wid.game import Game
+from wid.profiles import Genre
 from wid.sessions import SavedSession
 from wid.ui.app import RollerApp
 from wid.ui.dialogs import Question
@@ -30,6 +32,15 @@ class ScriptedRandom(Random):
 
     def randint(self, a, b):
         return next(self.faces)
+
+
+def started(genre=Genre.CORE, faces=(4,) * 40) -> Game:
+    """A game of ``genre`` with its ranks set, rolling the given faces in order."""
+    game = Game(rng=ScriptedRandom(faces))
+    if genre != Genre.CORE:
+        game.change_kit(genre)
+    game.start_game((1, 2, 3))
+    return game
 
 
 def run_app(scenario, *, size=(100, 40), rng=None, settings_path=None, recovery_path=None):
